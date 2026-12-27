@@ -698,6 +698,7 @@ At least 60 cases, half in each language: 30 normal, 15 edge cases (one reason, 
 - An `Idempotency-Key` is a random UUID (version 4), because whoever knows the key and the body receives the access code. A key that is missing or of another kind gives 422.
 - The access code is stored only as a hash, so a repeated request computes it again: `HMAC(audit key, idempotency key + reference)`, cut to 160 bits. The database keeps the idempotency key only as a hash too. A copy of the database is therefore not enough to compute a code, even together with the audit key.
 - A repeated request gets the status of the first answer, also after a person has decided. The current status comes from `GET /v1/applications/{ref}`. After an application is erased, its key counts as new.
+- The public status is `approved`, `in_review` or `not_approved`. A contested case is `in_review` again until the second officer has decided.
 - Applicants never receive the raw probability, thresholds or lane names. Staff do.
 - The OpenAPI file is committed, and CI fails if it changes without being updated.
 
@@ -778,7 +779,8 @@ Browser to API; API to LLM provider; offline machine to model bundle; package re
 
 ### 12.4 Authentication
 
-- Staff log in with a username and password and receive a signed token valid for 30 minutes. Applicants exchange a reference and a code for a token limited to one application.
+- Staff log in with a username and password and receive a signed token valid for 30 minutes. Applicants exchange a reference and a code for a token limited to one application and 15 minutes. The key that signs tokens is derived from the audit key.
+- A missing, expired or changed token gives 401. A valid token for another application gives 404, in the same words as a reference that does not exist.
 - Roles: `applicant`, `officer`, `auditor`, `admin`. The admin manages users and cannot decide cases.
 - Demo accounts exist only when `GLASSBOX_ENV=demo`, and the UI then shows a permanent "Demo, synthetic data" banner.
 - A real deployment would use the organisation's single sign-on. Building our own is acceptable only because this is a demo; say so in the README.
@@ -975,11 +977,12 @@ Python **3.12**, managed with **uv**. These versions were installed together and
 | Fairness | fairlearn | 0.16.0 |
 | Service | fastapi, uvicorn, sqlalchemy, alembic | 0.168.5, 0.58.0, 2.1.10, 1.20.1 |
 | Access codes | argon2-cffi | 25.1.0 |
+| Sign-in tokens | pyjwt | 2.15.1 |
 | Interface | streamlit | 1.69.0 |
 | Letters | LLM client library | Chosen in M7 (Q5) |
 | Monitoring | evidently | 0.7.23 |
 
-Development tools: ruff, mypy, pytest, pytest-cov, hypothesis, import-linter, pre-commit, pip-audit and gitleaks. Also needed: a JWT library and a rate limiter; choose maintained ones when first needed (M1 or M8) and record each choice in an ADR.
+Development tools: ruff, mypy, pytest, pytest-cov, hypothesis, import-linter, pre-commit, pip-audit and gitleaks. Also needed: a rate limiter; choose a maintained one when first needed (M8) and record the choice in an ADR.
 
 Use dependency groups so that the service image does not contain training tools: `core`, `train`, `serve`, `ui`, `monitor`, `dev`.
 
@@ -1181,6 +1184,7 @@ Create each as `docs/adr/NNN-title.md` with context, decision, alternatives and 
 | 013 | Grid search for counterfactuals, DiCE as benchmark | Two actionable inputs; DiCE missed solutions in testing |
 | 014 | Typer for the command line | Options come from checked type hints; nested commands are built in |
 | 015 | argon2-cffi for access codes | Maintained, handles salt and format; needed for staff passwords too |
+| 016 | PyJWT for sign-in tokens | One algorithm and one key; needs no other package |
 
 ---
 

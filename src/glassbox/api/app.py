@@ -10,6 +10,8 @@ from fastapi.openapi.utils import get_openapi
 
 from glassbox.api import problems
 from glassbox.api.applications import router as applications
+from glassbox.api.auth import router as auth
+from glassbox.api.health import router as health
 from glassbox.api.service import open_service
 
 
@@ -24,22 +26,32 @@ def create_app(configs: Path = Path("configs")) -> FastAPI:
 
     app = FastAPI(title="Glassbox Credit", version="1", lifespan=lifespan)
     app.include_router(applications)
+    app.include_router(auth)
+    app.include_router(health)
     problems.install(app)
 
     def openapi() -> dict[str, Any]:
         if app.openapi_schema is None:
             schema = get_openapi(title=app.title, version=app.version, routes=app.routes)
-            app.openapi_schema = _with_problem_media_type(schema)
+            app.openapi_schema = _with_real_errors(schema)
         return app.openapi_schema
 
     app.openapi = openapi  # type: ignore[method-assign]
     return app
 
 
-def _with_problem_media_type(schema: dict[str, Any]) -> dict[str, Any]:
-    """FastAPI describes every answer as `application/json`. Errors have a type of their own."""
+def _with_real_errors(schema: dict[str, Any]) -> dict[str, Any]:
+    """Describe the errors as they are sent.
+
+    FastAPI describes every answer as `application/json`, but errors have a type of their own. It
+    also adds a 422 in its own format to every operation with a parameter that does not list one.
+    """
+    for name in ("HTTPValidationError", "ValidationError"):
+        schema["components"]["schemas"].pop(name, None)
     for path in schema["paths"].values():
         for operation in path.values():
+            if "HTTPValidationError" in str(operation["responses"].get("422")):
+                del operation["responses"]["422"]
             for status, answer in operation["responses"].items():
                 if status >= "400":
                     answer["content"] = {problems.MEDIA_TYPE: answer["content"]["application/json"]}

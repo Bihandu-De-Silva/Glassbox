@@ -77,10 +77,239 @@
           }
         }
       }
+    },
+    "/v1/applications/{reference}": {
+      "get": {
+        "summary": "See the status of your application",
+        "description": "Say whether the application is approved, being reviewed by a person, or not approved.",
+        "operationId": "show_application_v1_applications__reference__get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "reference",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Reference"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApplicationView"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The token is missing, wrong or expired",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The token does not open such an application",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The database is unavailable",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/auth/applicant": {
+      "post": {
+        "summary": "Sign in with a reference and an access code",
+        "description": "Exchange both for a token that opens this one application for a short time.",
+        "operationId": "sign_in_applicant_v1_auth_applicant_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ApplicantCredentials"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApplicantToken"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The reference or the access code is wrong",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Fields are missing or wrong",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The database is unavailable",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/healthz": {
+      "get": {
+        "summary": "Is the service running?",
+        "operationId": "alive_healthz_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Alive"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/readyz": {
+      "get": {
+        "summary": "Can the service take applications?",
+        "description": "Check the database. The bundle was checked at the start, which fails without one.",
+        "operationId": "ready_readyz_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Ready"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The database is unavailable",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
     "schemas": {
+      "Alive": {
+        "properties": {
+          "status": {
+            "type": "string",
+            "const": "alive",
+            "title": "Status",
+            "default": "alive"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "Alive"
+      },
+      "ApplicantCredentials": {
+        "properties": {
+          "reference": {
+            "type": "string",
+            "maxLength": 64,
+            "title": "Reference",
+            "examples": [
+              "GBX-7K2M-9QPD"
+            ]
+          },
+          "access_code": {
+            "type": "string",
+            "maxLength": 64,
+            "title": "Access Code"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "reference",
+          "access_code"
+        ],
+        "title": "ApplicantCredentials"
+      },
+      "ApplicantToken": {
+        "properties": {
+          "token": {
+            "type": "string",
+            "title": "Token",
+            "description": "Send it as `Authorization: Bearer <token>`"
+          },
+          "expires_in": {
+            "type": "integer",
+            "title": "Expires In",
+            "description": "Seconds until the token stops working"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "token",
+          "expires_in"
+        ],
+        "title": "ApplicantToken"
+      },
       "Application": {
         "properties": {
           "contract_type": {
@@ -139,6 +368,24 @@
         ],
         "title": "Application",
         "description": "The financial facts an applicant states.\n\nGender and age have no field here, and unknown fields are rejected, so neither can reach\nthe model through an application. External scores are missing on purpose too: they come from\noutside sources, and an applicant must not be able to supply their own.\n\nOnly what is true of any application is checked here. The ranges the model was validated on\nbelong to the feature registry."
+      },
+      "ApplicationView": {
+        "properties": {
+          "reference": {
+            "type": "string",
+            "title": "Reference"
+          },
+          "status": {
+            "$ref": "#/components/schemas/PublicStatus"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "reference",
+          "status"
+        ],
+        "title": "ApplicationView"
       },
       "ContractType": {
         "type": "string",
@@ -219,6 +466,29 @@
         ],
         "title": "Problem"
       },
+      "PublicStatus": {
+        "type": "string",
+        "enum": [
+          "approved",
+          "in_review",
+          "not_approved"
+        ],
+        "title": "PublicStatus",
+        "description": "What an applicant sees. \"Not approved\" always means that a person has decided."
+      },
+      "Ready": {
+        "properties": {
+          "status": {
+            "type": "string",
+            "const": "ready",
+            "title": "Status",
+            "default": "ready"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "Ready"
+      },
       "Submission": {
         "properties": {
           "reference": {
@@ -254,6 +524,12 @@
         ],
         "title": "SubmissionStatus",
         "description": "What an applicant learns at once. There is no \"declined\": only a person can do that."
+      }
+    },
+    "securitySchemes": {
+      "HTTPBearer": {
+        "type": "http",
+        "scheme": "bearer"
       }
     }
   }

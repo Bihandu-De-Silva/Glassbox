@@ -1,4 +1,4 @@
-"""Accept an application, decide, and record both together with the audit event."""
+"""Accept an application, decide, record both with the audit event, and show the status."""
 
 from datetime import UTC, datetime
 from enum import StrEnum
@@ -17,6 +17,7 @@ from glassbox.api.access import (
     hash_idempotency_key,
     new_reference,
 )
+from glassbox.api.auth import CurrentApplicant, no_such_application
 from glassbox.api.problems import FieldProblem, Problem, ProblemError, invalid_request
 from glassbox.api.service import CurrentService, Service
 from glassbox.audit import append
@@ -27,6 +28,7 @@ from glassbox.store import (
     SqlAuditLog,
     add_application,
     add_decision,
+    get_decision,
     get_submission,
 )
 
@@ -48,6 +50,21 @@ class Submission(BaseModel):
     reference: str = Field(examples=["GBX-7K2M-9QPD"])
     access_code: str = Field(description="Opens this application. The service stores only its hash")
     status: SubmissionStatus
+
+
+class PublicStatus(StrEnum):
+    """What an applicant sees. "Not approved" always means that a person has decided."""
+
+    APPROVED = "approved"
+    IN_REVIEW = "in_review"
+    NOT_APPROVED = "not_approved"
+
+
+class ApplicationView(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    reference: str
+    status: PublicStatus
 
 
 @router.post(
@@ -93,6 +110,39 @@ def submit_application(
         else:
             return _submission(service, decision, idempotency_key)
     raise AssertionError("the loop returns or raises")
+
+
+@router.get(
+    "/applications/{reference}",
+    summary="See the status of your application",
+    responses={
+        401: {"model": Problem, "description": "The token is missing, wrong or expired"},
+        404: {"model": Problem, "description": "The token does not open such an application"},
+        503: {"model": Problem, "description": "The database is unavailable"},
+    },
+)
+def show_application(
+    reference: str, applicant: CurrentApplicant, service: CurrentService, response: Response
+) -> ApplicationView:
+    """Say whether the application is approved, being reviewed by a person, or not approved."""
+    response.headers["Cache-Control"] = "no-store"
+    applicant.require(reference)
+    with Session(service.engine) as session:
+        decision = get_decision(session, reference)
+    if decision is None:
+        raise no_such_application()
+    return ApplicationView(reference=reference, status=_public_status(decision.state))
+
+
+def _public_status(state: CaseState) -> PublicStatus:
+    # Every state is listed, so that mypy reports a new one that is missing here.
+    match state:
+        case CaseState.FINAL_APPROVED:
+            return PublicStatus.APPROVED
+        case CaseState.SCORED | CaseState.IN_REVIEW | CaseState.CONTESTED:
+            return PublicStatus.IN_REVIEW
+        case CaseState.FINAL_DECLINED | CaseState.FINAL_UPHELD:
+            return PublicStatus.NOT_APPROVED
 
 
 def _earlier_result(

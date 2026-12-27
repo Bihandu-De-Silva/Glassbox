@@ -4,19 +4,24 @@ import json
 import logging
 import re
 import sqlite3
-from collections.abc import Callable, Iterator
+from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
-from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 from uuid import uuid4
 
 import pytest
-from alembic import command
-from alembic.config import Config
+from api_helpers import (
+    AUDIT_KEY,
+    CONFIGS,
+    HIGH_RISK,
+    LOW_RISK,
+    ROOT,
+    assert_problem,
+    submit,
+)
 from argon2 import PasswordHasher
 from fastapi.testclient import TestClient
-from httpx2 import Response
 from pydantic import SecretStr
 from sqlalchemy import Engine, text
 from sqlalchemy.exc import IntegrityError
@@ -27,89 +32,12 @@ from glassbox.api import applications as endpoint
 from glassbox.api import create_app
 from glassbox.audit import verify
 from glassbox.cli import app as command_line
-from glassbox.config import ConfigError, load_feature_registry, load_model_settings
-from glassbox.data.synthetic import generate_applications
+from glassbox.config import ConfigError
 from glassbox.domain import Application, CaseState, Lane
-from glassbox.modeling.bundle import BundleError, CreditModel, Provenance, write_bundle
-from glassbox.modeling.train import train
-from glassbox.store import SqlAuditLog, create_database_engine, get_application, get_decision
+from glassbox.modeling.bundle import BundleError, CreditModel
+from glassbox.store import SqlAuditLog, get_application, get_decision
 
-ROOT = Path(__file__).parents[2]
-CONFIGS = ROOT / "configs"
-AUDIT_KEY = "the-key-of-this-test-and-of-nothing-else"
-
-LOW_RISK = {
-    "contract_type": "cash",
-    "requested_amount": 50_000,
-    "annuity": 4_000,
-    "income": 400_000,
-    "goods_price": 50_000,
-    "years_employed": 20,
-}
-HIGH_RISK = {
-    "contract_type": "cash",
-    "requested_amount": 1_500_000,
-    "annuity": 90_000,
-    "income": 61_234.56,
-    "goods_price": 900_000,
-    "years_employed": 0.1,
-}
-
-
-@pytest.fixture(scope="module")
-def bundle(tmp_path_factory: pytest.TempPathFactory) -> Path:
-    registry = load_feature_registry(CONFIGS / "features.yaml")
-    applications = generate_applications(rows=3_000, seed=0)
-    trained = train(applications, registry, load_model_settings(CONFIGS / "model.yaml"))
-    return write_bundle(
-        tmp_path_factory.mktemp("bundles"),
-        model=trained.model,
-        registry_yaml=(CONFIGS / "features.yaml").read_bytes(),
-        policy_yaml=(CONFIGS / "policy.yaml").read_bytes(),
-        metrics=trained.metrics,
-        reference_stats=trained.reference_stats,
-        provenance=Provenance(
-            created_at=datetime(2027, 2, 14, tzinfo=UTC),
-            git_sha="a1b2c3d" + "0" * 33,
-            uncommitted_changes=False,
-            data_sha256="0" * 64,
-            versions={"python": "3.12"},
-        ),
-    )
-
-
-@pytest.fixture
-def database(tmp_path: Path) -> Path:
-    return tmp_path / "test.sqlite3"
-
-
-@pytest.fixture(autouse=True)
-def settings(bundle: Path, database: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setenv("GLASSBOX_AUDIT_KEY", AUDIT_KEY)
-    monkeypatch.setenv("GLASSBOX_BUNDLE_DIR", str(bundle.parent))
-    monkeypatch.setenv("GLASSBOX_DATABASE_URL", f"sqlite:///{database.as_posix()}")
-    monkeypatch.delenv("GLASSBOX_BUNDLE_ID", raising=False)
-
-
-@pytest.fixture
-def engine(database: Path) -> Iterator[Engine]:
-    config = Config(toml_file=ROOT / "pyproject.toml")
-    config.attributes["database_url"] = f"sqlite:///{database.as_posix()}"
-    command.upgrade(config, "head")
-    engine = create_database_engine(config.attributes["database_url"])
-    yield engine
-    engine.dispose()
-
-
-@pytest.fixture
-def client() -> Iterator[TestClient]:
-    with TestClient(create_app(CONFIGS), raise_server_exceptions=False) as client:
-        yield client
-
-
-def submit(client: TestClient, body: Any, key: str | None = None) -> Response:
-    headers = {"Idempotency-Key": key or str(uuid4()), "Content-Type": "application/json"}
-    return client.post("/v1/applications", content=json.dumps(body), headers=headers)
+pytestmark = pytest.mark.usefixtures("settings")
 
 
 def counts(engine: Engine) -> dict[str, int]:
@@ -123,16 +51,6 @@ def counts(engine: Engine) -> dict[str, int]:
 
 def rows(number: int) -> dict[str, int]:
     return {"applications": number, "decisions": number, "audit_events": number}
-
-
-def assert_problem(response: Response, status: int, code: str) -> dict[str, Any]:
-    assert response.status_code == status
-    assert response.headers["content-type"] == "application/problem+json"
-    problem: dict[str, Any] = response.json()
-    assert problem["status"] == status
-    assert problem["code"] == code
-    assert problem["detail"]
-    return problem
 
 
 # Accept, decide and record

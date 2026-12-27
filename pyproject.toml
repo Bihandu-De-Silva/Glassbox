@@ -46,6 +46,7 @@ serve = [
   "alembic==1.20.1",
   "argon2-cffi==25.1.0",
   "fastapi==0.168.5",
+  "pyjwt==2.15.1",
   "sqlalchemy==2.1.10",
   "uvicorn==0.58.0",
 ]
@@ -161,8 +162,8 @@ forbidden_modules = [
   "glassbox.api", "glassbox.audit", "glassbox.config", "glassbox.data", "glassbox.explain",
   "glassbox.fairness", "glassbox.features", "glassbox.letters", "glassbox.modeling",
   "glassbox.monitoring", "glassbox.policy", "glassbox.store", "glassbox.ui",
-  "alembic", "argon2", "evidently", "fairlearn", "fastapi", "lightgbm", "mlflow", "numpy", "pandas",
-  "pandera", "pyarrow", "pydantic_settings", "shap", "sklearn", "sqlalchemy", "streamlit", "yaml",
+  "alembic", "argon2", "evidently", "fairlearn", "fastapi", "jwt", "lightgbm", "mlflow", "numpy",
+  "pandas", "pandera", "pyarrow", "pydantic_settings", "shap", "sklearn", "sqlalchemy", "streamlit", "yaml",
 ]
 
 [[tool.importlinter.contracts]]

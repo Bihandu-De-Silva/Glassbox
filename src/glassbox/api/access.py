@@ -7,6 +7,7 @@ import secrets
 from uuid import UUID
 
 from argon2 import PasswordHasher
+from argon2.exceptions import VerifyMismatchError
 from pydantic import SecretStr
 
 # Without characters that are easily confused: 0 and O, 1, I and L, U and V
@@ -37,6 +38,19 @@ def access_code(secret: SecretStr, idempotency_key: UUID, reference: str) -> str
 
 def hash_access_code(code: str) -> str:
     return _HASHER.hash(code)
+
+
+# Stands in for the hash of a reference that does not exist. No code of the service matches it.
+_NO_APPLICATION = hash_access_code("")
+
+
+def check_access_code(code: str, stored_hash: str | None) -> bool:
+    """Compare a code with the stored hash. Without a hash, it is wrong and takes as long."""
+    try:
+        _HASHER.verify(stored_hash or _NO_APPLICATION, code)
+    except VerifyMismatchError:
+        return False
+    return stored_hash is not None
 
 
 def hash_idempotency_key(key: UUID) -> str:

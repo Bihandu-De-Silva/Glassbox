@@ -2,7 +2,9 @@
 
 import sqlite3
 
-from sqlalchemy import Engine, create_engine, event
+from sqlalchemy import Engine, create_engine, event, false, select
+
+from glassbox.store.models import Base
 
 
 def create_database_engine(url: str) -> Engine:
@@ -15,6 +17,13 @@ def create_database_engine(url: str) -> Engine:
     if engine.dialect.name == "sqlite":  # PostgreSQL needs neither setting.
         event.listen(engine, "connect", _prepare_sqlite)
     return engine
+
+
+def check_tables(engine: Engine) -> None:
+    """Raise the error of the database if it cannot be read, or lacks a table or a column."""
+    with engine.connect() as connection:
+        for table in Base.metadata.sorted_tables:
+            connection.execute(select(table).where(false()))
 
 
 def _prepare_sqlite(connection: sqlite3.Connection, _record: object) -> None:

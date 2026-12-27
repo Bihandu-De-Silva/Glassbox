@@ -79,6 +79,13 @@ def get_application(session: Session, reference: str) -> Application | None:
     return None if row is None else Application.model_validate(row.submitted)
 
 
+def get_access_code_hash(session: Session, reference: str) -> str | None:
+    """Return the hash, or nothing if the application is unknown or has been erased."""
+    return session.scalar(
+        select(ApplicationRow.access_code_hash).where(ApplicationRow.reference == reference)
+    )
+
+
 def get_submission(
     session: Session, idempotency_key_hash: str
 ) -> tuple[Application, Decision] | None:

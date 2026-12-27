@@ -42,13 +42,19 @@ class ProblemError(Exception):
     """Ends a request with this answer."""
 
     def __init__(
-        self, status: HTTPStatus, code: str, detail: str, errors: Sequence[FieldProblem] = ()
+        self,
+        status: HTTPStatus,
+        code: str,
+        detail: str,
+        errors: Sequence[FieldProblem] = (),
+        headers: Mapping[str, str] | None = None,
     ) -> None:
         super().__init__(code)
         self.status = status
         self.code = code
         self.detail = detail
         self.errors = errors
+        self.headers = headers
 
 
 def invalid_request(errors: Sequence[FieldProblem]) -> ProblemError:
@@ -65,7 +71,7 @@ def install(app: FastAPI) -> None:
 
     @app.exception_handler(ProblemError)
     def problem(_: Request, error: ProblemError) -> Response:
-        return _respond(error)
+        return _respond(error, error.headers)
 
     @app.exception_handler(RequestValidationError)
     def invalid(_: Request, error: RequestValidationError) -> Response:

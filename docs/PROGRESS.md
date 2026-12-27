@@ -1,6 +1,6 @@
 # Progress
 
-**Milestone:** M1, Walking skeleton. Next task: applicant sign-in, `GET /v1/applications/{ref}` and the health checks.
+**Milestone:** M1, Walking skeleton. Next task: the first page, where an applicant applies and sees the status.
 
 **Done in M1**
 
@@ -14,6 +14,7 @@
 - Repository functions for decisions and applications, which leave the commit to the caller
 - The audit chain: `append` and `verify` in `glassbox.audit`, the table behind them in `glassbox.store.SqlAuditLog`, and `glassbox audit verify` and `glassbox audit anchor`
 - The service, which refuses to start without an intact bundle, and `POST /v1/applications`. The decision, the application and the audit event are written together or not at all
+- Applicant sign-in with reference and access code, `GET /v1/applications/{reference}` for that applicant only, and the health checks `/healthz` and `/readyz`
 - `docs/openapi.json`, written by `glassbox openapi` and compared with the code in the tests
 
 **Done in M0**
@@ -27,10 +28,17 @@
 
 **Decisions since the last update**
 
+- PyJWT signs the tokens (ADR-016). They last 15 minutes, which the spec left open as "short-lived". The signing key is derived from the audit key, so there is no new secret to set.
+- A contested case shows as `in_review` again, because a second person is looking at it. The spec did not say which public status it has.
+- A missing, expired or changed token gives 401, and a valid one for another application gives 404. An unknown reference and a wrong code give the same text, and the check takes as long for both.
+- A sign-in stays possible while the application is stored. After it is erased, only a token that was issued before still shows the status, for at most 15 minutes.
+- `/readyz` asks the database for every table and column that the code knows, so it also notices a migration that has not run. The bundle needs no check there, because the service does not start without an intact one.
+- FastAPI added an error format to `docs/openapi.json` that the service never sends. It is taken out.
+- A test calls every endpoint with a reference in its path with the token of somebody else. A new endpoint is included without changing the test.
 - A repeated request gets the same access code although only its hash is stored: the code is computed from the audit key, the idempotency key and the reference. Spec section 11.2 has the details. Changing the audit key breaks this for older requests.
 - The idempotency key must be a random UUID, because it leads to the access code. The database stores only its hash.
 - Two requests with the same key count as equal when they mean the same, so 12000 and 12000.0 do not conflict.
-- A repeated request gets the status of the first answer. The answer to a submission can only be `approved` or `in_review`; the third public status arrives with the status endpoint.
+- A repeated request gets the status of the first answer. The answer to a submission can only be `approved` or `in_review`. The status endpoint has the third one, `not_approved`.
 - The service starts only when it is clear which bundle to use. With several in the folder, `GLASSBOX_BUNDLE_ID` must name one, so that training another model never changes the decisions by itself.
 - The transaction that records a decision starts with a write. Simultaneous requests then wait for each other for up to five seconds, and SQLite has no reason to refuse one halfway. The search for an earlier request runs in a transaction of its own.
 - Ranges belong to features, and most features are ratios. A ratio out of range names every field it was computed from.
@@ -85,7 +93,7 @@
 - PyYAML is now a direct dependency. It was already installed through other packages. Its type stubs are new in the `dev` group.
 - `domain` and `config` may be imported by every module except `ui`, and `domain` by `config`. The table in spec section 4.3 leaves them out for `modeling`, `explain`, `fairness` and `monitoring`, which need the shared types.
 - The `fairness-gate` CI job arrives with M5 and the `docker` job with M8, so that no job passes without checking anything.
-- argon2-cffi hashes the access codes (ADR-015). The JWT and rate-limiter libraries are chosen when first needed.
+- argon2-cffi hashes the access codes (ADR-015). The rate-limiter library is chosen when first needed.
 - The LLM provider for letters is open until M7 (spec question Q5).
 
 **Known problems**

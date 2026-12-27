@@ -19,3 +19,4 @@ Each record explains one decision: the context, the choice, the alternatives and
 | [013](013-grid-search-for-counterfactuals.md) | Grid search for counterfactuals, DiCE as benchmark | Accepted |
 | [014](014-typer-for-the-command-line.md) | Typer for the command line | Accepted |
 | [015](015-argon2-cffi-for-access-codes.md) | argon2-cffi for access codes | Accepted |
+| [016](016-pyjwt-for-sign-in-tokens.md) | PyJWT for sign-in tokens | Accepted |
