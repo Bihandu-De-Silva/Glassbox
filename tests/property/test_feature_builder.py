@@ -4,7 +4,7 @@ import math
 from pathlib import Path
 
 import pandas as pd
-from hypothesis import given
+from hypothesis import given, settings
 from hypothesis import strategies as st
 
 from glassbox.config import load_feature_registry
@@ -35,6 +35,10 @@ applications = st.builds(
     years_employed=st.none() | st.floats(0, 60),
 )
 
+# One example builds up to 12 tables, each a few milliseconds of pandas overhead. On a busy machine
+# that passes the default deadline of 200 ms, which says nothing about the builder.
+no_deadline = settings(deadline=None)
+
 
 def check(raw: pd.DataFrame) -> None:
     features = build_features(raw, REGISTRY)
@@ -48,6 +52,7 @@ def check(raw: pd.DataFrame) -> None:
         pd.testing.assert_frame_equal(alone, features.iloc[[position]], check_exact=True)
 
 
+@no_deadline
 @given(st.lists(raw_rows, min_size=1, max_size=5))
 def test_raw_rows(rows: list[dict[str, object]]) -> None:
     check(pd.DataFrame(rows))
@@ -57,6 +62,7 @@ def test_raw_rows(rows: list[dict[str, object]]) -> None:
     pd.testing.assert_frame_equal(alone.reset_index(drop=True), together, check_exact=True)
 
 
+@no_deadline
 @given(st.lists(applications, min_size=1, max_size=5))
 def test_applications(batch: list[Application]) -> None:
     check(to_raw_columns(batch))
