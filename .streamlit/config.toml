@@ -1,0 +1,16 @@
+# Settings of the web page. Streamlit reads this file when it is started from this folder.
+
+[server]
+address = "127.0.0.1" # Not reachable from other machines while there are no rate limits (M8)
+showEmailPrompt = false
+
+[browser]
+gatherUsageStats = false # Nothing about a visitor goes to Streamlit
+
+[client]
+toolbarMode = "minimal"
+showErrorDetails = "none" # Visitors see no code. The terminal shows the whole error.
+
+[theme]
+base = "light"
+primaryColor = "#1f5fa8"

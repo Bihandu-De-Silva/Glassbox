@@ -8,7 +8,7 @@
 
 Glassbox Credit estimates the probability that an applicant will have payment difficulties, turns it into a recommendation through an explicit policy, sends uncertain and negative cases to a person, and explains the outcome in English or German. It is designed around the EU AI Act's requirements for high-risk systems.
 
-> **Status: walking skeleton in progress (milestone M1).** The foundation, the domain types, the typed settings, the feature builder, the synthetic data generator, a small model trained on that data, the decision policy, the database, the audit chain and the endpoints that accept an application and show its status are in place. There is no page or demo yet, and no result on real data. [What exists today](#what-exists-today) separates what is built from what is planned.
+> **Status: walking skeleton in progress (milestone M1).** The foundation, the domain types, the typed settings, the feature builder, the synthetic data generator, a small model trained on that data, the decision policy, the database, the audit chain the endpoints that accept an application and show its status, and a first page for applicants are in place. There is no one-command demo yet, and no result on real data. [What exists today](#what-exists-today) separates what is built from what is planned.
 
 ## The problem
 
@@ -82,9 +82,10 @@ When something fails, it fails **towards a person, never towards an automatic ou
 | Audit chain that names the first entry somebody changed, removed, inserted or reordered | ✅ Works |
 | `POST /v1/applications`, which scores, decides and records in one transaction | ✅ Works, without explanations or rate limits |
 | Applicant sign-in, and a status that only this applicant can open | ✅ Works, for applicants only; staff accounts come later |
-| Everything a user would see: status page, explanations, review, letters | ⏳ Planned |
+| Page in English and German where an applicant applies and sees the status | ✅ Works, without reasons for the decision |
+| Explanations, review by an officer, letters | ⏳ Planned |
 
-In `src/glassbox/`, `domain`, `config`, `features`, `data`, `modeling`, `policy`, `audit`, `store`, `api` and `cli.py` contain code. The other packages contain only their descriptions for now.
+In `src/glassbox/`, `domain`, `config`, `features`, `data`, `modeling`, `policy`, `audit`, `store`, `api`, `ui` and `cli.py` contain code. The other packages contain only their descriptions for now.
 
 ### Roadmap
 
@@ -158,6 +159,14 @@ uv run uvicorn --factory glassbox.api:create_app
 
 `http://127.0.0.1:8000/docs` has a form for sending an application. To see its status there, exchange the reference and the access code for a token at `/v1/auth/applicant`, and enter the token under **Authorize**. `/readyz` says whether the database is ready. The same description of the API is in [docs/openapi.json](docs/openapi.json); `uv run glassbox openapi` updates it after a change. With more than one bundle, `GLASSBOX_BUNDLE_ID` names the one to use.
 
+To open the page for applicants, leave the service running and start this in a second terminal:
+
+```bash
+uv run streamlit run src/glassbox/ui/app.py
+```
+
+The page is at `http://127.0.0.1:8501`. With `GLASSBOX_ENV=demo` it shows a banner that all data is synthetic.
+
 To check that nobody rewrote the audit log, and to print its latest number and hash:
 
 ```bash
@@ -175,7 +184,8 @@ Keep the printed anchor somewhere else and pass it to `verify --anchor` later. W
 src/glassbox/     One package per module, and the command line in cli.py; allowed imports are set in pyproject.toml
 tests/            Unit, property, security and integration tests, with a folder ready for end to end
 configs/          Data, features, model, policy, fairness and letters (from M1)
-locales/          English and German interface text (from M1)
+locales/          English and German interface text
+.streamlit/       Settings of the web page
 migrations/       Database migrations, run by Alembic
 scripts/          Load test and screenshots (later)
 data/             Never committed, apart from its README
@@ -225,6 +235,7 @@ The limits of this dataset shape what the project can claim:
 
 - [Project specification](docs/PROJECT_SPEC.md): the source of truth
 - [Architecture decision records](docs/adr/README.md): what was decided, and what it costs
+- [Accessibility](docs/accessibility.md): what is still missing on the pages
 - [Progress](docs/PROGRESS.md): where the work stands
 
 ## Licence

@@ -1,6 +1,6 @@
 # Progress
 
-**Milestone:** M1, Walking skeleton. Next task: the first page, where an applicant applies and sees the status.
+**Milestone:** M1, Walking skeleton. Next task: `make demo`, which reaches a decision in the browser with one command.
 
 **Done in M1**
 
@@ -15,6 +15,7 @@
 - The audit chain: `append` and `verify` in `glassbox.audit`, the table behind them in `glassbox.store.SqlAuditLog`, and `glassbox audit verify` and `glassbox audit anchor`
 - The service, which refuses to start without an intact bundle, and `POST /v1/applications`. The decision, the application and the audit event are written together or not at all
 - Applicant sign-in with reference and access code, `GET /v1/applications/{reference}` for that applicant only, and the health checks `/healthz` and `/readyz`
+- The first page, in English and German: an applicant applies, keeps the reference and the access code, and sees the status
 - `docs/openapi.json`, written by `glassbox openapi` and compared with the code in the tests
 
 **Done in M0**
@@ -28,6 +29,15 @@
 
 **Decisions since the last update**
 
+- The page sends what it cannot read as a number unchanged, and the service refuses it. The service is therefore the only place that checks an application, and the page translates its codes.
+- 12.000 is twelve thousand in German and twelve in English. The page reads numbers in the language it shows and accepts at most two decimals, so it asks again instead of guessing. Switching the language rewrites the numbers.
+- When an answer gets lost, the page says that it does not know whether the application was saved, and offers to send the same one again with the same key. It says "not saved" only when the request never left or the service reported it.
+- Income and repayment are asked per year. The service only needs both to cover the same period, and a year is one that everybody can answer.
+- The page forgets the answers when the application is stored, and the access code when the applicant confirms having kept it. Reloading the page forgets both at once.
+- `httpx2`, `pydantic`, `pydantic-settings` and `pyyaml` are now in the `ui` group too, with the versions of the other groups.
+- Streamlit listens on this machine only, sends no usage statistics and shows visitors no error details. This is set in `.streamlit/config.toml`.
+- The German text is a draft until a native speaker has reviewed it.
+- Gaps in accessibility are listed in `docs/accessibility.md`.
 - PyJWT signs the tokens (ADR-016). They last 15 minutes, which the spec left open as "short-lived". The signing key is derived from the audit key, so there is no new secret to set.
 - A contested case shows as `in_review` again, because a second person is looking at it. The spec did not say which public status it has.
 - A missing, expired or changed token gives 401, and a valid one for another application gives 404. An unknown reference and a wrong code give the same text, and the check takes as long for both.

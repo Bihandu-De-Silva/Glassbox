@@ -1,0 +1,101 @@
+# All text of the applicant pages in English. de.yaml has the same keys.
+
+page:
+  title: Glassbox Credit
+  intro: Apply for a loan here, or see the status of an application you have already sent.
+  language: Language / Sprache
+  language_name: English
+  demo_banner: Demo, synthetic data. Nothing here is a real loan, so please enter invented details only.
+
+apply:
+  tab: Apply
+  heading: Apply for a loan
+  intro: >-
+    Please answer from your own documents. All amounts must be in the same currency.
+    We will never decline your application without a person looking at it.
+  submit: Send application
+  retry: Send the same application again
+  sending: Sending your application. Please wait and keep this page open.
+  refused: "Your application is not saved yet. Please look at these answers again:"
+  not_saved: >-
+    The service is not available at the moment. Your application was not saved.
+    Your answers are still here. Please try again in a few minutes.
+  unsure: >-
+    The service did not answer, so we do not know whether your application was saved.
+    Please keep this page open and send the same application again. It will not be saved twice.
+
+fields:
+  contract_type:
+    label: What kind of loan do you need?
+    cash: One fixed amount
+    cash_hint: You receive the whole amount at once and repay it in regular parts.
+    revolving: A credit line
+    revolving_hint: You take out money when you need it, up to a limit.
+  requested_amount:
+    label: How much would you like to borrow?
+    hint: "Total amount. Example: 12,000"
+  goods_price:
+    label: Price of what you want to buy (optional)
+    hint: "Leave this empty if the loan is not for a purchase. Example: 11,500"
+  annuity:
+    label: How much would you repay per year?
+    hint: "Amount per year, so 12 times a monthly payment. Example: 2,400"
+  income:
+    label: What is your income per year?
+    hint: "Amount per year, so 12 times a monthly income. Example: 36,000"
+  years_employed:
+    label: How long have you had your current job? (optional)
+    hint: "Number of years. Leave this empty if you have no job at the moment. Example: 2.5"
+  reference:
+    label: Reference
+    hint: "Example: GBX-7K2M-9QPD"
+  access_code:
+    label: Access code
+    hint: The 32 letters and digits you received together with the reference.
+
+# The names are the codes that the service sends for a field.
+problems:
+  missing: Please answer this.
+  enum: Please choose one of the options.
+  float_type: Please enter a number, such as 12,000 or 12000.50.
+  greater_than: Please enter a number above zero.
+  greater_than_equal: Please enter zero or a number above it.
+  out_of_range: >-
+    This does not seem to fit together with your other answers, or is unusually high.
+    Please check for typing mistakes.
+  other: Please check this answer.
+
+receipt:
+  heading: Your application is saved
+  reference: "Your reference:"
+  access_code: "Your access code:"
+  keep: >-
+    Please write down or copy both now. We show the access code only this once and cannot send it
+    to you again. You need both to see the status of your application.
+  kept: I have kept both
+  come_back: You can come back at any time and see the status with your reference and access code.
+  new: Start another application
+
+status:
+  tab: See the status
+  heading: See the status of your application
+  intro: Please enter the reference and the access code you received when you applied.
+  show: Show the status
+  loading: Looking up your application.
+  sign_in_failed: >-
+    We found no application with this reference and access code. Please check both for typing
+    mistakes.
+  unavailable: >-
+    The service is not available at the moment, so we cannot show the status.
+    This does not change your application. Please try again in a few minutes.
+
+outcome:
+  approved:
+    title: Approved
+    detail: Your application is approved.
+  in_review:
+    title: Being reviewed by a person
+    detail: A person is going to look at your application. There is no decision yet.
+  not_approved:
+    title: Not approved
+    detail: A person has looked at your application and did not approve it.

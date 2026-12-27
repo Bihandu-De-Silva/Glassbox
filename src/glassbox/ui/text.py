@@ -1,0 +1,53 @@
+"""Interface text and numbers in the language of the reader."""
+
+import re
+from pathlib import Path
+from typing import Any
+
+import yaml
+
+LANGUAGES = ("en", "de")
+LOCALES = Path("locales")  # Like `configs`, relative to the folder the program is started from
+
+_NUMBER = {
+    "en": re.compile(r"-?([0-9]{1,3}(,[0-9]{3})+|[0-9]+)(\.[0-9]{1,2})?"),
+    "de": re.compile(r"-?([0-9]{1,3}(\.[0-9]{3})+|[0-9]+)(,[0-9]{1,2})?"),
+}
+_SWAP_SEPARATORS = str.maketrans(",.", ".,")
+
+
+def load_text(language: str, folder: Path = LOCALES) -> dict[str, str]:
+    """Read one locale file. The key of a nested text joins the levels with dots."""
+    content = yaml.safe_load((folder / f"{language}.yaml").read_text(encoding="utf-8"))
+    return dict(_flatten(content))
+
+
+def _flatten(content: dict[str, Any], prefix: str = "") -> list[tuple[str, str]]:
+    entries = []
+    for key, value in content.items():
+        if isinstance(value, dict):
+            entries += _flatten(value, f"{prefix}{key}.")
+        else:
+            entries.append((f"{prefix}{key}", value))
+    return entries
+
+
+def parse_number(written: str, language: str) -> float | str:
+    """Read a number, or return the text unchanged, which the service then refuses.
+
+    12.000 is twelve thousand in German and would be twelve in English. Three digits after the
+    decimal separator are therefore not accepted: a wrong guess would change an application.
+    """
+    written = written.strip()
+    if not _NUMBER[language].fullmatch(written):
+        return written
+    if language == "de":
+        written = written.translate(_SWAP_SEPARATORS)
+    return float(written.replace(",", ""))
+
+
+def rewrite_number(written: str, old: str, new: str) -> str:
+    """Keep the meaning of a number when the reader changes the language."""
+    if old == new or isinstance(parse_number(written, old), str):
+        return written
+    return written.translate(_SWAP_SEPARATORS)

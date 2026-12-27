@@ -832,7 +832,7 @@ Design each screen for loading, empty, error, partial and success. Examples:
 - **Empty queue:** "No cases are waiting."
 - **Case taken by a colleague:** "Another officer decided this case at 14:20. Here is the result."
 - **Letter fallback, staff view:** "Standard text was used because the generated text did not pass the checks."
-- **Service down:** say whether the application was saved, and what to do next.
+- **Service down:** say whether the application was saved, and what to do next. If the answer got lost, say that this is not known, and offer to send the same application again with the same key.
 
 ### 13.4 Accessibility checklist
 
@@ -849,7 +849,7 @@ Streamlit restricts control over some of this. Record gaps in `docs/accessibilit
 
 - All interface text lives in `locales/en.yaml` and `locales/de.yaml`. A test compares the keys.
 - German uses "Sie", common words and short sentences.
-- Numbers and dates follow the language: 8,500 and 8.500.
+- Numbers and dates follow the language: 8,500 and 8.500. A number that means something else in the other language, such as 12.000 on the English page, is refused and never guessed.
 
 ### 13.6 Usability test
 
@@ -945,6 +945,7 @@ Glassbox/
   .github/workflows/ci.yml
   configs/                  data, features, model, policy, fairness, letters (YAML)
   locales/                  en.yaml, de.yaml, reason_codes.yaml
+  .streamlit/               Settings of the web page
   src/glassbox/             Modules from 4.3, plus cli.py
   migrations/               Alembic
   tests/                    unit, property, integration, security, e2e, fixtures

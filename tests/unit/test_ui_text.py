@@ -1,0 +1,85 @@
+"""Interface text exists in both languages, and numbers mean the same in both."""
+
+import re
+from pathlib import Path
+
+import pytest
+
+from glassbox.ui.text import LANGUAGES, load_text, parse_number, rewrite_number
+
+LOCALES = Path(__file__).parents[2] / "locales"
+
+# Spec section 13.1: words that do not appear on the pages of an applicant
+BANNED = {
+    "en": "probability probabilities shap model models lane lanes threshold thresholds".split(),
+    "de": "wahrscheinlich shap modell schwelle lane threshold".split(),
+}
+
+
+def test_both_languages_have_the_same_texts() -> None:
+    english, german = (load_text(language, LOCALES) for language in LANGUAGES)
+
+    assert english.keys() == german.keys()
+    assert all(isinstance(text, str) and text.strip() for text in english.values())
+    assert all(isinstance(text, str) and text.strip() for text in german.values())
+
+
+@pytest.mark.parametrize("language", LANGUAGES)
+def test_applicants_see_no_jargon(language: str) -> None:
+    # English words are compared whole, so that "planet" does not count as "lane".
+    # German joins words, so the beginning is enough.
+    end = r"\b" if language == "en" else ""
+    banned = re.compile(rf"\b({'|'.join(BANNED[language])}){end}", re.IGNORECASE)
+
+    found = {key: text for key, text in load_text(language, LOCALES).items() if banned.search(text)}
+
+    assert found == {}
+
+
+@pytest.mark.parametrize(
+    ("written", "language", "value"),
+    [
+        ("12000", "en", 12_000),
+        (" 12,000 ", "en", 12_000),
+        ("1,234,567.89", "en", 1_234_567.89),
+        ("-5", "en", -5),
+        ("12000", "de", 12_000),
+        ("12.000", "de", 12_000),
+        ("1.234.567,89", "de", 1_234_567.89),
+        ("2,5", "de", 2.5),
+    ],
+)
+def test_numbers_are_read_in_the_language_of_the_page(
+    written: str, language: str, value: float
+) -> None:
+    assert parse_number(written, language) == value
+
+
+@pytest.mark.parametrize(
+    ("written", "language"),
+    [
+        ("12.000", "en"),  # Twelve thousand for a German reader, twelve for an English one
+        ("12,000", "de"),
+        ("1,5", "en"),
+        ("12,00,000", "en"),
+        ("twelve", "en"),
+        ("nan", "en"),
+        ("1e5", "en"),
+        ("12 000", "de"),
+        ("", "de"),
+    ],
+)
+def test_text_that_is_not_clearly_a_number_is_never_guessed(written: str, language: str) -> None:
+    assert parse_number(written, language) == written
+
+
+@pytest.mark.parametrize("written", ["12,000", "1,234.5", "2.5", "12000", "-3"])
+def test_a_number_keeps_its_value_when_the_language_changes(written: str) -> None:
+    german = rewrite_number(written, "en", "de")
+
+    assert parse_number(german, "de") == parse_number(written, "en")
+    assert rewrite_number(german, "de", "en") == written
+
+
+def test_text_that_is_not_a_number_stays_when_the_language_changes() -> None:
+    assert rewrite_number("about 12.000", "en", "de") == "about 12.000"
