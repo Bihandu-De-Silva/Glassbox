@@ -431,10 +431,12 @@ With the illustrative assumptions of a 10% margin and a 45% loss given default, 
 | Lane | Rule | What follows |
 |---|---|---|
 | `AUTO_APPROVE` | p < `t_low`, and no data-quality or distribution flag | Approved automatically |
-| `BORDERLINE` | `t_low` ≤ p < `t_high`, or any flag | Full human review |
+| `BORDERLINE` | `t_low` ≤ p < `t_high`, or any flag with p < `t_high` | Full human review |
 | `DECLINE_PROPOSED` | p ≥ `t_high` | A person confirms or overturns |
 
-`t_low` and `t_high` sit either side of `break_even`. The band is widened until the borderline lane holds about 10% of cases on the `policy` split, which stands for review capacity.
+A flagged case with p ≥ `t_high` stays in `DECLINE_PROPOSED`. A person decides in both lanes, and this one does not hide the high risk. A missing or invalid probability is an error and never leads to a lane.
+
+`t_low` and `t_high` sit either side of `break_even`, or on it. The band is widened until the borderline lane holds about 10% of cases on the `policy` split, which stands for review capacity.
 
 ### 7.2 No automated declines
 

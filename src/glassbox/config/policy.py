@@ -32,7 +32,7 @@ class PolicySettings(BaseModel):
 
     @model_validator(mode="after")
     def _thresholds_surround_break_even(self) -> Self:
-        if not self.t_low < self.break_even < self.t_high:
+        if not self.t_low <= self.break_even <= self.t_high:
             raise ValueError(
                 f"t_low ({self.t_low}) and t_high ({self.t_high}) must sit either side of "
                 f"break-even ({self.break_even:.3f})"

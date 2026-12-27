@@ -77,9 +77,10 @@ When something fails, it fails **towards a person, never towards an automatic ou
 | Feature registry that denies by default, and one builder for training and service | ✅ Works, with five features |
 | Synthetic applications from the command line | ✅ Works |
 | Small calibrated model, in a bundle that is refused after any change | ✅ Works, on synthetic data only |
+| Policy that can approve or propose a decline, but never decline | ✅ Works, with placeholder thresholds |
 | Everything a user would see: decisions, explanations, review, letters | ⏳ Planned |
 
-In `src/glassbox/`, `domain`, `config`, `features`, `data`, `modeling` and `cli.py` contain code. The other packages contain only their descriptions for now.
+In `src/glassbox/`, `domain`, `config`, `features`, `data`, `modeling`, `policy` and `cli.py` contain code. The other packages contain only their descriptions for now.
 
 ### Roadmap
 

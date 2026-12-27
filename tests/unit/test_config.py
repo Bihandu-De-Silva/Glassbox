@@ -41,6 +41,13 @@ def test_thresholds_on_one_side_of_break_even_are_rejected(changes: dict[str, fl
         policy(**changes)
 
 
+@pytest.mark.parametrize("threshold", ["t_low", "t_high"])
+def test_threshold_may_equal_break_even(threshold: str) -> None:
+    break_even = load_policy_settings(POLICY_FILE).break_even
+
+    assert getattr(policy(**{threshold: break_even}), threshold) == break_even
+
+
 def test_misspelled_policy_setting_is_rejected() -> None:
     with pytest.raises(ValidationError, match="Extra inputs are not permitted"):
         policy(t_hihg=0.3)

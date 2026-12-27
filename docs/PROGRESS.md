@@ -1,6 +1,6 @@
 # Progress
 
-**Milestone:** M1, Walking skeleton. Next task: the policy function that turns a probability into a lane.
+**Milestone:** M1, Walking skeleton. Next task: the database and its first migration.
 
 **Done in M1**
 
@@ -9,6 +9,7 @@
 - Feature registry with five features in `configs/features.yaml`, and the one feature builder for training and the service
 - `glassbox data synth`, which writes invented applications with the quirks of the real file
 - `glassbox model train`, which trains a small calibrated LightGBM model and writes it as a bundle, and a loader that checks the file list and every hash before LightGBM opens the model
+- `glassbox.policy.decide`, which turns a probability and its flags into a lane. It can approve or propose a decline, never decline
 
 **Done in M0**
 
@@ -21,6 +22,9 @@
 
 **Decisions since the last update**
 
+- A flagged case at or above `t_high` stays in `DECLINE_PROPOSED`, because spec section 7.1 did not say which lane wins. A person decides in both.
+- `decide` takes the policy settings as an argument instead of reading a file, so that replay can pass the policy a decision was made with.
+- A threshold may now be equal to break-even. It was rejected before.
 - The manifest carries a hash of its own content, because no other file can vouch for it. Every byte of a bundle is therefore checked. Anybody who can write to the folder can still build a consistent bundle.
 - The loader refuses any extra file, also harmless ones that an operating system adds.
 - The sigmoid is fitted on the log-odds, not on the probabilities that scikit-learn's `FrozenEstimator` pattern would use for LightGBM. M3 compares it with scikit-learn and isotonic calibration.
