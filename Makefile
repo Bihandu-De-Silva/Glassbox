@@ -34,9 +34,9 @@ format: ## Fix formatting and simple lint errors
 	uv run ruff check --fix
 	uv run ruff format
 
-# Commands from section 16.3 of the spec that later milestones deliver
+# Commands from section 16.3 of the spec. Each works from its milestone on.
 demo: ## (M1) Synthetic data, small model, API and UI
-	@echo "make demo arrives with milestone M1."; exit 1
+	uv run glassbox demo
 
 data: ## (M2) Validate, clean and split the real data
 	@echo "make data arrives with milestone M2."; exit 1

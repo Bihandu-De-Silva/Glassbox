@@ -8,7 +8,7 @@
 
 Glassbox Credit estimates the probability that an applicant will have payment difficulties, turns it into a recommendation through an explicit policy, sends uncertain and negative cases to a person, and explains the outcome in English or German. It is designed around the EU AI Act's requirements for high-risk systems.
 
-> **Status: walking skeleton in progress (milestone M1).** The foundation, the domain types, the typed settings, the feature builder, the synthetic data generator, a small model trained on that data, the decision policy, the database, the audit chain the endpoints that accept an application and show its status, and a first page for applicants are in place. There is no one-command demo yet, and no result on real data. [What exists today](#what-exists-today) separates what is built from what is planned.
+> **Status: walking skeleton built (milestone M1).** One command starts a thin version of the whole system on synthetic data: apply in the browser, get a decision, and have it recorded in the audit log. There are no explanations, no review by an officer and no result on real data yet. [What exists today](#what-exists-today) separates what is built from what is planned.
 
 ## The problem
 
@@ -83,9 +83,10 @@ When something fails, it fails **towards a person, never towards an automatic ou
 | `POST /v1/applications`, which scores, decides and records in one transaction | ✅ Works, without explanations or rate limits |
 | Applicant sign-in, and a status that only this applicant can open | ✅ Works, for applicants only; staff accounts come later |
 | Page in English and German where an applicant applies and sees the status | ✅ Works, without reasons for the decision |
+| `make demo`, which starts all of this with one command and synthetic data | ✅ Works |
 | Explanations, review by an officer, letters | ⏳ Planned |
 
-In `src/glassbox/`, `domain`, `config`, `features`, `data`, `modeling`, `policy`, `audit`, `store`, `api`, `ui` and `cli.py` contain code. The other packages contain only their descriptions for now.
+In `src/glassbox/`, `domain`, `config`, `features`, `data`, `modeling`, `policy`, `audit`, `store`, `api`, `ui`, `cli.py` and `demo.py` contain code. The other packages contain only their descriptions for now.
 
 ### Roadmap
 
@@ -94,7 +95,7 @@ Work goes one milestone at a time, starting with a thin version of the whole sys
 | Milestone | Outcome | State |
 |---|---|---|
 | **M0** Foundation | Professional repository with automated checks | ✅ Built |
-| **M1** Walking skeleton | Apply, score, decide and record, on synthetic data | ⏳ In progress |
+| **M1** Walking skeleton | Apply, score, decide and record, on synthetic data | ✅ Built |
 | **M2** Data | Real data validated, split and documented | Planned |
 | **M3** Model | Calibrated model, bundle and model card | Planned |
 | **M4** Explanations | Reason codes and counterfactuals | Planned |
@@ -108,7 +109,36 @@ Work goes one milestone at a time, starting with a thin version of the whole sys
 
 ## Getting started
 
-You need [Git](https://git-scm.com) and [uv](https://docs.astral.sh/uv/getting-started/installation/), which installs Python 3.12 if it is missing. The full environment takes about 1.5 GB.
+You need [Git](https://git-scm.com) and [uv](https://docs.astral.sh/uv/getting-started/installation/), which installs Python 3.12 if it is missing. The full environment takes about 1.5 GB. The demo needs no Kaggle account and no API key.
+
+### Try the demo
+
+**macOS, Linux or WSL2**
+
+```bash
+git clone https://github.com/Bihandu-De-Silva/Glassbox.git
+cd Glassbox
+make demo
+```
+
+**Windows PowerShell, without `make`**
+
+```powershell
+git clone https://github.com/Bihandu-De-Silva/Glassbox.git
+cd Glassbox
+uv run glassbox demo
+```
+
+The first start installs the environment and trains a small model. When the command prints an address, normally `http://127.0.0.1:8501`, open it and apply. These two examples end differently:
+
+| | Kind of loan | Loan amount | Price of the goods | Repayment per year | Income per year | Years in the job | Result |
+|---|---|---|---|---|---|---|---|
+| Low risk | One fixed amount | 50000 | 50000 | 4000 | 400000 | 20 | Approved |
+| High risk | One fixed amount | 1500000 | 900000 | 90000 | 61000 | 0.1 | A person decides |
+
+Ctrl+C stops everything. The demo keeps its own key, model and database in `data/demo/`, which Git ignores, and never touches your `.env` file, your bundles or your database. The next start uses them again, so earlier applications are still there. Delete `data/demo/` to start afresh, for example after changing a file in `configs/`. If another program uses port 8000 or 8501, the demo takes a free one and prints it.
+
+### Set up for development
 
 **macOS, Linux or WSL2**
 
@@ -176,12 +206,12 @@ uv run glassbox audit anchor
 
 Keep the printed anchor somewhere else and pass it to `verify --anchor` later. Without one, the check cannot notice that the newest entries were removed, or that somebody with both the key and the database file rebuilt the whole chain.
 
-`make` on its own lists every command. `make demo`, `make data`, `make train`, `make audit` and `make up` are reserved for later milestones, and say so when run.
+`make` on its own lists every command. `make data`, `make train`, `make audit` and `make up` are reserved for later milestones, and say so when run.
 
 ## Repository layout
 
 ```text
-src/glassbox/     One package per module, and the command line in cli.py; allowed imports are set in pyproject.toml
+src/glassbox/     One package per module, the command line in cli.py and the demo in demo.py; allowed imports are set in pyproject.toml
 tests/            Unit, property, security and integration tests, with a folder ready for end to end
 configs/          Data, features, model, policy, fairness and letters (from M1)
 locales/          English and German interface text

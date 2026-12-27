@@ -1,6 +1,6 @@
 # Progress
 
-**Milestone:** M1, Walking skeleton. Next task: `make demo`, which reaches a decision in the browser with one command.
+**Milestone:** M1, Walking skeleton, is built. Next: M2, Data, which starts with the Kaggle rules and fetching the data.
 
 **Done in M1**
 
@@ -16,6 +16,7 @@
 - The service, which refuses to start without an intact bundle, and `POST /v1/applications`. The decision, the application and the audit event are written together or not at all
 - Applicant sign-in with reference and access code, `GET /v1/applications/{reference}` for that applicant only, and the health checks `/healthz` and `/readyz`
 - The first page, in English and German: an applicant applies, keeps the reference and the access code, and sees the status
+- `make demo`, or `uv run glassbox demo` without `make`: one command from a fresh clone to a decision in the browser. A test follows applications through its real processes to the audit log, and runs it twice
 - `docs/openapi.json`, written by `glassbox openapi` and compared with the code in the tests
 
 **Done in M0**
@@ -29,6 +30,11 @@
 
 **Decisions since the last update**
 
+- The demo keeps its key, model and database in `data/demo/` and passes them to its processes as variables, which win over `.env`. It never reads or changes what a developer uses.
+- Later starts use the same model. A change in `configs/` or in the training code reaches the demo only after `data/demo/` is deleted. A damaged bundle stops the demo and is not replaced silently.
+- The key of the demo is created once and never printed. If it is lost while the database is still there, the demo stops, because a new key would make the audit log look forged.
+- The model is moved into place only when it is complete, so an interrupted first start can be repeated.
+- If port 8000 or 8501 is taken, the demo uses a free one and prints the address.
 - The page sends what it cannot read as a number unchanged, and the service refuses it. The service is therefore the only place that checks an application, and the page translates its codes.
 - 12.000 is twelve thousand in German and twelve in English. The page reads numbers in the language it shows and accepts at most two decimals, so it asks again instead of guessing. Switching the language rewrites the numbers.
 - When an answer gets lost, the page says that it does not know whether the application was saved, and offers to send the same one again with the same key. It says "not saved" only when the request never left or the service reported it.

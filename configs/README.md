@@ -26,6 +26,8 @@ Values that differ between machines are read in this order, and the first one fo
 2. A `.env` file in the working directory, which Git ignores
 3. `service.yaml`
 
+`glassbox demo` sets all of these variables for the processes it starts, so neither your variables nor your `.env` file reach the demo.
+
 | Variable | Meaning | Default |
 |---|---|---|
 | `GLASSBOX_AUDIT_KEY` | Secret key of the audit chain, the access codes and the sign-in tokens, at least 32 characters | None: the settings are rejected without it |

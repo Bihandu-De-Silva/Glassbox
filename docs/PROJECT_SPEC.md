@@ -946,7 +946,7 @@ Glassbox/
   configs/                  data, features, model, policy, fairness, letters (YAML)
   locales/                  en.yaml, de.yaml, reason_codes.yaml
   .streamlit/               Settings of the web page
-  src/glassbox/             Modules from 4.3, plus cli.py
+  src/glassbox/             Modules from 4.3, plus cli.py and demo.py
   migrations/               Alembic
   tests/                    unit, property, integration, security, e2e, fixtures
   scripts/                  Load test, screenshots
@@ -957,7 +957,7 @@ Glassbox/
     adr/                    Decision records
     data_card.md  model_card.md  risk_register.md
     fria_sample.md  threat_model.md  accessibility.md
-  data/                     Ignored by Git: raw, interim, vault, splits, synthetic
+  data/                     Ignored by Git: raw, interim, vault, splits, synthetic, demo
   bundles/                  Ignored by Git: promoted models
 ```
 

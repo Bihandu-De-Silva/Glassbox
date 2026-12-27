@@ -1,6 +1,8 @@
 """The `glassbox` command."""
 
 import json
+import signal
+import time
 from pathlib import Path
 from typing import Annotated
 
@@ -43,6 +45,40 @@ def openapi(
         typer.echo(f"{out}: cannot be written ({error.strerror})", err=True)
         raise typer.Exit(1) from None
     typer.echo(f"Wrote {out}")
+
+
+@app.command()
+def demo(
+    folder: Annotated[
+        Path,
+        typer.Option(file_okay=False, help="Folder of the demo's own key, model and database."),
+    ] = Path("data/demo"),
+) -> None:
+    """Run the service and the page on synthetic data, until Ctrl+C."""
+    # Imported here because it needs the packages of every environment.
+    from glassbox.demo import prepare, running
+
+    # A request to end the demo stops its processes in the same way as Ctrl+C.
+    signal.signal(signal.SIGTERM, signal.default_int_handler)
+    try:
+        typer.echo("Preparing the demo. The first start trains a small model on SYNTHETIC data.")
+        settings = prepare(folder)
+        typer.echo("Starting the service and the page.")
+        with running(settings) as demo:
+            typer.echo(f"\n  Open in the browser:  {demo.page_url}")
+            typer.echo(f"  API:                  {demo.api_url}/docs")
+            typer.echo("\nAll data is synthetic. Press Ctrl+C to stop.")
+            while True:
+                demo.check()
+                time.sleep(0.5)
+    except KeyboardInterrupt:
+        typer.echo("\nThe demo has stopped.")
+    except OSError as error:
+        typer.echo(f"{error.filename}: cannot be read or written ({error.strerror})", err=True)
+        raise typer.Exit(1) from None
+    except ValueError as error:
+        typer.echo(str(error), err=True)
+        raise typer.Exit(1) from None
 
 
 @data.command()
