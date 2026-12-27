@@ -8,7 +8,7 @@
 
 Glassbox Credit estimates the probability that an applicant will have payment difficulties, turns it into a recommendation through an explicit policy, sends uncertain and negative cases to a person, and explains the outcome in English or German. It is designed around the EU AI Act's requirements for high-risk systems.
 
-> **Status: walking skeleton in progress (milestone M1).** The foundation, the domain types, the typed settings, the feature builder and the synthetic data generator are in place. There is no model, API or demo yet, and so no results. [What exists today](#what-exists-today) separates what is built from what is planned.
+> **Status: walking skeleton in progress (milestone M1).** The foundation, the domain types, the typed settings, the feature builder, the synthetic data generator and a small model trained on that data are in place. There is no API or demo yet, and no result on real data. [What exists today](#what-exists-today) separates what is built from what is planned.
 
 ## The problem
 
@@ -76,9 +76,10 @@ When something fails, it fails **towards a person, never towards an automatic ou
 | Domain types that refuse a decline without a reviewer, and typed settings | ✅ Works |
 | Feature registry that denies by default, and one builder for training and service | ✅ Works, with five features |
 | Synthetic applications from the command line | ✅ Works |
-| Everything a user would see: scoring, explanations, review, letters | ⏳ Planned |
+| Small calibrated model, in a bundle that is refused after any change | ✅ Works, on synthetic data only |
+| Everything a user would see: decisions, explanations, review, letters | ⏳ Planned |
 
-In `src/glassbox/`, `domain`, `config`, `features`, `data` and `cli.py` contain code. The other packages contain only their descriptions for now.
+In `src/glassbox/`, `domain`, `config`, `features`, `data`, `modeling` and `cli.py` contain code. The other packages contain only their descriptions for now.
 
 ### Roadmap
 
@@ -130,6 +131,12 @@ To generate synthetic applications in `data/synthetic/`, which Git ignores:
 
 ```bash
 uv run glassbox data synth --rows 10000 --seed 0
+```
+
+To train a small model on them and write it as a bundle in `bundles/`, which Git ignores as well:
+
+```bash
+uv run glassbox model train
 ```
 
 `make` on its own lists every command. `make demo`, `make data`, `make train`, `make audit` and `make up` are reserved for later milestones, and say so when run.

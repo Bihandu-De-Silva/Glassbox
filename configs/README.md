@@ -2,7 +2,7 @@
 
 ## Files
 
-YAML files read through `glassbox.config`. Each arrives with the milestone that needs it. So far there are `features.yaml`, `policy.yaml` and `service.yaml`.
+YAML files read through `glassbox.config`. Each arrives with the milestone that needs it. So far there are `features.yaml`, `model.yaml`, `policy.yaml` and `service.yaml`.
 
 | File | Content | From |
 |---|---|---|

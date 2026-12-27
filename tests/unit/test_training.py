@@ -1,0 +1,212 @@
+"""Training is reproducible, uses separate rows for each step and never sees gender or age."""
+
+import json
+import shutil
+import subprocess
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+import pytest
+from typer.testing import CliRunner
+
+from glassbox.cli import app
+from glassbox.config import ConfigError, load_feature_registry, load_model_settings
+from glassbox.data.synthetic import generate_applications, write_applications
+from glassbox.features import build_features
+from glassbox.modeling import train as training
+from glassbox.modeling.bundle import load_bundle
+
+ROOT = Path(__file__).parents[2]
+CONFIGS = ROOT / "configs"
+REGISTRY = load_feature_registry(CONFIGS / "features.yaml")
+SETTINGS = load_model_settings(CONFIGS / "model.yaml")
+APPLICATIONS = generate_applications(rows=10_000, seed=0)
+
+
+@pytest.fixture(scope="module")
+def result() -> training.TrainingResult:
+    return training.train(APPLICATIONS, REGISTRY, SETTINGS)
+
+
+def run(*arguments: str | Path) -> tuple[int, str]:
+    result = CliRunner().invoke(app, ["model", "train", *map(str, arguments)])
+    return result.exit_code, result.output
+
+
+def test_model_beats_the_constant_prediction(result: training.TrainingResult) -> None:
+    metrics = result.metrics
+
+    assert metrics["roc_auc"] > 0.65
+    assert metrics["brier_score"] < metrics["brier_score_constant"]
+    assert metrics["log_loss"] < metrics["log_loss_constant"]
+
+
+def test_same_seed_gives_the_same_metrics_and_another_seed_does_not(
+    result: training.TrainingResult,
+) -> None:
+    again = training.train(APPLICATIONS, REGISTRY, SETTINGS)
+    other = training.train(APPLICATIONS, REGISTRY, SETTINGS.model_copy(update={"seed": 1}))
+
+    assert again.metrics == pytest.approx(result.metrics, abs=5e-5)
+    assert other.metrics["roc_auc"] != result.metrics["roc_auc"]
+
+
+def test_each_row_has_one_purpose_and_each_part_the_same_base_rate() -> None:
+    target = APPLICATIONS["TARGET"]
+
+    parts = training._split(target, SETTINGS)
+
+    assert [len(part) for part in parts] == [6_000, 2_000, 2_000]
+    assert set().union(*parts) == set(target.index)
+    for part in parts:
+        assert target.loc[part].mean() == pytest.approx(target.mean(), abs=0.001)
+
+
+def test_rows_outside_the_fitting_part_reach_the_calibrator_but_not_the_booster(
+    result: training.TrainingResult,
+) -> None:
+    _, calibration, evaluation = training._split(APPLICATIONS["TARGET"], SETTINGS)
+    changed = APPLICATIONS.copy()
+    # The split depends on the labels only, so changed amounts leave every row in its part.
+    for part in (calibration, evaluation):
+        changed.loc[part, "AMT_CREDIT"] = changed.loc[part, "AMT_CREDIT"].to_numpy()[::-1]
+
+    other = training.train(changed, REGISTRY, SETTINGS)
+
+    assert other.model.booster.model_to_string() == result.model.booster.model_to_string()
+    assert other.model.calibrator != result.model.calibrator
+
+
+def test_calibrated_probabilities_match_the_observed_rate(result: training.TrainingResult) -> None:
+    unseen = generate_applications(rows=20_000, seed=1)
+    features = build_features(unseen[list(REGISTRY.allowed_columns)], REGISTRY)
+
+    probability = result.model.predict(features)
+
+    assert ((probability > 0) & (probability < 1)).all()
+    assert probability.mean() == pytest.approx(unseen["TARGET"].mean(), abs=0.01)
+
+
+def test_risk_never_moves_against_the_registered_direction(
+    result: training.TrainingResult,
+) -> None:
+    middle = {"annuity_to_income": 0.15, "credit_to_goods_price": 1.2, "years_employed": 5.0}
+    base = {"credit_to_income": 3.0, **middle, "contract_type": "Cash loans"}
+    for feature in REGISTRY.features:
+        if feature.monotone == 0:
+            continue
+        grid = pd.DataFrame([base] * 200)
+        grid[feature.name] = np.linspace(*feature.valid_range, 200)  # type: ignore[call-overload]
+        grid["contract_type"] = pd.Categorical(
+            grid["contract_type"], categories=["Cash loans", "Revolving loans"]
+        )
+
+        steps = np.diff(result.model.predict(grid[[f.name for f in REGISTRY.features]]))
+
+        assert (steps * feature.monotone >= 0).all(), feature.name
+
+
+def test_reference_stats_describe_every_feature(result: training.TrainingResult) -> None:
+    stats = result.reference_stats
+
+    assert list(stats) == [feature.name for feature in REGISTRY.features]
+    assert stats["credit_to_income"]["p01"] < stats["credit_to_income"]["p99"]
+    assert sum(stats["contract_type"]["shares"].values()) == pytest.approx(1)
+
+
+def test_target_without_an_answer_is_refused() -> None:
+    applications = APPLICATIONS.assign(TARGET=APPLICATIONS["TARGET"].where(lambda t: t == 1))
+
+    with pytest.raises(ValueError, match="TARGET"):
+        training.train(applications, REGISTRY, SETTINGS)
+
+
+def test_model_that_ranks_backwards_is_refused() -> None:
+    # Calibration rows with the opposite labels
+    applications = APPLICATIONS.copy()
+    calibration = training._split(applications["TARGET"], SETTINGS)[1]
+    features = build_features(applications[list(REGISTRY.allowed_columns)], REGISTRY)
+    booster = training.train(applications, REGISTRY, SETTINGS).model.booster
+
+    with pytest.raises(ValueError, match="better than chance"):
+        training._calibrate(
+            booster, features.loc[calibration], 1 - applications["TARGET"].loc[calibration]
+        )
+
+
+def test_shares_that_leave_no_training_rows_are_refused(tmp_path: Path) -> None:
+    text = (CONFIGS / "model.yaml").read_text(encoding="utf-8")
+    path = tmp_path / "model.yaml"
+    path.write_text(text.replace("evaluation_share: 0.2", "evaluation_share: 0.8"))
+
+    with pytest.raises(ConfigError, match="no rows for training"):
+        load_model_settings(path)
+
+
+def test_command_writes_a_bundle_with_its_origin(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    data = tmp_path / "applications.csv"
+    write_applications(generate_applications(rows=2_000, seed=0), data)
+    monkeypatch.chdir(ROOT)
+
+    code, output = run("--data", data, "--out", tmp_path / "bundles")
+
+    assert code == 0, output
+    assert "roc_auc" in output
+    [folder] = (tmp_path / "bundles").iterdir()
+    manifest = load_bundle(folder).manifest
+    head = subprocess.run(["git", "rev-parse", "HEAD"], capture_output=True, text=True, check=True)  # noqa: S607
+    assert manifest.git_sha == head.stdout.strip()
+    assert folder.name == f"{manifest.created_at:%Y-%m-%d}_{manifest.git_sha[:7]}"
+    assert set(manifest.versions) == {"python", "lightgbm", "numpy", "pandas", "scikit-learn"}
+    assert "CODE_GENDER" not in (folder / "model.txt").read_text(encoding="utf-8")
+    assert json.loads((folder / "metrics.json").read_bytes())["evaluation_rows"] == 400
+
+
+def test_protected_columns_are_not_even_read(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    data = tmp_path / "applications.csv"
+    write_applications(generate_applications(rows=2_000, seed=0), data)
+    seen: list[str] = []
+
+    def spy(applications: pd.DataFrame, *_: object) -> None:
+        seen.extend(applications.columns)
+        raise ValueError("stop here")
+
+    monkeypatch.setattr(training, "train", spy)
+    monkeypatch.chdir(ROOT)
+
+    code, _ = run("--data", data, "--out", tmp_path)
+
+    assert code == 1
+    assert set(seen) == {"TARGET", *REGISTRY.allowed_columns}
+
+
+def test_missing_data_file_gives_a_short_error(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.chdir(ROOT)
+
+    code, output = run("--data", tmp_path / "none.csv", "--out", tmp_path)
+
+    assert code == 1
+    assert "cannot be read" in output
+
+
+def test_training_outside_a_clone_is_refused(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    data = tmp_path / "applications.csv"
+    data.touch()
+    shutil.copytree(CONFIGS, tmp_path / "configs")
+    monkeypatch.setenv("GIT_CEILING_DIRECTORIES", str(tmp_path.parent))
+    monkeypatch.chdir(tmp_path)
+
+    code, output = run("--data", data)
+
+    assert code == 1
+    assert "Git commit" in output
+    assert not (tmp_path / "bundles").exists()

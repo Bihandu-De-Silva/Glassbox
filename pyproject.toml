@@ -84,7 +84,16 @@ select = [
   "N",      # naming
   "PT",     # pytest style
   "RUF",
+  "TID251", # banned-api, below
 ]
+
+# ADR-002: loading a pickle can run arbitrary code, and joblib files are pickles.
+[tool.ruff.lint.flake8-tidy-imports.banned-api]
+"cloudpickle".msg = "No pickle: see ADR-002."
+"joblib".msg = "No pickle: see ADR-002."
+"pandas.DataFrame.to_pickle".msg = "No pickle: see ADR-002."
+"pandas.read_pickle".msg = "No pickle: see ADR-002."
+"pickle".msg = "No pickle: see ADR-002."
 
 [tool.ruff.lint.per-file-ignores]
 "tests/**" = ["S101", "S603"] # Tests use assert and start their own tools.
@@ -98,6 +107,11 @@ disallow_untyped_defs = true
 warn_redundant_casts = true
 warn_unused_configs = true
 warn_unused_ignores = true
+
+# scikit-learn ships no type information.
+[[tool.mypy.overrides]]
+module = ["sklearn.*"]
+ignore_missing_imports = true
 
 # mypy accepts `strict` only globally, so its remaining flags are listed for the modules
 # that decide, record or define what a decision is.

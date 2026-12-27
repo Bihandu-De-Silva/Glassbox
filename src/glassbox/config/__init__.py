@@ -1,7 +1,8 @@
 """Typed settings from YAML and the environment."""
 
 from glassbox.config.features import Feature, FeatureRegistry, load_feature_registry
-from glassbox.config.files import ConfigError
+from glassbox.config.files import ConfigError, parse_yaml
+from glassbox.config.model import ModelSettings, load_model_settings
 from glassbox.config.policy import PolicySettings, load_policy_settings
 from glassbox.config.service import Environment, ServiceSettings, load_service_settings
 
@@ -10,9 +11,12 @@ __all__ = [
     "Environment",
     "Feature",
     "FeatureRegistry",
+    "ModelSettings",
     "PolicySettings",
     "ServiceSettings",
     "load_feature_registry",
+    "load_model_settings",
     "load_policy_settings",
     "load_service_settings",
+    "parse_yaml",
 ]

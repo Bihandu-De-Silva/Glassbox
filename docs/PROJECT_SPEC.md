@@ -406,7 +406,7 @@ bundles/2027-02-14_a1b2c3d/
   manifest.json        Git SHA, data hash, versions, SHA-256 of every file
 ```
 
-**No pickle or joblib files.** Loading a pickle can execute arbitrary code. The formats above are data only, and the service checks every hash before loading.
+**No pickle or joblib files.** Loading a pickle can execute arbitrary code. The formats above are data only, and the service checks every hash before loading. The manifest cannot list its own file hash, so it carries a hash of its other fields. A missing or extra file is refused as well.
 
 ### 6.5 Promotion
 
@@ -1247,7 +1247,7 @@ Checked on 27 December 2026 with Python 3.12 on Linux, using small synthetic dat
 | DiCE random method | About 6.5 s per case in a separate small run | Do not use |
 | Isotonic calibration | 3,978 distinct scores became 34 | Prefer Platt scaling |
 | Pandera | Works through `import pandera.pandas as pa` | Use this import |
-| scikit-learn 1.10 calibration of a fitted model | Works with `FrozenEstimator` | Use this pattern |
+| scikit-learn 1.10 calibration of a fitted model | Works with `FrozenEstimator` | For LightGBM it fits the sigmoid on probabilities. The bundle fits it on the log-odds; M3 compares both |
 
 Adapter pattern. It rescales the probability so that the policy threshold sits at 0.5, which is where DiCE expects the boundary:
 

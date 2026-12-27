@@ -1,6 +1,6 @@
 # Progress
 
-**Milestone:** M1, Walking skeleton. Next task: a small model and its hash-checked bundle.
+**Milestone:** M1, Walking skeleton. Next task: the policy function that turns a probability into a lane.
 
 **Done in M1**
 
@@ -8,6 +8,7 @@
 - Policy settings from `configs/policy.yaml`, and service settings from `configs/service.yaml` and the environment. Mistakes are reported with the file and the key
 - Feature registry with five features in `configs/features.yaml`, and the one feature builder for training and the service
 - `glassbox data synth`, which writes invented applications with the quirks of the real file
+- `glassbox model train`, which trains a small calibrated LightGBM model and writes it as a bundle, and a loader that checks the file list and every hash before LightGBM opens the model
 
 **Done in M0**
 
@@ -20,6 +21,15 @@
 
 **Decisions since the last update**
 
+- The manifest carries a hash of its own content, because no other file can vouch for it. Every byte of a bundle is therefore checked. Anybody who can write to the folder can still build a consistent bundle.
+- The loader refuses any extra file, also harmless ones that an operating system adds.
+- The sigmoid is fitted on the log-odds, not on the probabilities that scikit-learn's `FrozenEstimator` pattern would use for LightGBM. M3 compares it with scikit-learn and isotonic calibration.
+- Until M3 the rows are divided 60/20/20 into fitting, calibration and evaluation, without early stopping. The five splits of spec section 5.5 need stable IDs, which arrive with the real data.
+- `glassbox model train` writes the bundle directly. From M3 on, only `glassbox model promote` does, and it marks bundles for demo use. A bundle of today does not say that its data was synthetic; its data hash is the only trace.
+- A bundle folder is named after the day and the commit, and is never replaced. To train again on the same day and commit, use another `--out` or delete the folder. The manifest says when there were uncommitted changes.
+- `metrics.json` has no confidence intervals and no fairness file sits beside it yet. They arrive with M3 and M5.
+- On 10,000 synthetic rows the model reaches a ROC-AUC of about 0.71 on 2,000 unseen ones. This says nothing about real applicants.
+- Ruff refuses pickle and joblib in the code.
 - Typer is the command-line library (ADR-014).
 - The synthetic file holds the eight registered columns and `TARGET`. It has no `SK_ID_CURR` yet, because nothing uses it until the extra tables arrive in M3.
 - Every number in the generator is an assumption. The base rate is about 8%, and gender has no effect on any other column, so the fairness gate gets a clean starting point for M5. Age has a small effect through employment length.
@@ -42,6 +52,6 @@
 
 **Known problems**
 
-- LightGBM 4.7.0 has an advisory without a fixed release, CVE-2026-92786: a crafted text model can corrupt memory during contribution prediction. M1 must check the bundle hashes before LightGBM opens the file, and no model from elsewhere may be loaded.
+- LightGBM 4.7.0 has an advisory without a fixed release, CVE-2026-92786: a crafted text model can corrupt memory during contribution prediction. The loader checks the bundle hashes before LightGBM opens the file. No model from elsewhere may be loaded.
 - Pillow 13.0.0, a dependency of Streamlit and Matplotlib, has CVE-2026-137940, also without a fix. It affects ImageMath, which this project does not use.
 - Both are listed in the `Makefile` as reviewed exceptions. Any other advisory fails `make security`.

@@ -14,17 +14,24 @@ class ConfigError(ValueError):
 def load_yaml[Model: BaseModel](path: Path, model: type[Model]) -> Model:
     """Read and check one file."""
     try:
-        content = yaml.safe_load(path.read_text(encoding="utf-8"))
+        content = path.read_bytes()
     except OSError as error:
         raise ConfigError(f"{path}: cannot be read ({error.strerror})") from error
+    return parse_yaml(content, model, str(path))
+
+
+def parse_yaml[Model: BaseModel](content: bytes, model: type[Model], place: str) -> Model:
+    """Check content that has already been read. `place` is what an error message names."""
+    try:
+        values = yaml.safe_load(content)
     except yaml.YAMLError as error:
         mark = error.problem_mark if isinstance(error, yaml.MarkedYAMLError) else None
         where = f", line {mark.line + 1}" if mark else ""
-        raise ConfigError(f"{path}: not valid YAML{where}") from None
+        raise ConfigError(f"{place}: not valid YAML{where}") from None
     try:
-        return model.model_validate(content)
+        return model.model_validate(values)
     except ValidationError as error:
-        raise ConfigError(describe(error, str(path))) from None
+        raise ConfigError(describe(error, place)) from None
 
 
 def describe(error: ValidationError, place: str, rename: Callable[[str], str] = str) -> str:
