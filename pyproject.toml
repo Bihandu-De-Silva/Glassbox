@@ -1,0 +1,296 @@
+[project]
+name = "glassbox"
+version = "0.1.0.dev0"
+description = "Consumer credit decisions that can be explained, challenged, audited and reproduced."
+readme = "README.md"
+requires-python = "==3.12.*"
+license = "MIT"
+license-files = ["LICENSE"]
+authors = [{ name = "Juwan Bihandu De Silva" }]
+dependencies = [] # Runtime needs live in the groups below, so each image installs only its own.
+
+[project.urls]
+Repository = "https://github.com/Bihandu-De-Silva/Glassbox"
+
+[build-system]
+requires = ["uv_build>=0.11,<0.15"]
+build-backend = "uv_build"
+
+# Direct dependencies are pinned to the set tested together in Appendix B of the spec.
+# uv.lock is the authority for everything else.
+[dependency-groups]
+core = [
+  "lightgbm==4.7.0",
+  "numpy==2.5.5",
+  "pandas==2.3.3", # Must stay below 3: see ADR-011.
+  "pandera==0.37.1",
+  "pyarrow==26.0.1",
+  "pydantic==2.14.4",
+  "pydantic-settings==2.16.4",
+]
+train = [
+  { include-group = "core" },
+  "dice-ml==0.12",
+  "fairlearn==0.16.0",
+  "mlflow==3.19.0",
+  "scikit-learn==1.10.0",
+  "shap==0.54.1",
+]
+serve = [
+  { include-group = "core" },
+  "alembic==1.20.1",
+  "fastapi==0.168.5",
+  "sqlalchemy==2.1.10",
+  "uvicorn==0.58.0",
+]
+ui = ["streamlit==1.69.0"]
+monitor = [
+  { include-group = "core" },
+  "evidently==0.7.23",
+]
+dev = [
+  "hypothesis==6.179.0",
+  "import-linter==2.18",
+  "mypy==2.5.0",
+  "pip-audit==2.10.1",
+  "pre-commit==4.7.0",
+  "pytest==9.2.0",
+  "pytest-cov==7.1.0",
+  "ruff==0.17.8",
+]
+
+[tool.uv]
+default-groups = "all"
+
+[tool.ruff]
+line-length = 100
+src = ["src", "tests"]
+
+[tool.ruff.lint]
+select = [
+  "E", "W", # pycodestyle
+  "F",      # pyflakes
+  "I",      # import order
+  "B",      # likely bugs
+  "UP",     # modern syntax
+  "S",      # security
+  "N",      # naming
+  "PT",     # pytest style
+  "RUF",
+]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["S101", "S603"] # Tests use assert and start their own tools.
+
+[tool.mypy]
+files = ["src", "tests"]
+python_version = "3.12"
+check_untyped_defs = true
+disallow_untyped_defs = true
+warn_redundant_casts = true
+warn_unused_configs = true
+warn_unused_ignores = true
+
+# mypy accepts `strict` only globally, so its remaining flags are listed for the modules
+# that decide, record or define what a decision is.
+[[tool.mypy.overrides]]
+module = ["glassbox.domain.*", "glassbox.policy.*", "glassbox.audit.*"]
+disallow_any_generics = true
+disallow_incomplete_defs = true
+disallow_subclassing_any = true
+disallow_untyped_calls = true
+disallow_untyped_decorators = true
+extra_checks = true
+no_implicit_reexport = true
+strict_equality = true
+warn_return_any = true
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = ["--strict-config", "--strict-markers", "-ra"]
+xfail_strict = true
+
+[tool.coverage.run]
+source = ["glassbox"]
+branch = true
+
+[tool.coverage.report]
+fail_under = 85
+show_missing = true
+skip_covered = true
+
+# Module boundaries from section 4.3 of the spec.
+[tool.importlinter]
+root_package = "glassbox"
+include_external_packages = true
+
+[[tool.importlinter.contracts]]
+id = "domain-is-pure"
+name = "domain imports nothing internal and no third-party package except pydantic"
+type = "forbidden"
+source_modules = ["glassbox.domain"]
+forbidden_modules = [
+  "glassbox.api", "glassbox.audit", "glassbox.config", "glassbox.data", "glassbox.explain",
+  "glassbox.fairness", "glassbox.features", "glassbox.letters", "glassbox.modeling",
+  "glassbox.monitoring", "glassbox.policy", "glassbox.store", "glassbox.ui",
+  "alembic", "evidently", "fairlearn", "fastapi", "lightgbm", "mlflow", "numpy", "pandas",
+  "pandera", "pyarrow", "pydantic_settings", "shap", "sklearn", "sqlalchemy", "streamlit",
+]
+
+[[tool.importlinter.contracts]]
+id = "vault-is-sealed"
+name = "features, modeling.train and api never reach the protected attributes"
+type = "forbidden"
+source_modules = ["glassbox.features", "glassbox.modeling.train", "glassbox.api"]
+forbidden_modules = ["glassbox.data.audit_vault"]
+
+[[tool.importlinter.contracts]]
+id = "ui-uses-http"
+name = "ui talks to the API over HTTP and imports no internal module"
+type = "forbidden"
+source_modules = ["glassbox.ui"]
+forbidden_modules = [
+  "glassbox.api", "glassbox.audit", "glassbox.config", "glassbox.data", "glassbox.domain",
+  "glassbox.explain", "glassbox.fairness", "glassbox.features", "glassbox.letters",
+  "glassbox.modeling", "glassbox.monitoring", "glassbox.policy", "glassbox.store",
+]
+
+# Direct imports per module. An allowed module may use its own dependencies.
+
+[[tool.importlinter.contracts]]
+id = "config-imports"
+name = "config imports only domain"
+type = "forbidden"
+allow_indirect_imports = true
+source_modules = ["glassbox.config"]
+forbidden_modules = [
+  "glassbox.api", "glassbox.audit", "glassbox.data", "glassbox.explain", "glassbox.fairness",
+  "glassbox.features", "glassbox.letters", "glassbox.modeling", "glassbox.monitoring",
+  "glassbox.policy", "glassbox.store", "glassbox.ui",
+]
+
+[[tool.importlinter.contracts]]
+id = "data-imports"
+name = "data imports only config, domain"
+type = "forbidden"
+allow_indirect_imports = true
+source_modules = ["glassbox.data"]
+forbidden_modules = [
+  "glassbox.api", "glassbox.audit", "glassbox.explain", "glassbox.fairness",
+  "glassbox.features", "glassbox.letters", "glassbox.modeling", "glassbox.monitoring",
+  "glassbox.policy", "glassbox.store", "glassbox.ui",
+]
+
+[[tool.importlinter.contracts]]
+id = "features-imports"
+name = "features imports only config, domain"
+type = "forbidden"
+allow_indirect_imports = true
+source_modules = ["glassbox.features"]
+forbidden_modules = [
+  "glassbox.api", "glassbox.audit", "glassbox.data", "glassbox.explain", "glassbox.fairness",
+  "glassbox.letters", "glassbox.modeling", "glassbox.monitoring", "glassbox.policy",
+  "glassbox.store", "glassbox.ui",
+]
+
+[[tool.importlinter.contracts]]
+id = "modeling-imports"
+name = "modeling imports only config, data, domain, features"
+type = "forbidden"
+allow_indirect_imports = true
+source_modules = ["glassbox.modeling"]
+forbidden_modules = [
+  "glassbox.api", "glassbox.audit", "glassbox.explain", "glassbox.fairness", "glassbox.letters",
+  "glassbox.monitoring", "glassbox.policy", "glassbox.store", "glassbox.ui",
+]
+
+[[tool.importlinter.contracts]]
+id = "policy-imports"
+name = "policy imports only config, domain"
+type = "forbidden"
+allow_indirect_imports = true
+source_modules = ["glassbox.policy"]
+forbidden_modules = [
+  "glassbox.api", "glassbox.audit", "glassbox.data", "glassbox.explain", "glassbox.fairness",
+  "glassbox.features", "glassbox.letters", "glassbox.modeling", "glassbox.monitoring",
+  "glassbox.store", "glassbox.ui",
+]
+
+[[tool.importlinter.contracts]]
+id = "explain-imports"
+name = "explain imports only config, domain, features, modeling, policy"
+type = "forbidden"
+allow_indirect_imports = true
+source_modules = ["glassbox.explain"]
+forbidden_modules = [
+  "glassbox.api", "glassbox.audit", "glassbox.data", "glassbox.fairness", "glassbox.letters",
+  "glassbox.monitoring", "glassbox.store", "glassbox.ui",
+]
+
+[[tool.importlinter.contracts]]
+id = "fairness-imports"
+name = "fairness imports only config, data, domain, modeling, policy"
+type = "forbidden"
+allow_indirect_imports = true
+source_modules = ["glassbox.fairness"]
+forbidden_modules = [
+  "glassbox.api", "glassbox.audit", "glassbox.explain", "glassbox.features", "glassbox.letters",
+  "glassbox.monitoring", "glassbox.store", "glassbox.ui",
+]
+
+[[tool.importlinter.contracts]]
+id = "letters-imports"
+name = "letters imports only config, domain"
+type = "forbidden"
+allow_indirect_imports = true
+source_modules = ["glassbox.letters"]
+forbidden_modules = [
+  "glassbox.api", "glassbox.audit", "glassbox.data", "glassbox.explain", "glassbox.fairness",
+  "glassbox.features", "glassbox.modeling", "glassbox.monitoring", "glassbox.policy",
+  "glassbox.store", "glassbox.ui",
+]
+
+[[tool.importlinter.contracts]]
+id = "audit-imports"
+name = "audit imports only config, domain"
+type = "forbidden"
+allow_indirect_imports = true
+source_modules = ["glassbox.audit"]
+forbidden_modules = [
+  "glassbox.api", "glassbox.data", "glassbox.explain", "glassbox.fairness", "glassbox.features",
+  "glassbox.letters", "glassbox.modeling", "glassbox.monitoring", "glassbox.policy",
+  "glassbox.store", "glassbox.ui",
+]
+
+[[tool.importlinter.contracts]]
+id = "store-imports"
+name = "store imports only config, domain"
+type = "forbidden"
+allow_indirect_imports = true
+source_modules = ["glassbox.store"]
+forbidden_modules = [
+  "glassbox.api", "glassbox.audit", "glassbox.data", "glassbox.explain", "glassbox.fairness",
+  "glassbox.features", "glassbox.letters", "glassbox.modeling", "glassbox.monitoring",
+  "glassbox.policy", "glassbox.ui",
+]
+
+[[tool.importlinter.contracts]]
+id = "api-imports"
+name = "api imports only audit, config, domain, explain, features, letters, modeling, policy, store"
+type = "forbidden"
+allow_indirect_imports = true
+source_modules = ["glassbox.api"]
+forbidden_modules = [
+  "glassbox.data", "glassbox.fairness", "glassbox.monitoring", "glassbox.ui",
+]
+
+[[tool.importlinter.contracts]]
+id = "monitoring-imports"
+name = "monitoring imports only config, data, domain, fairness, store"
+type = "forbidden"
+allow_indirect_imports = true
+source_modules = ["glassbox.monitoring"]
+forbidden_modules = [
+  "glassbox.api", "glassbox.audit", "glassbox.explain", "glassbox.features", "glassbox.letters",
+  "glassbox.modeling", "glassbox.policy", "glassbox.ui",
+]

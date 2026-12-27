@@ -1,0 +1,186 @@
+# Glassbox Credit
+
+[![CI](https://github.com/Bihandu-De-Silva/Glassbox/actions/workflows/ci.yml/badge.svg)](https://github.com/Bihandu-De-Silva/Glassbox/actions/workflows/ci.yml)
+![Python 3.12](https://img.shields.io/badge/python-3.12-blue)
+[![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
+
+**A consumer credit-decision system in which every decision can be explained, challenged, audited and reproduced.**
+
+Glassbox Credit estimates the probability that an applicant will have payment difficulties, turns it into a recommendation through an explicit policy, sends uncertain and negative cases to a person, and explains the outcome in English or German. It is designed around the EU AI Act's requirements for high-risk systems.
+
+> **Status: foundation (milestone M0).** The repository, tooling, module boundaries and design decisions are in place. There is no model, API or demo yet, and so no results. [What exists today](#what-exists-today) separates what is built from what is planned.
+
+## The problem
+
+A credit model that only outputs a score leaves four people without an answer:
+
+| Who | The question a score cannot answer |
+|---|---|
+| **Applicant** | Why was I declined, and what would change it? |
+| **Credit officer** | When should I disagree with the model? |
+| **Auditor** | How was this decision made, months ago? |
+| **Lender** | Does the model treat groups fairly? |
+
+The product is the set of answers to those four questions. The model is one component of it.
+
+## What makes it different
+
+These are the design commitments. Each links to the reasoning behind it.
+
+- **No automated declines.** The system may approve by itself, but it may only *propose* a decline. A person decides, and the database is meant to enforce that as well as the interface. ([ADR-005](docs/adr/005-no-automated-declines.md))
+- **The price of restraint.** Gender, age, family and location are not model inputs. The project will measure how much accuracy that costs and publish the number. ([ADR-004](docs/adr/004-deny-by-default-feature-registry.md))
+- **Counterfactuals that respect policy.** Suggestions aim at the real approval threshold, change only what an applicant can change, and are re-scored before anyone sees them. ([ADR-013](docs/adr/013-grid-search-for-counterfactuals.md))
+- **A fairness gate that is itself tested.** CI will train a model with planted bias, and the gate must reject it. ([ADR-007](docs/adr/007-equal-opportunity-as-primary-metric.md))
+- **Letters that cannot invent facts.** A language model may phrase one checked paragraph. Numbers, legal text and reasons come from code or from a person. ([ADR-009](docs/adr/009-llm-writes-one-checked-paragraph.md))
+
+## How it will work
+
+The design is a modular monolith with two planes. An offline pipeline turns raw data into a validated, promoted *model bundle*. An online service loads the bundle and handles decisions, reviews and letters. Nothing else crosses between them.
+
+```mermaid
+flowchart TB
+  subgraph offline[Offline: command line]
+    raw[(Raw data)] --> prep[Validate, clean, split]
+    prep --> train[Train and calibrate]
+    prep --> vault[(Audit attributes)]
+    train --> eval[Evaluate]
+    vault --> eval
+    eval --> gate{Promotion gate}
+  end
+  gate -->|fail| stop[Rejected with report]
+  gate -->|pass| bundle[[Model bundle]]
+  subgraph online[Online: FastAPI]
+    bundle --> score[Score]
+    score --> policy{Policy}
+    policy -->|low risk| approved[Approved]
+    policy -->|borderline or high risk| person[Human review]
+    person --> letter[Explanation and letter]
+    letter -.->|applicant contests| second[Second officer]
+  end
+  policy --> log[(Tamper-evident audit log)]
+  person --> log
+  second --> log
+```
+
+When something fails, it fails **towards a person, never towards an automatic outcome**. The full design, including the request flow and failure table, is in [section 4 of the specification](docs/PROJECT_SPEC.md#4-system-architecture).
+
+## What exists today
+
+| Area | State |
+|---|---|
+| Specification and 13 architecture decision records | ✅ Written |
+| Locked Python 3.12 environment, split into dependency groups | ✅ Works |
+| Module boundaries, enforced by import-linter and tested with planted violations | ✅ Works |
+| Linting, type checks, tests, secret and dependency scans in one command | ✅ Works |
+| Git hooks that block data files and secrets | ✅ Works |
+| Everything a user would see: scoring, explanations, review, letters | ⏳ Planned |
+
+The packages in `src/glassbox/` contain only their descriptions for now.
+
+### Roadmap
+
+Work goes one milestone at a time, starting with a thin version of the whole system that is then deepened.
+
+| Milestone | Outcome | State |
+|---|---|---|
+| **M0** Foundation | Professional repository with automated checks | ✅ Built |
+| **M1** Walking skeleton | Apply, score, decide and record, on synthetic data | ⏳ Next |
+| **M2** Data | Real data validated, split and documented | Planned |
+| **M3** Model | Calibrated model, bundle and model card | Planned |
+| **M4** Explanations | Reason codes and counterfactuals | Planned |
+| **M5** Fairness | Audit, mitigation study and working gate | Planned |
+| **M6** Oversight | Review, contest and replay | Planned |
+| **M7** Letters | English and German letters with checks | Planned |
+| **M8** Hardening | Security, containers and public demo | Planned |
+| **M9** Monitoring and v1.0 | Drift reports, final documents and release | Planned |
+
+[PROGRESS.md](docs/PROGRESS.md) has the current state, and [section 17](docs/PROJECT_SPEC.md#17-delivery-plan-where-to-start-and-where-it-ends) has the exit criteria for each milestone.
+
+## Getting started
+
+You need [Git](https://git-scm.com) and [uv](https://docs.astral.sh/uv/getting-started/installation/), which installs Python 3.12 if it is missing. The full environment takes about 1.5 GB.
+
+**macOS, Linux or WSL2**
+
+```bash
+git clone https://github.com/Bihandu-De-Silva/Glassbox.git
+cd Glassbox
+make setup    # install everything and enable the Git hooks
+make check    # run everything CI checks
+```
+
+**Windows PowerShell, without `make`**
+
+```powershell
+git clone https://github.com/Bihandu-De-Silva/Glassbox.git
+cd Glassbox
+uv sync --locked
+uv run pre-commit install
+
+uv run pre-commit run --all-files
+uv run mypy
+uv run lint-imports
+uv run pytest --cov
+```
+
+`make` on its own lists every command. `make demo`, `make data`, `make train`, `make audit` and `make up` are reserved for later milestones, and say so when run.
+
+## Repository layout
+
+```text
+src/glassbox/     One package per module; allowed imports are set in pyproject.toml
+tests/            Unit tests, with folders ready for the other layers
+configs/          Data, features, model, policy, fairness and letters (from M1)
+locales/          English and German interface text (from M1)
+migrations/       Database migrations (from M1)
+scripts/          Load test and screenshots (later)
+data/             Never committed, apart from its README
+docs/
+  PROJECT_SPEC.md   What gets built, in what order, and why
+  PROGRESS.md       Current state
+  adr/              Architecture decision records
+```
+
+## Technology
+
+| Purpose | Choice |
+|---|---|
+| Data | pandas, NumPy, PyArrow, Pandera |
+| Model and tracking | LightGBM, scikit-learn, MLflow |
+| Explanation and fairness | LightGBM contributions, SHAP, DiCE, Fairlearn |
+| Service | FastAPI, SQLAlchemy, Alembic, SQLite |
+| Interface | Streamlit |
+| Monitoring | Evidently |
+| Quality | uv, Ruff, mypy, pytest, Hypothesis, import-linter, pre-commit, gitleaks, pip-audit |
+
+These are locked and installable now. Apart from the quality tools, they come into use as the milestones reach them.
+
+## Data
+
+The project will use [Home Credit Default Risk](https://www.kaggle.com/competitions/home-credit-default-risk/data) from Kaggle. The data is **not** in this repository, and hooks stop it from being added by accident. Tests, CI and the default demo will use synthetic data, so none of them will need a Kaggle account.
+
+The limits of this dataset shape what the project can claim:
+
+1. **It does not represent Germany or the EU.** It comes from one lender serving people with little credit history.
+2. **It is old and undated.** A true out-of-time test is impossible, and real drift cannot be shown.
+3. **Labels are selective.** Outcomes exist only for loans that were granted, which affects the fairness results too.
+4. **Some inputs are opaque.** Three external scores have no documentation. They predict well and explain poorly.
+5. **Gender is recorded as M, F or XNA,** with only four XNA rows, too few for any statistical claim.
+
+## Honest limits
+
+- This is a portfolio project, not a lending product. It involves no real applicants or real lending decisions.
+- "Designed around the AI Act" is not a claim of legal compliance. The high-risk duties for creditworthiness assessment apply from 2 December 2027. The [regulatory mapping](docs/PROJECT_SPEC.md#14-regulatory-mapping) is an engineering exercise, not legal advice.
+- Removing gender and age from the inputs does not remove bias, because other features can carry the same signal. That is why the fairness audit is required.
+- CI will not audit the model trained on real data, because it has no access to that data. It will prove that the gate works on synthetic data, and check the fairness report produced on the maintainer's machine.
+- Sign-in will be built for the demo. A real deployment would use the organisation's single sign-on.
+
+## Documentation
+
+- [Project specification](docs/PROJECT_SPEC.md): the source of truth
+- [Architecture decision records](docs/adr/README.md): what was decided, and what it costs
+- [Progress](docs/PROGRESS.md): where the work stands
+
+## Licence
+
+The code is available under the [MIT License](LICENSE), © 2026 Juwan Bihandu De Silva. The Home Credit data is not covered by it and stays under the terms of its competition.

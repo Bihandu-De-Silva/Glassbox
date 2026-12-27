@@ -1,2 +1,5 @@
-# Auto detect text files and perform LF normalization
-* text=auto
+# Store and check out text with LF on every platform, so that make, the hooks and Docker
+# behave the same on Windows, macOS and Linux
+* text=auto eol=lf
+
+uv.lock linguist-generated=true

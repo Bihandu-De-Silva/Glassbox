@@ -1,0 +1,41 @@
+default_install_hook_types: [pre-commit]
+default_stages: [pre-commit]
+
+repos:
+  - repo: local
+    hooks:
+      - id: no-data-files
+        name: no CSV or Parquet outside tests/fixtures
+        language: fail
+        entry: "Data files must stay out of Git. Only small synthetic ones in tests/fixtures/ are allowed:"
+        files: '(?i)\.(csv|parquet)(\.(bz2|gz|xz|zip|zst))?$'
+        exclude: ^tests/fixtures/
+
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: 3e8a8703264a2f4a69428a0aa4dcb512790b2c8c # frozen: v6.0.0
+    hooks:
+      - id: check-added-large-files
+        args: [--maxkb=1024]
+        exclude: ^uv\.lock$
+      - id: check-merge-conflict
+      - id: check-toml
+      - id: check-yaml
+      - id: end-of-file-fixer
+      - id: trailing-whitespace
+
+  - repo: https://github.com/astral-sh/ruff-pre-commit
+    rev: 580f4ecf88124e8226fb96231fe92f115d14b339 # frozen: v0.17.8
+    hooks:
+      - id: ruff-check
+      - id: ruff-format
+
+  - repo: https://github.com/gitleaks/gitleaks
+    rev: 83d9cd684c87d95d656c1458ef04895a7f1cbd8e # frozen: v8.30.1
+    hooks:
+      - id: gitleaks
+      # The same pinned tool, run over the whole history by `make check` and CI
+      - id: gitleaks
+        alias: gitleaks-history
+        name: no secrets in the Git history
+        entry: gitleaks git --redact --verbose
+        stages: [manual]
