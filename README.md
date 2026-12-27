@@ -28,7 +28,7 @@ The product is the set of answers to those four questions. The model is one comp
 These are the design commitments. Each links to the reasoning behind it.
 
 - **No automated declines.** The system may approve by itself, but it may only *propose* a decline. A person decides, and the database enforces that as well as the code. ([ADR-005](docs/adr/005-no-automated-declines.md))
-- **The price of restraint.** Gender, age, family and location are not model inputs. The project will measure how much accuracy that costs and publish the number. ([ADR-004](docs/adr/004-deny-by-default-feature-registry.md))
+- **The price of restraint.** Gender, age, marital status and education are not model inputs. The project will measure how much accuracy that costs and publish the number. ([ADR-004](docs/adr/004-deny-by-default-feature-registry.md))
 - **Counterfactuals that respect policy.** Suggestions aim at the real approval threshold, change only what an applicant can change, and are re-scored before anyone sees them. ([ADR-013](docs/adr/013-grid-search-for-counterfactuals.md))
 - **A fairness gate that is itself tested.** CI will train a model with planted bias, and the gate must reject it. ([ADR-007](docs/adr/007-equal-opportunity-as-primary-metric.md))
 - **Letters that cannot invent facts.** A language model may phrase one checked paragraph. Numbers, legal text and reasons come from code or from a person. ([ADR-009](docs/adr/009-llm-writes-one-checked-paragraph.md))
@@ -68,7 +68,7 @@ When something fails, it fails **towards a person, never towards an automatic ou
 
 | Area | State |
 |---|---|
-| Specification and 16 architecture decision records | ✅ Written |
+| Specification and 17 architecture decision records | ✅ Written |
 | Locked Python 3.12 environment, split into dependency groups | ✅ Works |
 | Module boundaries, enforced by import-linter and tested with planted violations | ✅ Works |
 | Linting, type checks, tests, secret and dependency scans in one command | ✅ Works |
@@ -109,7 +109,7 @@ Work goes one milestone at a time, starting with a thin version of the whole sys
 
 ## Getting started
 
-You need [Git](https://git-scm.com) and [uv](https://docs.astral.sh/uv/getting-started/installation/), which installs Python 3.12 if it is missing. The full environment takes about 1.5 GB. The demo needs no Kaggle account and no API key.
+You need [Git](https://git-scm.com) and [uv](https://docs.astral.sh/uv/getting-started/installation/), which installs Python 3.12 if it is missing. The full environment takes about 1.5 GB. The demo needs no download of real data and no API key.
 
 ### Try the demo
 
@@ -129,7 +129,7 @@ cd Glassbox
 uv run glassbox demo
 ```
 
-The first start installs the environment and trains a small model. When the command prints an address, normally `http://127.0.0.1:8501`, open it and apply. These two examples end differently:
+The first start installs the environment and trains a small model. When the command prints an address, normally `http://127.0.0.1:8501`, open it and apply. The form still asks for the fields of the dataset the project was first designed for; [Data](#data) explains the change. These two examples end differently:
 
 | | Kind of loan | Loan amount | Price of the goods | Repayment per year | Income per year | Years in the job | Result |
 |---|---|---|---|---|---|---|---|
@@ -243,22 +243,28 @@ These are locked and installable now. Apart from the quality tools, they come in
 
 ## Data
 
-The project is designed for [Home Credit Default Risk](https://www.kaggle.com/competitions/home-credit-default-risk/data) from Kaggle. The competition's rules limit the data to the purposes of the competition, so whether this project may use it is [an open question](docs/PROJECT_SPEC.md#202-open-questions). Until it is decided, everything runs on synthetic data, and no result from the real data will be published without permission. The data is **not** in this repository, and hooks stop it from being added by accident. Tests, CI and the default demo will use synthetic data, so none of them will need a Kaggle account.
+The project uses [Default of Credit Card Clients](https://archive.ics.uci.edu/dataset/350/default+of+credit+card+clients) from the UCI Machine Learning Repository: 30,000 credit card customers of a bank in Taiwan in 2005, of whom 22.1% defaulted in the following month. Its licence allows publishing results and a trained model with credit to the source. It replaced the Home Credit competition data, whose rules did not appear to cover this project ([ADR-017](docs/adr/017-default-of-credit-card-clients.md)).
+
+**What this means today:** no model has been trained on this data yet. The code of milestone M1 runs on synthetic data and still has the columns of Home Credit. Moving it to the new columns is the next step.
+
+The data is **not** in this repository, because it describes real people, and hooks stop it from being added by accident. [data/README.md](data/README.md) shows how to download it without an account. Tests, CI and the default demo use synthetic data.
 
 The limits of this dataset shape what the project can claim:
 
-1. **It does not represent Germany or the EU.** It comes from one lender serving people with little credit history.
-2. **It is old and undated.** A true out-of-time test is impossible, and real drift cannot be shown.
-3. **Labels are selective.** Outcomes exist only for loans that were granted, which affects the fairness results too.
-4. **Some inputs are opaque.** Three external scores have no documentation. They predict well and explain poorly.
-5. **Gender is recorded as M, F or XNA,** with only four XNA rows, too few for any statistical claim.
+1. **It does not represent Germany or the EU.** It comes from one bank in Taiwan.
+2. **It is old and covers one moment.** It ends in October 2005. A true out-of-time test is impossible, and real drift cannot be shown.
+3. **It describes customers, not applicants.** Outcomes exist only for people who already had a card, which affects the fairness results too.
+4. **It has no income, employment or loan term.** It cannot show whether somebody can afford a repayment.
+5. **The credit limit is an earlier decision of the bank.** Customers with higher limits default less, which does not mean that a lower limit causes default.
+6. **Some codes are undocumented,** among them two common values of the repayment status.
+7. **Few customers are 60 or over:** 339, too few for separate statistics.
 
 ## Honest limits
 
 - This is a portfolio project, not a lending product. It involves no real applicants or real lending decisions.
 - "Designed around the AI Act" is not a claim of legal compliance. The high-risk duties for creditworthiness assessment apply from 2 December 2027. The [regulatory mapping](docs/PROJECT_SPEC.md#14-regulatory-mapping) is an engineering exercise, not legal advice.
 - Removing gender and age from the inputs does not remove bias, because other features can carry the same signal. That is why the fairness audit is required.
-- CI will not audit the model trained on real data, because it has no access to that data. It will prove that the gate works on synthetic data, and check the fairness report produced on the maintainer's machine, if the rules of the data ever allow committing one.
+- CI will not audit the model trained on real data, because it does not download that data. It will prove that the gate works on synthetic data, and check the fairness report produced on the maintainer's machine.
 - Sign-in will be built for the demo. A real deployment would use the organisation's single sign-on.
 
 ## Documentation
@@ -270,4 +276,6 @@ The limits of this dataset shape what the project can claim:
 
 ## Licence
 
-The code is available under the [MIT License](LICENSE), © 2026 Juwan Bihandu De Silva. The Home Credit data is not covered by it and stays under the terms of its competition.
+The code is available under the [MIT License](LICENSE), © 2026 Juwan Bihandu De Silva.
+
+The data is not part of this repository and has its own licence, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/): Yeh, I. (2009). Default of Credit Card Clients [Dataset]. UCI Machine Learning Repository. https://doi.org/10.24432/C55S3H

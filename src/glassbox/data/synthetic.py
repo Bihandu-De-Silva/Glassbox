@@ -1,5 +1,6 @@
-"""Fake applications with the column names and quirks of the real file.
+"""Fake applications with the column names and quirks of Home Credit Default Risk.
 
+The project now uses another dataset (ADR-017), and this file moves to its columns later.
 Every number below is an assumption made from the public description of the columns. None is
 fitted to real rows, so results on this data say nothing about real performance.
 """

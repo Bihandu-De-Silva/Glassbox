@@ -1,13 +1,13 @@
 # Progress
 
-**Milestone:** M1, Walking skeleton, is built. M2, Data, has started: the Kaggle rules are read, and the data is not downloaded. Next: decide question Q6 in spec section 20.2, whether this project may use the Home Credit data.
+**Milestone:** M1, Walking skeleton, is built. M2, Data, has started: the dataset is chosen and downloaded. Next: answer question Q7 in spec section 20.2, what somebody applies for, and then move the code of M1 to the new columns.
 
 **Done in M1**
 
 - Domain types. A decision that is declined without a reviewer, or approved automatically despite a flag, cannot be built
 - Policy settings from `configs/policy.yaml`, and service settings from `configs/service.yaml` and the environment. Mistakes are reported with the file and the key
 - Feature registry with five features in `configs/features.yaml`, and the one feature builder for training and the service
-- `glassbox data synth`, which writes invented applications with the quirks of the real file
+- `glassbox data synth`, which writes invented applications with the columns of Home Credit, the dataset planned at the time
 - `glassbox model train`, which trains a small calibrated LightGBM model and writes it as a bundle, and a loader that checks the file list and every hash before LightGBM opens the model
 - `glassbox.policy.decide`, which turns a probability and its flags into a lane. It can approve or propose a decline, never decline
 - The SQLite database, built by the first Alembic migration: `applications`, `decisions` and `audit_events`. It refuses a decline without a reviewer and any change to an audit event, also through direct SQL
@@ -30,7 +30,10 @@
 
 **Decisions since the last update**
 
-- The competition's rules limit the data to the purposes of the competition and do not mention publishing results. Nothing computed from it is published (Q1), and it is not downloaded until Q6 is decided. Until then M2 is built on synthetic data.
+- The project uses Default of Credit Card Clients from UCI instead of Home Credit (ADR-017). Its licence, CC BY 4.0, allows publishing results and a model with credit to the source. The Home Credit data was never downloaded.
+- The code still has the columns of Home Credit, on synthetic data only: `configs/features.yaml`, the generator, the feature builder, `Application`, the API, the page and their tests. They move together, because each depends on the others.
+- The file is UCI's CSV export. It was compared with the original Excel workbook, and all values are equal, so no Excel reader is needed.
+- The counts in spec sections 5.2 and 5.3 come from the whole file, before any split. One quick model, scored on a random fifth of the rows and trained on the rest without gender, age, marital status and education, reached a ROC-AUC of about 0.78. It only checked that the targets in section 6.3 are plausible. Nothing was tuned on it.
 - The demo keeps its key, model and database in `data/demo/` and passes them to its processes as variables, which win over `.env`. It never reads or changes what a developer uses.
 - Later starts use the same model. A change in `configs/` or in the training code reaches the demo only after `data/demo/` is deleted. A damaged bundle stops the demo and is not replaced silently.
 - The key of the demo is created once and never printed. If it is lost while the database is still there, the demo stops, because a new key would make the audit log look forged.
@@ -115,6 +118,7 @@
 
 **Known problems**
 
+- The new dataset has no income, employment, loan amount or term. The reasons and counterfactuals planned for M4 rest on them, and higher credit limits go with fewer defaults, so "ask for less" is not a suggestion the data supports. Q7 has a proposal.
 - LightGBM 4.7.0 has an advisory without a fixed release, CVE-2026-92786: a crafted text model can corrupt memory during contribution prediction. The loader checks the bundle hashes before LightGBM opens the file. No model from elsewhere may be loaded.
 - Pillow 13.0.0, a dependency of Streamlit and Matplotlib, has CVE-2026-137940, also without a fix. It affects ImageMath, which this project does not use.
 - Both are listed in the `Makefile` as reviewed exceptions. Any other advisory fails `make security`.

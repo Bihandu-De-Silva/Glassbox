@@ -67,7 +67,7 @@ The product is the set of answers to those four questions. The model is one comp
 | G3 | Unfair models are blocked | The promotion gate rejects a deliberately biased model in CI |
 | G4 | Decisions are reproducible | `glassbox replay <decision_id>` returns the same score, lane and reasons |
 | G5 | Letters say only what the system knows | Faithfulness suite passes; any failure falls back to a template |
-| G6 | A stranger can run it | `git clone`, then one command, gives a working demo with no Kaggle account or API key |
+| G6 | A stranger can run it | `git clone`, then one command, gives a working demo with no download of real data and no API key |
 
 ### 1.4 Non-goals
 
@@ -75,7 +75,7 @@ These are out of scope for v1. Do not build them, even if they look easy.
 
 - Real lending, real applicants or real personal data
 - Any claim of legal compliance. The wording is always "designed around" or "aligned with"
-- Winning the Kaggle leaderboard. Section 5.4 removes predictive features on purpose
+- The best possible score on the dataset. Section 5.4 removes predictive features on purpose
 - Pricing, credit limits, fraud detection, affordability checks or identity verification
 - Microservices, Kubernetes, feature stores, message brokers or streaming
 - Deep learning, or a chatbot that discusses decisions
@@ -83,9 +83,9 @@ These are out of scope for v1. Do not build them, even if they look easy.
 
 ### 1.5 What makes it worth showing
 
-Many public notebooks fit LightGBM to this dataset. The parts that are uncommon are:
+Many public notebooks fit a model to this dataset. The parts that are uncommon are:
 
-1. **The price of restraint.** The project measures how much accuracy is lost by refusing gender, age, family and location features, and reports that number. Publishing it depends on Q1 and Q6 in section 20.2.
+1. **The price of restraint.** The project measures how much accuracy is lost by refusing gender, age, marital status and education, and publishes that number.
 2. **Counterfactuals that respect policy.** They target the actual approval threshold, only change things an applicant can change, and are benchmarked against a standard library.
 3. **No automated declines**, enforced in the database as well as the interface.
 4. **An LLM that cannot invent facts,** because it never writes numbers or legal text.
@@ -269,38 +269,53 @@ The application, decision and audit event are written in **one transaction**. If
 
 ### 5.1 Source
 
-[Home Credit Default Risk](https://www.kaggle.com/competitions/home-credit-default-risk/data) on Kaggle. The main table has 307,511 rows and 122 columns. `TARGET = 1` means the client had payment difficulties, which is about 8% of rows.
+[Default of Credit Card Clients](https://archive.ics.uci.edu/dataset/350/default+of+credit+card+clients) from the UCI Machine Learning Repository: 30,000 credit card customers of a bank in Taiwan, with one row each. It replaced Home Credit Default Risk on 27 December 2026, before any of that data was downloaded (ADR-017).
 
-The competition's rules restrict the use of the data, not only its publication. The answer to Q1 in section 20.2 has the details. The files are not downloaded until Q6 there is decided.
+- **Licence:** Creative Commons Attribution 4.0 (CC BY 4.0). Results and a trained model may be published, with credit to the source.
+- **Citation:** Yeh, I. (2009). Default of Credit Card Clients [Dataset]. UCI Machine Learning Repository. https://doi.org/10.24432/C55S3H
+- **Label:** 1 means that the customer defaulted on the payment of October 2005, the month after the data ends. This is 6,636 rows, or 22.1%.
 
-| Table | Use | Milestone |
+There is one table. The CSV export of UCI calls its columns `X1` to `X23` and `Y`. The original workbook has names, and this document uses those. Both files hold the same values in the same order.
+
+| CSV | Name | Meaning |
 |---|---|---|
-| `application_train.csv` | Core features and label | M2 |
-| `bureau.csv` | Credit history elsewhere, aggregated per applicant | M3 |
-| `previous_application.csv` | Earlier applications, aggregated | M3 |
-| `installments_payments.csv` | Lateness and underpayment, aggregated | M3 |
-| `application_test.csv` | Not used: it has no labels | never |
-| Other tables | Out of scope for v1 | later |
+| `ID` | `ID` | Row number |
+| `X1` | `LIMIT_BAL` | Credit limit granted, in New Taiwan dollars |
+| `X2` | `SEX` | 1 male, 2 female |
+| `X3` | `EDUCATION` | 1 graduate school, 2 university, 3 high school, 4 others |
+| `X4` | `MARRIAGE` | 1 married, 2 single, 3 others |
+| `X5` | `AGE` | Years |
+| `X6`–`X11` | `PAY_0`, `PAY_2`–`PAY_6` | Repayment status from September back to April 2005. The name `PAY_1` does not exist |
+| `X12`–`X17` | `BILL_AMT1`–`BILL_AMT6` | Amount billed, from September back to April |
+| `X18`–`X23` | `PAY_AMT1`–`PAY_AMT6` | Amount paid, from September back to April |
+| `Y` | `default payment next month` | The label |
 
 ### 5.2 Known limits, stated openly
 
 These go into the data card and the README.
 
-1. **Not representative of Germany or the EU.** The data comes from one lender serving people with little credit history. No conclusion about German applicants is valid.
-2. **Old and undated.** The competition ran in 2018, and there are no calendar dates. A true out-of-time test is impossible, and real drift cannot be shown.
-3. **Selective labels.** Outcomes exist only for loans that were granted. Error rates for people who would have been refused are unknown, and this affects the fairness results as well.
-4. **Opaque inputs.** `EXT_SOURCE_1` to `EXT_SOURCE_3` are scores from outside sources with no documentation. They predict well and explain poorly.
-5. **Gender is recorded as M, F or XNA,** with only four XNA rows. No statistical claim can be made about that group.
+1. **Not representative of Germany or the EU.** The data comes from one bank in Taiwan. No conclusion about German applicants is valid.
+2. **Old, and one moment only.** It covers April to October 2005. A true out-of-time test is impossible, and real drift cannot be shown.
+3. **Existing customers, not applicants.** Outcomes exist only for people who already had a card. Error rates for people who were refused one are unknown, and this affects the fairness results as well.
+4. **No income, employment or loan term.** The data cannot say whether somebody can afford a repayment. It only shows how an account was used for six months.
+5. **The credit limit is an earlier decision of the bank.** Customers with high limits default less: 13.8% in the highest fifth against 31.8% in the lowest. The bank gave high limits to people it trusted, so this does not show that a lower limit causes default.
+6. **Some codes are undocumented** (5.3).
+7. **Few older customers.** Only 339 people are 60 or over, too few for separate statistics (9.2).
 
 ### 5.3 Quirks to handle
 
+Counted on the whole file.
+
 | Quirk | Handling |
 |---|---|
-| `DAYS_EMPLOYED = 365243` means no employment record | Convert to missing. It strongly tracks pensioners, so missingness is itself an age proxy: measure it in the audit |
-| `DAYS_*` columns are negative | Convert to positive years in the feature builder |
-| `XNA` and `XAP` strings mean missing | Convert to missing, except in the audit vault |
-| Extreme values, such as an income of 117 million | Keep in raw data; winsorise in the builder at limits learned from the training split only |
-| Annuity, credit and goods price are linked | Treat as one group in counterfactuals (8.3) |
+| `EDUCATION` has 345 rows with the undocumented codes 0, 5 and 6 | Keep as they are and count them. The column is not a model input |
+| `MARRIAGE` has 54 rows with the undocumented code 0 | The same |
+| `PAY_*` uses -2 and 0, which the source does not explain. 25,939 rows contain at least one | Keep as separate codes. Never treat them as "months late", and state the assumption in the data card |
+| `BILL_AMT*` is negative in 1,930 rows | Keep. A credit balance is the likely reason, but the source does not say so |
+| The bill exceeds the limit in 3,931 rows | Keep. A use of the limit above 100% is possible |
+| 35 rows repeat another row in everything but the ID | Keep, and put equal rows into the same split |
+| Extreme amounts, up to about 1.7 million | Keep in the raw data; winsorise in the builder at limits learned from the training split only |
+| No value is missing | The builder still handles missing values, because an application can lack one |
 
 ### 5.4 Feature policy
 
@@ -308,27 +323,28 @@ Each raw column has a status in `configs/features.yaml`. **A column not listed t
 
 | Status | Columns | Why |
 |---|---|---|
-| **Audit only** | `CODE_GENDER`, `DAYS_BIRTH` | Needed to measure fairness; never a model input |
-| **Denied: direct proxies** | `NAME_FAMILY_STATUS`, `CNT_CHILDREN`, `CNT_FAM_MEMBERS`, `NAME_INCOME_TYPE` (contains "Maternity leave" and "Pensioner") | Reveal sex, age or family situation |
-| **Denied: other people or place** | `*_SOCIAL_CIRCLE`, `REGION_*`, `REG_*`, `LIVE_*` | Judge applicants by their neighbours or acquaintances |
-| **Denied: no financial meaning** | `WEEKDAY_APPR_PROCESS_START`, `HOUR_APPR_PROCESS_START`, `FLAG_DOCUMENT_*`, contact flags, building statistics | Cannot be justified to an applicant |
-| **Denied unless argued in an ADR** | `OCCUPATION_TYPE`, `ORGANIZATION_TYPE`, `NAME_EDUCATION_TYPE`, `NAME_HOUSING_TYPE` | Some financial signal, strong social proxies |
-| **Allowed** | Income, credit, annuity, goods price, contract type, employment length, external scores, and aggregates from bureau, previous applications and instalments | Financially relevant and explainable |
+| **Audit only** | `SEX`, `AGE` | Needed to measure fairness; never a model input |
+| **Denied: direct proxy** | `MARRIAGE` | Reveals the family situation |
+| **Denied unless argued in an ADR** | `EDUCATION` | Some financial signal, strong social proxy |
+| **Denied: no financial meaning** | `ID` | Only identifies a row |
+| **Allowed** | `LIMIT_BAL`, `PAY_*`, `BILL_AMT*`, `PAY_AMT*` | Financially relevant and explainable. How `LIMIT_BAL` may be used depends on Q7 |
 
 Aim for **at most 40 model features**. A registry entry looks like this:
 
 ```yaml
-- name: annuity_to_income
-  source: [AMT_ANNUITY, AMT_INCOME_TOTAL]
+- name: limit_use
+  source: [BILL_AMT1, LIMIT_BAL]
   dtype: float
-  valid_range: [0, 5]
+  valid_range: [-2, 10]    # example only; M2 checks the range on the data
   monotone: 1              # higher value never lowers predicted risk
-  reason_group: affordability
+  reason_group: credit_use
   actionable: derived      # moves only when its raw inputs move
-  rationale: Share of income needed for repayments
+  rationale: Share of the credit limit in use
 ```
 
 Removing a feature does not remove bias: other features may still carry the signal. The audit in section 9 is therefore required even though gender and age are excluded.
+
+**The code is not there yet.** The generator, the registry, the builder, the application form and the API of M1 still use the columns of Home Credit, on synthetic data only. Moving them to the columns above is the first step after the decision on Q7.
 
 ### 5.5 Splits
 
@@ -344,6 +360,8 @@ Stratified by target with a fixed seed, and saved as ID lists so that they never
 
 Choosing thresholds on the test set would make its results look better than they are, which is why `policy` exists.
 
+Each of the small splits has about 3,000 rows, so intervals are wide and small groups disappear quickly.
+
 ### 5.6 Validation and lineage
 
 - Pandera schemas run at two points: raw input and feature output. Failures list the column, the rule and the row count, never row contents.
@@ -354,7 +372,7 @@ Choosing thresholds on the test set would make its results look better than they
 
 `glassbox data synth` creates fake data with the same schema. It is written from public knowledge of the schema and is **not** fitted to the real rows. It serves:
 
-- **Tests and CI,** which never need Kaggle
+- **Tests and CI,** which never need the real data
 - **The default demo,** so that G6 holds
 - **The fairness-gate test,** through a `--bias-strength` option that plants a known disparity
 
@@ -386,13 +404,13 @@ If LightGBM beats logistic regression by less than 0.01 ROC-AUC, discuss deployi
 | Metric | Purpose | Target |
 |---|---|---|
 | ROC-AUC | Ranking | At least 0.70 on allowed features; investigate leakage above 0.82 |
-| PR-AUC | Ranking for a rare class | Reported next to the 8% base rate |
+| PR-AUC | Ranking for a rare class | Reported next to the 22% base rate |
 | Brier score and log loss | Probability quality | Better than the constant model |
 | Expected calibration error, 10 equal-count bins | Trustworthiness of probabilities | At most 0.01 |
 | Expected profit at the policy threshold | Business meaning | Better than logistic regression |
 | Approval rate and default rate among approved | Plain-language result | Reported |
 
-All metrics carry 95% bootstrap confidence intervals. Never report accuracy: always predicting "no default" gives about 92%.
+All metrics carry 95% bootstrap confidence intervals. Never report accuracy: always predicting "no default" gives about 78%.
 
 ### 6.4 Model bundle
 
@@ -429,6 +447,8 @@ break_even = margin / (margin + loss_given_default)
 ```
 
 With the illustrative assumptions of a 10% margin and a 45% loss given default, `break_even = 0.10 / 0.55 = 0.182`. **These are assumptions, not facts about any lender.** They live in config, and the report includes a sensitivity table.
+
+About 22% of the customers in the data defaulted, so the average case lies above this break-even. A large share may therefore be proposed for decline and need a person. M3 reports the share per lane before anyone relies on these thresholds.
 
 | Lane | Rule | What follows |
 |---|---|---|
@@ -488,31 +508,30 @@ Transitions live in one table in `policy/states.py`; anything else raises an err
 
 | Code | English | German |
 |---|---|---|
-| `AFFORDABILITY` | The repayments are high compared with the income you stated. | Die Raten sind im Verhältnis zu Ihrem angegebenen Einkommen hoch. |
-| `REPAYMENT_HISTORY` | Some earlier instalments were paid late or not in full. | Einige frühere Raten wurden verspätet oder nicht vollständig gezahlt. |
-| `EXTERNAL_SCORE` | A credit score from an outside source was lower than for most approved applicants. | Ein externer Bonitätswert lag unter dem der meisten bewilligten Anträge. |
-| `SHORT_HISTORY` | There is little information about earlier credit. | Es liegen nur wenige Informationen über frühere Kredite vor. |
+| `REPAYMENT_HISTORY` | Some recent payments on the account were late. | Einige der letzten Zahlungen auf dem Konto kamen verspätet. |
+| `CREDIT_USE` | A large part of the credit limit is already in use. | Ein großer Teil des Kreditrahmens ist bereits ausgeschöpft. |
+| `PAYMENT_AMOUNT` | Recent payments were small compared with the amounts billed. | Die letzten Zahlungen waren im Verhältnis zu den Rechnungsbeträgen niedrig. |
 
-The German entries need review by a native speaker before v1.
+These follow from the allowed columns and are drafts until M4. A code for the credit limit itself depends on Q7. The German entries need review by a native speaker before v1.
 
-**External scores.** If an opaque score drives a decline, "your score was low" is a weak explanation. Report an ablation without `EXT_SOURCE_*` in the model card, and flag to the officer any case where they supply more than half of the upward push.
+**One dominant input.** If a single input drives a decline, the officer should know. Report an ablation without the latest repayment status, `PAY_0`, in the model card, and flag to the officer any case where it supplies more than half of the upward push.
 
 ### 8.3 Counterfactuals
 
 A counterfactual must be **valid** (changes the lane), **actionable** (the applicant could do it), **plausible** (within observed ranges) and **small**.
 
 - **Target the policy, not 0.5.** Success means p < `t_low`.
-- **Vary raw inputs, not derived features.** Lowering the requested credit must also update credit-to-income and annuity-to-credit. The search therefore runs through the real feature builder.
-- **Allowed changes:** requested amount (down only) and repayment term, with the annuity recalculated from both. Income may be shown to officers as sensitivity, never to applicants as advice.
-- **Never:** gender, age, history, external scores or anything the applicant cannot change.
+- **Vary raw inputs, not derived features.** A changed bill must also update the share of the limit in use. The search therefore runs through the real feature builder.
+- **Allowed changes:** open (Q7). The data has no loan amount or term, and a lower limit goes with *more* default in it, so "ask for less" is not supported by the evidence.
+- **Never:** gender, age or anything the applicant cannot influence.
 - **Re-score each candidate** with the deployed bundle and discard any that fail. A library's own success flag is not enough (8.4).
 - **If none is found, say so.** Do not relax the rules to produce something.
 
-Applicant wording: "With the other details unchanged, a loan of 8,500 instead of 12,000 would have been approved automatically. This is not a promise for a future application." The dataset's currency is not documented, so amounts carry no currency symbol.
+Applicant wording is written once Q7 is answered. It always ends with: "This is not a promise for a future application." The amounts in the data are New Taiwan dollars of 2005, and the page must not present them as euros.
 
 ### 8.4 Search engine: grid first, DiCE as a benchmark
 
-Applicants can act on only two inputs, amount and term. With two inputs, every sensible combination can simply be tried.
+This section was written for two inputs that an applicant could act on, amount and term. The dataset has neither, so the inputs of the grid depend on Q7. The reasoning holds for any two to four inputs: every sensible combination can simply be tried.
 
 We compared both methods on 60 synthetic cases above the threshold:
 
@@ -524,11 +543,11 @@ We compared both methods on 60 synthetic cases above the threshold:
 
 A missed solution means telling an applicant that nothing would have helped when something would. So **the grid is the production engine.**
 
-- Try amounts from the requested value downwards and all offered terms, in steps an applicant would recognise, such as 100 units and whole months.
-- Among valid results, show the smallest reduction in amount, the smallest change in term, and the best balance of both. Remove near-duplicates.
+- Try values from the current one in the direction that lowers risk, in steps an applicant would recognise, such as 100 units or one month.
+- Among valid results, show the smallest change in each input, and the best balance. Remove near-duplicates.
 - "None found" then has an exact meaning: no combination on the grid leads to approval.
 
-**DiCE stays as an offline benchmark.** M4 repeats this comparison on the real model, and publishes it only if Q1 in section 20.2 allows it. DiCE becomes useful if more actionable inputs are added, because a grid grows too quickly beyond about four. It needs the adapter in Appendix B, since it rejects missing values and breaks LightGBM's categorical handling. It also raises an exception when it finds nothing, so callers must catch that.
+**DiCE stays as an offline benchmark.** M4 repeats this comparison on the real model and publishes it. DiCE becomes useful if more actionable inputs are added, because a grid grows too quickly beyond about four. It needs the adapter in Appendix B, since it rejects missing values and breaks LightGBM's categorical handling. It also raises an exception when it finds nothing, so callers must catch that.
 
 ### 8.5 Explanation checks
 
@@ -560,8 +579,8 @@ The 0.80 ratio is a rule of thumb from US employment practice, not an EU legal t
 
 ### 9.2 Groups
 
-- Gender: F and M. The four XNA rows are counted and excluded from group statistics, and this is stated.
-- Age: under 30, 30–44, 45–59, 60 and over
+- Gender: female and male, as recorded (`SEX`). Every row has one of the two
+- Age: under 30, 30–44, 45–59, 60 and over. The whole file has 339 people of 60 and over, so a split of 10% has about 34 and the rule below suppresses them. M5 decides whether to report 45 and over instead
 - Intersection: gender by age band
 - Suppress any group with fewer than 200 rows or 50 defaults, and say that it was suppressed
 - Report a 95% bootstrap interval for every difference
@@ -594,14 +613,12 @@ The gate fails on the point estimate. If the interval crosses the limit, it pass
 
 ### 9.5 The gate in CI
 
-CI has no access to Kaggle data, so the check has two honest parts:
+CI does not download the real data, so the check has two honest parts:
 
 1. **Does the gate work?** CI trains on synthetic data twice. The fair version must pass and the planted-bias version must fail.
 2. **Did the real model pass?** `glassbox model promote` writes the aggregate `fairness.json`. CI checks it against the limits and verifies the hashes.
 
 Part 2 trusts that the report was produced honestly on the owner's machine. State this in the README rather than implying that CI audits the real model.
-
-The answer to Q1 in section 20.2 does not allow committing a report computed from the Kaggle data. Until that changes, part 2 has no real report to check. The README must say so.
 
 ---
 
@@ -630,8 +647,8 @@ The LLM receives no name, reference, amount, score, gender or age:
   "language": "de",
   "outcome": "declined",
   "reasons": [
-    {"id": "R1", "code": "AFFORDABILITY", "text": "Die Raten sind im Verhältnis zu Ihrem angegebenen Einkommen hoch."},
-    {"id": "R2", "code": "SHORT_HISTORY", "text": "Es liegen nur wenige Informationen über frühere Kredite vor."}
+    {"id": "R1", "code": "REPAYMENT_HISTORY", "text": "Einige der letzten Zahlungen auf dem Konto kamen verspätet."},
+    {"id": "R2", "code": "CREDIT_USE", "text": "Ein großer Teil des Kreditrahmens ist bereits ausgeschöpft."}
   ]
 }
 ```
@@ -714,7 +731,7 @@ Applicant view of a final decline:
   "status": "not_approved",
   "decided_by": "person",
   "reasons": [
-    {"code": "AFFORDABILITY", "text": "The repayments are high compared with the income you stated."}
+    {"code": "REPAYMENT_HISTORY", "text": "Some recent payments on the account were late."}
   ],
   "alternatives": [
     {"changes": {"requested_amount": {"from": 12000, "to": 8500}}, "note": "other_details_unchanged"}
@@ -754,8 +771,8 @@ The canonical event is JSON with sorted keys, no spaces, ASCII only and times in
 
 1. Applicant data and decisions. They are synthetic in the demo but handled as if real
 2. The integrity of decisions, the model and the audit log
-3. Secrets: LLM key, Kaggle token, signing keys
-4. The Kaggle data, whose terms limit sharing
+3. Secrets: LLM key, signing keys
+4. The dataset. Its licence allows sharing, but it describes real people, so no row enters the repository
 5. The owner's LLM budget
 
 ### 12.2 Trust boundaries
@@ -809,7 +826,7 @@ Multi-stage build, non-root user, read-only file system apart from the data volu
 
 1. **Answer first.** Outcome, then reasons, then next steps.
 2. **Honest about uncertainty.** "We could not find a change that would lead to approval" beats a vague suggestion.
-3. **Never blame.** "The repayments are high compared with the income you stated", not "You cannot afford this".
+3. **Never blame.** "Some recent payments on the account were late", not "You are unreliable".
 4. **No jargon for applicants.** The words probability, SHAP, model, lane and threshold do not appear on their pages.
 5. **Oversight must be easy to do properly.** Overriding takes no more clicks than confirming.
 6. **Nothing depends on colour alone.**
@@ -819,7 +836,7 @@ Multi-stage build, non-root user, read-only file system apart from the data volu
 | Screen | Must contain | Must not contain |
 |---|---|---|
 | **Start** | What this is, demo banner, three personas, link to the repository | A login wall |
-| **Apply** | Up to 12 fields in three steps, units, examples, inline errors | Gender, age or family fields |
+| **Apply** | Up to 12 fields in three steps, units, examples, inline errors | Gender, age, marital status or education fields |
 | **My decision** | Outcome, reasons, alternatives, language switch, letter, contest button | Score, or "declined" before confirmation |
 | **Contest** | Free-text view, what happens next, confirmation | A requirement to justify the request |
 | **Review queue** | Lane, waiting time, flags, filters | Sorting by risk by default |
@@ -827,7 +844,7 @@ Multi-stage build, non-root user, read-only file system apart from the data volu
 | **Audit** | Timeline, replay, chain check | Editing of any kind |
 | **Model** | Performance, fairness with intervals, limits, active version | A single "fairness score" |
 
-Fields that an applicant could not know, such as bureau aggregates, come from the chosen persona and are labelled "from a simulated credit bureau".
+Fields that an applicant would not type in, such as six months of bills and payments, come from the chosen persona and are labelled "from a simulated account history".
 
 ### 13.3 States
 
@@ -932,7 +949,7 @@ Tests are named after behaviour, such as `test_decline_without_reviewer_is_rejec
 
 Evidently compares recent decisions with the training reference: input drift, score drift, lane shares and data-quality flags. A project report adds override rate, time in queue, letter fallback rate and outcomes by group.
 
-There is no live traffic, so `glassbox monitor simulate` creates three scenarios: no change, an income shock, and a change in who applies. **Label simulated drift as simulated everywhere.** The report recommends an action (none, investigate, or stop automatic approval) and never retrains anything.
+There is no live traffic, so `glassbox monitor simulate` creates three scenarios: no change, a rise in late payments, and a change in who applies. **Label simulated drift as simulated everywhere.** The report recommends an action (none, investigate, or stop automatic approval) and never retrains anything.
 
 `glassbox ops pause-auto` sends every case to a person. This is the emergency stop.
 
@@ -1040,13 +1057,11 @@ Work one milestone at a time. Do not begin the next until the exit criteria pass
 2. Add this file as `docs/PROJECT_SPEC.md`. Commit.
 3. Install `uv` and Docker.
 4. Read the sections listed under M0 below, write down the file list and any decision this document leaves open, then build M0.
-5. Read the competition rules on Kaggle and answer question Q1 in section 20.2 before M2.
+5. Check the licence of the dataset before M2 (Q1 in section 20.2).
 
 ### 17.3 Milestones in detail
 
 The working rules in Appendix A apply to every milestone. Each one ends with the sections to read first and the order of work.
-
-"Published" in a milestone means published only as far as Q1 in section 20.2 allows. A result computed from the Kaggle data stays on the owner's machine. Results on synthetic data can be published and are labelled as synthetic.
 
 #### M0. Foundation
 
@@ -1065,20 +1080,20 @@ The working rules in Appendix A apply to every milestone. Each one ends with the
 #### M2. Data
 
 - **Build:** raw schema, cleaning, vault separation, splits, hashing, the full registry with a status for every column, an exploration notebook, the data card.
-- **Done when:** `make data` passes on the real file, once Q6 in section 20.2 allows using it; no protected or denied column can reach the builder (three independent tests); the data card covers all five limits in 5.2.
+- **Done when:** `make data` passes on the real file; no protected or denied column can reach the builder (three independent tests); the data card covers every limit in 5.2.
 
-**Approach:** Read sections 5 and 17.3 (M2). The Kaggle files go in `data/raw`. Never print rows; use aggregates only. Plan the schema and vault first, then list every raw column with a proposed status and reason, and approve that list before writing `configs/features.yaml`.
+**Approach:** Read sections 5 and 17.3 (M2). The file goes in `data/raw`, as `data/README.md` describes. Never print rows; use aggregates only. Plan the schema and vault first, then list every raw column with a proposed status and reason, and approve that list before writing `configs/features.yaml`.
 
 #### M3. Model
 
-- **Build:** aggregates from the three extra tables, the four-step ladder, tuning, calibration, metrics with intervals, MLflow logging, `promote` (fairness check stubbed as "not evaluated", which allows demo use only), the model card.
-- **Done when:** targets in 6.3 are met or a miss is explained; training twice gives the same metrics; the price of restraint is measured with an interval, and published if Q1 allows it.
+- **Build:** features from the six months of history, the four-step ladder, tuning, calibration, metrics with intervals, MLflow logging, `promote` (fairness check stubbed as "not evaluated", which allows demo use only), the model card.
+- **Done when:** targets in 6.3 are met or a miss is explained; training twice gives the same metrics; the price of restraint is published with an interval.
 
 **Approach:** Read sections 6 and 17.3 (M3). Implement the ladder in order, and review the results after logistic regression before going on. Keep the test split closed until the release candidate.
 
 #### M4. Explanations
 
-- **Build:** grouped reason codes, the bilingual catalogue, grid search over raw inputs, the DiCE comparison, the explanation endpoint, the applicant page, the `EXT_SOURCE` ablation.
+- **Build:** grouped reason codes, the bilingual catalogue, grid search over raw inputs, the DiCE comparison, the explanation endpoint, the applicant page, the `PAY_0` ablation.
 - **Done when:** all checks in 8.5 pass on 500 sampled cases; derived features move correctly with their inputs; "none found" appears correctly.
 
 **Approach:** Read section 8, Appendix B and section 17.3 (M4). Start with reason codes. For counterfactuals, write the validity and actionability tests first, then the grid search over raw inputs through the real feature builder. Add the DiCE comparison last.
@@ -1178,7 +1193,7 @@ Create each as `docs/adr/NNN-title.md` with context, decision, alternatives and 
 |---|---|---|
 | 001 | Modular monolith | One maintainer; clear boundaries without network cost |
 | 002 | Model bundle in open formats, no pickle | Safe loading, easy to inspect |
-| 003 | Synthetic data for demo and CI | Runs without Kaggle and avoids sharing its data |
+| 003 | Synthetic data for demo and CI | Runs without a download and shares no real rows |
 | 004 | Feature registry that denies by default | Protected attributes cannot slip in |
 | 005 | No automated declines | Oversight, law and unequal cost of errors |
 | 006 | Platt calibration by default | Avoids plateaus that break counterfactuals |
@@ -1192,6 +1207,7 @@ Create each as `docs/adr/NNN-title.md` with context, decision, alternatives and 
 | 014 | Typer for the command line | Options come from checked type hints; nested commands are built in |
 | 015 | argon2-cffi for access codes | Maintained, handles salt and format; needed for staff passwords too |
 | 016 | PyJWT for sign-in tokens | One algorithm and one key; needs no other package |
+| 017 | Default of Credit Card Clients instead of Home Credit | Its licence covers this project and publishing the results |
 
 ---
 
@@ -1203,8 +1219,8 @@ Create each as `docs/adr/NNN-title.md` with context, decision, alternatives and 
 |---|---|---|---|
 | Scope too large to finish | High | High | Milestones, show points, cutting order |
 | Explanations are correct but misleading | Medium | High | Grouping, wording rules, usability test |
-| Fairness results are poor | Medium | Medium | Publish them, as far as Q1 allows. An honest finding is a good result |
-| The dataset's terms do not cover this project | High | High | No download before Q6 is decided; synthetic data carries the demo, the tests and CI |
+| Fairness results are poor | Medium | Medium | Publish them. An honest finding is a good result |
+| The dataset does not fit an application for credit | High | High | State the limits (5.2); decide Q7 before the code moves to the new columns |
 | Officers follow the model blindly | Medium | High | Preliminary view, override metrics |
 | Good accuracy caused by leakage | Medium | High | Split rules, upper alarm for AUC |
 | Denied features cost much accuracy | Medium | Low | That is a finding: the price of restraint |
@@ -1219,21 +1235,13 @@ Everything else in this document is decided. These need, or needed, an answer fr
 
 | # | Question | Needed by | Default until answered |
 |---|---|---|---|
-| Q1 | Do the Kaggle rules allow publishing aggregate results, or a model trained on the data? | M2 | Answered on 27 December 2026: they give no such permission, so nothing computed from the data is published. Details below |
+| Q1 | Do the rules of the dataset allow publishing results, or a model trained on it? | M2 | Answered on 27 December 2026. Home Credit: not clearly, so it was replaced. Default of Credit Card Clients: yes, with credit to the source (ADR-017) |
 | Q2 | Which native speaker reviews the German text? | M7 | German is marked "draft" |
 | Q3 | Where is the public demo hosted? | M8 | Local Docker plus a short video |
 | Q4 | Which licence? | M0 | Answered: MIT for the code; the data is excluded |
 | Q5 | Which LLM provider writes the explanation paragraph? | M7 | `TemplateWriter` only |
-| Q6 | May this project use the Home Credit data at all, or does it need the sponsor's permission or another dataset? | Before the download | The data is not downloaded. M2 is built and tested on synthetic data |
-
-**Answer to Q1.** Read on 27 December 2026 at https://www.kaggle.com/competitions/home-credit-default-risk/rules. This is a plain reading of the text, not legal advice.
-
-- The specific rules, under "Competition Data Access Use and Restriction", let a participant "access and use the Competition Data only for the purposes of the Competition".
-- That sentence replaces general rule 7.A, which would also have allowed academic research, education and other non-commercial use.
-- General rule 7.B forbids passing the data to anyone outside the competition, and any use other than taking part in it.
-- The rules do not mention aggregate results. They do not mention publishing a trained model either.
-
-Silence is not permission, so the default holds in its strict form: no rows, no trained model and no metrics from this data are published. The same wording raises Q6, because Glassbox is not an entry in the competition.
+| Q6 | May this project use the Home Credit data at all? | Before the download | Answered on 27 December 2026: it is not used (ADR-017) |
+| Q7 | What does somebody apply for, now that the data describes card customers? This settles the form, the role of `LIMIT_BAL` and what a counterfactual may change | Moving the code to the new columns | Proposal: an existing card customer asks for a credit limit. The history comes from the account, and a counterfactual changes recent repayment behaviour, never the limit |
 
 ---
 
@@ -1249,7 +1257,7 @@ Silence is not permission, so the default holds in its strict form: no rows, no 
 6. The LLM gets only the payload in 10.2. It never writes numbers or legal text.
 7. Fit on `train`, stop on `valid`, calibrate on `calib`, choose thresholds on `policy`. The test split stays closed until the release candidate.
 8. Never commit or print secrets, raw rows or personal data. Print aggregates.
-9. Tests never use the network or Kaggle data.
+9. Tests never use the network or the real data.
 10. Say "designed around the AI Act", never "compliant".
 
 ### Style
@@ -1352,6 +1360,6 @@ For the benchmark on the real model, `score` must include the feature builder, s
 - Court of Justice, C-634/21 (SCHUFA), judgment of 7 December 2023: search the case number on https://curia.europa.eu
 
 **Data**
-- Home Credit Default Risk: https://www.kaggle.com/competitions/home-credit-default-risk
+- Default of Credit Card Clients: https://archive.ics.uci.edu/dataset/350/default+of+credit+card+clients
 
 The wording on Article 18 of the Consumer Credit Directive relies on published reproductions and summaries, because the official page did not load while writing. Read the official text before quoting it.
