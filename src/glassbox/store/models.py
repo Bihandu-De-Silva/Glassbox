@@ -116,6 +116,8 @@ class ApplicationRow(Base):
     submitted: Mapped[dict[str, Any]] = mapped_column(JSON)
     access_code_hash: Mapped[str] = mapped_column(String(255))
     created_at: Mapped[datetime] = mapped_column(UtcDateTime)
+    # Finds the first result when a request is repeated. The key itself would give access to it.
+    idempotency_key_hash: Mapped[str] = mapped_column(String(64), unique=True)
 
 
 class AuditEventRow(Base):

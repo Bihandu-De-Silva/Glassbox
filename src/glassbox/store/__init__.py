@@ -7,6 +7,7 @@ from glassbox.store.repositories import (
     add_decision,
     get_application,
     get_decision,
+    get_submission,
 )
 
 __all__ = [
@@ -16,4 +17,5 @@ __all__ = [
     "create_database_engine",
     "get_application",
     "get_decision",
+    "get_submission",
 ]

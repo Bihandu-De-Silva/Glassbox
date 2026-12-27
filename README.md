@@ -8,7 +8,7 @@
 
 Glassbox Credit estimates the probability that an applicant will have payment difficulties, turns it into a recommendation through an explicit policy, sends uncertain and negative cases to a person, and explains the outcome in English or German. It is designed around the EU AI Act's requirements for high-risk systems.
 
-> **Status: walking skeleton in progress (milestone M1).** The foundation, the domain types, the typed settings, the feature builder, the synthetic data generator, a small model trained on that data, the decision policy, the database and the audit chain are in place. There is no API or demo yet, and no result on real data. [What exists today](#what-exists-today) separates what is built from what is planned.
+> **Status: walking skeleton in progress (milestone M1).** The foundation, the domain types, the typed settings, the feature builder, the synthetic data generator, a small model trained on that data, the decision policy, the database, the audit chain and the endpoint that accepts an application are in place. There is no status page or demo yet, and no result on real data. [What exists today](#what-exists-today) separates what is built from what is planned.
 
 ## The problem
 
@@ -68,7 +68,7 @@ When something fails, it fails **towards a person, never towards an automatic ou
 
 | Area | State |
 |---|---|
-| Specification and 14 architecture decision records | ✅ Written |
+| Specification and 15 architecture decision records | ✅ Written |
 | Locked Python 3.12 environment, split into dependency groups | ✅ Works |
 | Module boundaries, enforced by import-linter and tested with planted violations | ✅ Works |
 | Linting, type checks, tests, secret and dependency scans in one command | ✅ Works |
@@ -78,11 +78,12 @@ When something fails, it fails **towards a person, never towards an automatic ou
 | Synthetic applications from the command line | ✅ Works |
 | Small calibrated model, in a bundle that is refused after any change | ✅ Works, on synthetic data only |
 | Policy that can approve or propose a decline, but never decline | ✅ Works, with placeholder thresholds |
-| Database that refuses a decline without a reviewer and a change to an audit event | ✅ Works, not yet used by a service |
-| Audit chain that names the first entry somebody changed, removed, inserted or reordered | ✅ Works, not yet used by a service |
-| Everything a user would see: decisions, explanations, review, letters | ⏳ Planned |
+| Database that refuses a decline without a reviewer and a change to an audit event | ✅ Works |
+| Audit chain that names the first entry somebody changed, removed, inserted or reordered | ✅ Works |
+| `POST /v1/applications`, which scores, decides and records in one transaction | ✅ Works, without sign-in, explanations or rate limits |
+| Everything a user would see: status page, explanations, review, letters | ⏳ Planned |
 
-In `src/glassbox/`, `domain`, `config`, `features`, `data`, `modeling`, `policy`, `audit`, `store` and `cli.py` contain code. The other packages contain only their descriptions for now.
+In `src/glassbox/`, `domain`, `config`, `features`, `data`, `modeling`, `policy`, `audit`, `store`, `api` and `cli.py` contain code. The other packages contain only their descriptions for now.
 
 ### Roadmap
 
@@ -148,6 +149,14 @@ To create the database `glassbox.sqlite3`, which Git ignores too, or bring it up
 uv run alembic upgrade head
 ```
 
+To start the service on `http://127.0.0.1:8000`, with the same audit key and the bundle from above:
+
+```bash
+uv run uvicorn --factory glassbox.api:create_app
+```
+
+`http://127.0.0.1:8000/docs` has a form for sending an application. The same description of the API is in [docs/openapi.json](docs/openapi.json); `uv run glassbox openapi` updates it after a change. With more than one bundle, `GLASSBOX_BUNDLE_ID` names the one to use.
+
 To check that nobody rewrote the audit log, and to print its latest number and hash:
 
 ```bash
@@ -172,6 +181,7 @@ data/             Never committed, apart from its README
 docs/
   PROJECT_SPEC.md   What gets built, in what order, and why
   PROGRESS.md       Current state
+  openapi.json      The HTTP API
   adr/              Architecture decision records
 ```
 

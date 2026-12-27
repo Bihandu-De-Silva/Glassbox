@@ -28,9 +28,10 @@ Values that differ between machines are read in this order, and the first one fo
 
 | Variable | Meaning | Default |
 |---|---|---|
-| `GLASSBOX_AUDIT_KEY` | Secret key of the audit chain, at least 32 characters | None: the settings are rejected without it |
+| `GLASSBOX_AUDIT_KEY` | Secret key of the audit chain and the access codes, at least 32 characters | None: the settings are rejected without it |
 | `GLASSBOX_ENV` | `production` or `demo` | `production` |
 | `GLASSBOX_BUNDLE_DIR` | Folder with the promoted model bundles | `bundles` |
+| `GLASSBOX_BUNDLE_ID` | Name of the bundle to use | None: needed only when the folder holds several |
 | `GLASSBOX_DATABASE_URL` | SQLAlchemy address of the app database | `sqlite:///glassbox.sqlite3` |
 
-`python -c "import secrets; print(secrets.token_hex(32))"` creates a key. A key in `service.yaml` is rejected, so that it cannot be committed there. Keep the audit key: with a different one, `glassbox audit verify` fails for every entry written before.
+`python -c "import secrets; print(secrets.token_hex(32))"` creates a key. A key in `service.yaml` is rejected, so that it cannot be committed there. Keep the audit key: with a different one, `glassbox audit verify` fails for every entry written before, and a repeated request gets an access code that does not work.

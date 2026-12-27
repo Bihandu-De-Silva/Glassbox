@@ -1,5 +1,6 @@
 """The `glassbox` command."""
 
+import json
 from pathlib import Path
 from typing import Annotated
 
@@ -23,6 +24,25 @@ app.add_typer(audit, name="audit", help="Check that nobody rewrote the audit log
 @app.callback()
 def main() -> None:
     """Consumer credit decisions that can be explained, challenged, audited and reproduced."""
+
+
+@app.command()
+def openapi(
+    out: Annotated[
+        Path, typer.Option(dir_okay=False, help="File to write. An existing one is replaced.")
+    ] = Path("docs/openapi.json"),
+) -> None:
+    """Write the description of the HTTP API."""
+    # Imported here because the training environment has the command but not FastAPI.
+    from glassbox.api import create_app
+
+    text = json.dumps(create_app().openapi(), indent=2) + "\n"
+    try:
+        out.write_text(text, encoding="utf-8", newline="\n")
+    except OSError as error:
+        typer.echo(f"{out}: cannot be written ({error.strerror})", err=True)
+        raise typer.Exit(1) from None
+    typer.echo(f"Wrote {out}")
 
 
 @data.command()

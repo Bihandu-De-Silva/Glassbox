@@ -44,6 +44,7 @@ train = [
 serve = [
   { include-group = "core" },
   "alembic==1.20.1",
+  "argon2-cffi==25.1.0",
   "fastapi==0.168.5",
   "sqlalchemy==2.1.10",
   "uvicorn==0.58.0",
@@ -54,6 +55,7 @@ monitor = [
   "evidently==0.7.23",
 ]
 dev = [
+  "httpx2==2.18.2", # Needed by the test client of FastAPI
   "hypothesis==6.179.0",
   "import-linter==2.18",
   "mypy==2.5.0",
@@ -159,7 +161,7 @@ forbidden_modules = [
   "glassbox.api", "glassbox.audit", "glassbox.config", "glassbox.data", "glassbox.explain",
   "glassbox.fairness", "glassbox.features", "glassbox.letters", "glassbox.modeling",
   "glassbox.monitoring", "glassbox.policy", "glassbox.store", "glassbox.ui",
-  "alembic", "evidently", "fairlearn", "fastapi", "lightgbm", "mlflow", "numpy", "pandas",
+  "alembic", "argon2", "evidently", "fairlearn", "fastapi", "lightgbm", "mlflow", "numpy", "pandas",
   "pandera", "pyarrow", "pydantic_settings", "shap", "sklearn", "sqlalchemy", "streamlit", "yaml",
 ]
 

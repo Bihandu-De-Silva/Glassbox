@@ -254,7 +254,7 @@ The application, decision and audit event are written in **one transaction**. If
 
 | Failure | Behaviour |
 |---|---|
-| Bundle missing, or its hash does not match | Service refuses to start |
+| Bundle missing, or its hash does not match | Service refuses to start. It also does when there are several and `GLASSBOX_BUNDLE_ID` names none |
 | Input outside the validated range | 422 with field messages; nothing is scored |
 | Input valid but unlike the training data | Scored, flagged `out_of_distribution`, always sent to a person |
 | Counterfactual search times out | Decision stands; the explanation says none was found |
@@ -695,6 +695,9 @@ At least 60 cases, half in each language: 30 normal, 15 edge cases (one reason, 
 
 - Errors use the `application/problem+json` format (RFC 9457) with a stable `code`, a readable `detail` and field errors.
 - `POST /v1/applications` requires an `Idempotency-Key`. The same key with the same body returns the same result; with a different body it returns 409.
+- An `Idempotency-Key` is a random UUID (version 4), because whoever knows the key and the body receives the access code. A key that is missing or of another kind gives 422.
+- The access code is stored only as a hash, so a repeated request computes it again: `HMAC(audit key, idempotency key + reference)`, cut to 160 bits. The database keeps the idempotency key only as a hash too. A copy of the database is therefore not enough to compute a code, even together with the audit key.
+- A repeated request gets the status of the first answer, also after a person has decided. The current status comes from `GET /v1/applications/{ref}`. After an application is erased, its key counts as new.
 - Applicants never receive the raw probability, thresholds or lane names. Staff do.
 - The OpenAPI file is committed, and CI fails if it changes without being updated.
 
@@ -721,7 +724,7 @@ SQLite in WAL mode, through SQLAlchemy and Alembic. Only the API process writes.
 
 | Table | Content | Notes |
 |---|---|---|
-| `applications` | Reference, submitted fields, access-code hash, timestamps | Erasable; points at the decision, so erasing it leaves the decision intact |
+| `applications` | Reference, submitted fields, access-code hash, idempotency-key hash, timestamps | Erasable; points at the decision, so erasing it leaves the decision intact |
 | `decisions` | Reference, probability, flags, lane, state, bundle ID, policy version, reviewer | `CHECK`: declined, contested or upheld requires reviewer, and so does approving outside `AUTO_APPROVE`; `AUTO_APPROVE` allows no flag |
 | `explanations` | Contributions, reasons, counterfactuals | Erasable |
 | `review_actions` | Preliminary view, decision, category, rationale, seconds taken | Insert only |
@@ -947,6 +950,7 @@ Glassbox/
   docs/
     PROJECT_SPEC.md         This file
     PROGRESS.md             Current state, updated with every topic
+    openapi.json            The HTTP API, compared with the code in the tests
     adr/                    Decision records
     data_card.md  model_card.md  risk_register.md
     fria_sample.md  threat_model.md  accessibility.md
@@ -970,11 +974,12 @@ Python **3.12**, managed with **uv**. These versions were installed together and
 | Explanation | shap, dice-ml | 0.54.1, 0.12 |
 | Fairness | fairlearn | 0.16.0 |
 | Service | fastapi, uvicorn, sqlalchemy, alembic | 0.168.5, 0.58.0, 2.1.10, 1.20.1 |
+| Access codes | argon2-cffi | 25.1.0 |
 | Interface | streamlit | 1.69.0 |
 | Letters | LLM client library | Chosen in M7 (Q5) |
 | Monitoring | evidently | 0.7.23 |
 
-Development tools: ruff, mypy, pytest, pytest-cov, hypothesis, import-linter, pre-commit, pip-audit and gitleaks. Also needed: an Argon2 library, a JWT library and a rate limiter; choose maintained ones when first needed (M1 or M6) and record each choice in an ADR.
+Development tools: ruff, mypy, pytest, pytest-cov, hypothesis, import-linter, pre-commit, pip-audit and gitleaks. Also needed: a JWT library and a rate limiter; choose maintained ones when first needed (M1 or M8) and record each choice in an ADR.
 
 Use dependency groups so that the service image does not contain training tools: `core`, `train`, `serve`, `ui`, `monitor`, `dev`.
 
@@ -1175,6 +1180,7 @@ Create each as `docs/adr/NNN-title.md` with context, decision, alternatives and 
 | 012 | Streamlit for v1, behind the API | Fast to build and replaceable |
 | 013 | Grid search for counterfactuals, DiCE as benchmark | Two actionable inputs; DiCE missed solutions in testing |
 | 014 | Typer for the command line | Options come from checked type hints; nested commands are built in |
+| 015 | argon2-cffi for access codes | Maintained, handles salt and format; needed for staff passwords too |
 
 ---
 

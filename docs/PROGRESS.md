@@ -1,6 +1,6 @@
 # Progress
 
-**Milestone:** M1, Walking skeleton. Next task: `POST /v1/applications`, which records a decision and its audit event in one transaction.
+**Milestone:** M1, Walking skeleton. Next task: applicant sign-in, `GET /v1/applications/{ref}` and the health checks.
 
 **Done in M1**
 
@@ -13,6 +13,8 @@
 - The SQLite database, built by the first Alembic migration: `applications`, `decisions` and `audit_events`. It refuses a decline without a reviewer and any change to an audit event, also through direct SQL
 - Repository functions for decisions and applications, which leave the commit to the caller
 - The audit chain: `append` and `verify` in `glassbox.audit`, the table behind them in `glassbox.store.SqlAuditLog`, and `glassbox audit verify` and `glassbox audit anchor`
+- The service, which refuses to start without an intact bundle, and `POST /v1/applications`. The decision, the application and the audit event are written together or not at all
+- `docs/openapi.json`, written by `glassbox openapi` and compared with the code in the tests
 
 **Done in M0**
 
@@ -25,11 +27,24 @@
 
 **Decisions since the last update**
 
+- A repeated request gets the same access code although only its hash is stored: the code is computed from the audit key, the idempotency key and the reference. Spec section 11.2 has the details. Changing the audit key breaks this for older requests.
+- The idempotency key must be a random UUID, because it leads to the access code. The database stores only its hash.
+- Two requests with the same key count as equal when they mean the same, so 12000 and 12000.0 do not conflict.
+- A repeated request gets the status of the first answer. The answer to a submission can only be `approved` or `in_review`; the third public status arrives with the status endpoint.
+- The service starts only when it is clear which bundle to use. With several in the folder, `GLASSBOX_BUNDLE_ID` must name one, so that training another model never changes the decisions by itself.
+- The transaction that records a decision starts with a write. Simultaneous requests then wait for each other for up to five seconds, and SQLite has no reason to refuse one halfway. The search for an earlier request runs in a transaction of its own.
+- Ranges belong to features, and most features are ratios. A ratio out of range names every field it was computed from.
+- Numbers must be sent as numbers. `true` and `"12000"` were accepted before, and `true` counted as 1.
+- Error texts of the API are in English. The interface translates by `code`.
+- No score carries a flag yet. M3-07 adds the checks for unusual and incomplete applications, and until then such a case can be approved automatically.
+- Migration 0002 stops if `applications` already has rows. No service has written any so far.
+- There is no rate limit yet (M8), so the service must not be reachable from outside.
+- `httpx2` is new in the `dev` group. The test client of FastAPI needs it, and warns about the older `httpx`.
 - `glassbox audit verify` takes an optional `--anchor`. A chain whose newest entries were removed is still a valid, shorter chain, so only an anchor stored elsewhere reveals that. The same goes for a chain rebuilt with the key.
 - `glassbox audit anchor` checks the chain first and refuses to anchor a broken one.
 - The canonical form is JSON with sorted keys, ASCII only, and times in UTC with microseconds. A whole number is written without a decimal point, so that a payload read back from JSON keeps its hash. Changing the form breaks every existing chain, so a test holds it fixed.
 - An entry also counts as changed when a value has the same meaning in another spelling, such as a decision ID in capitals. A search for the decision would no longer find it.
-- `append` takes SQLite's write lock before it reads the last entry, so simultaneous writers wait for each other. A transaction that has read something before its first write can still be refused with "database is locked", and must then start over. The API has to allow for that.
+- `append` takes SQLite's write lock before it reads the last entry, so simultaneous writers wait for each other. A transaction that has read something before its first write can still be refused with "database is locked", and must then start over.
 - `audit` defines what it needs from a log and `store` provides it, because neither may import the other. `AuditEvent` is a domain type for the same reason.
 - There is one audit key and no way to change it yet: entries written with an older key fail the check.
 - The two property tests of the feature builder have no deadline any more. One example builds up to 12 tables, about 50 ms on a free machine, and passed Hypothesis's 200 ms on a busy one. The builder itself takes about 4 ms.
@@ -70,7 +85,7 @@
 - PyYAML is now a direct dependency. It was already installed through other packages. Its type stubs are new in the `dev` group.
 - `domain` and `config` may be imported by every module except `ui`, and `domain` by `config`. The table in spec section 4.3 leaves them out for `modeling`, `explain`, `fairness` and `monitoring`, which need the shared types.
 - The `fairness-gate` CI job arrives with M5 and the `docker` job with M8, so that no job passes without checking anything.
-- The Argon2, JWT and rate-limiter libraries are chosen when first needed.
+- argon2-cffi hashes the access codes (ADR-015). The JWT and rate-limiter libraries are chosen when first needed.
 - The LLM provider for letters is open until M7 (spec question Q5).
 
 **Known problems**

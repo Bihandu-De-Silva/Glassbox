@@ -18,3 +18,4 @@ Each record explains one decision: the context, the choice, the alternatives and
 | [012](012-streamlit-behind-the-api.md) | Streamlit for v1, behind the API | Accepted |
 | [013](013-grid-search-for-counterfactuals.md) | Grid search for counterfactuals, DiCE as benchmark | Accepted |
 | [014](014-typer-for-the-command-line.md) | Typer for the command line | Accepted |
+| [015](015-argon2-cffi-for-access-codes.md) | argon2-cffi for access codes | Accepted |

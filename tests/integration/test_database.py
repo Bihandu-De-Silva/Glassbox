@@ -93,7 +93,8 @@ def schema(engine: Engine) -> dict[str, str]:
         "SELECT name, sql FROM sqlite_master WHERE type <> 'trigger' AND name NOT LIKE '%alembic%'"
     )
     with engine.connect() as connection:
-        return {name: sql for name, sql in connection.execute(text(query))}
+        # A table that a migration rebuilt has quotes around its name.
+        return {name: (sql or "").replace('"', "") for name, sql in connection.execute(text(query))}
 
 
 def make_decision(**changes: Any) -> Decision:
@@ -112,6 +113,17 @@ def make_decision(**changes: Any) -> Decision:
 def make_application() -> Application:
     return Application.model_validate(
         {"contract_type": "cash", "requested_amount": 12_000, "annuity": 1_100, "income": 30_000}
+    )
+
+
+def save_application(session: Session, created_at: datetime = NOON) -> None:
+    add_application(
+        session,
+        REFERENCE,
+        make_application(),
+        access_code_hash="hash",
+        idempotency_key_hash="c" * 64,
+        created_at=created_at,
     )
 
 
@@ -285,9 +297,7 @@ def test_audit_event_needs_an_existing_decision(engine: Engine) -> None:
 def test_erasing_an_application_keeps_the_decision_and_its_events(engine: Engine) -> None:
     with Session(engine) as session, session.begin():
         add_decision(session, make_decision())
-        add_application(
-            session, REFERENCE, make_application(), access_code_hash="hash", created_at=NOON
-        )
+        save_application(session)
     insert(engine, "audit_events", EVENT | {"decision_id": DECISION["id"]})
 
     run(engine, "DELETE FROM applications")
@@ -328,9 +338,7 @@ def test_decision_comes_back_unchanged(engine: Engine, decision: Decision) -> No
 def test_application_comes_back_unchanged(engine: Engine) -> None:
     with Session(engine) as session, session.begin():
         add_decision(session, make_decision())
-        add_application(
-            session, REFERENCE, make_application(), access_code_hash="hash", created_at=NOON
-        )
+        save_application(session)
 
     with Session(engine) as session:
         assert get_application(session, REFERENCE) == make_application()
@@ -344,17 +352,13 @@ def test_unknown_reference_gives_nothing(engine: Engine) -> None:
 
 def test_application_without_decision_is_rejected(engine: Engine) -> None:
     with Session(engine) as session, pytest.raises(IntegrityError, match="FOREIGN KEY"):
-        add_application(
-            session, REFERENCE, make_application(), access_code_hash="hash", created_at=NOON
-        )
+        save_application(session)
 
 
 def test_repository_functions_leave_the_commit_to_the_caller(engine: Engine) -> None:
     with Session(engine) as session:
         add_decision(session, make_decision())
-        add_application(
-            session, REFERENCE, make_application(), access_code_hash="hash", created_at=NOON
-        )
+        save_application(session)
         session.rollback()
 
     assert run(engine, "SELECT count(*) FROM decisions") == 0
@@ -365,10 +369,4 @@ def test_time_without_a_zone_is_rejected(engine: Engine) -> None:
     with Session(engine) as session:
         add_decision(session, make_decision())
         with pytest.raises(StatementError, match="time zone"):
-            add_application(
-                session,
-                REFERENCE,
-                make_application(),
-                access_code_hash="hash",
-                created_at=datetime(2027, 1, 1),
-            )
+            save_application(session, created_at=datetime(2027, 1, 1))

@@ -1,0 +1,260 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Glassbox Credit",
+    "version": "1"
+  },
+  "paths": {
+    "/v1/applications": {
+      "post": {
+        "summary": "Submit an application",
+        "description": "Record an application and say whether it is approved or being reviewed by a person.",
+        "operationId": "submit_application_v1_applications_post",
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid4",
+              "description": "A new random UUID (version 4) for each application. Sending the same request again returns the first result. Keep it as secret as the access code.",
+              "title": "Idempotency-Key"
+            },
+            "description": "A new random UUID (version 4) for each application. Sending the same request again returns the first result. Keep it as secret as the access code."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Application"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Submission"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The key was used with another application",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Fields are missing, wrong or out of range",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The database is unavailable; nothing was decided",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "Application": {
+        "properties": {
+          "contract_type": {
+            "$ref": "#/components/schemas/ContractType"
+          },
+          "requested_amount": {
+            "type": "number",
+            "exclusiveMinimum": 0.0,
+            "title": "Requested Amount"
+          },
+          "annuity": {
+            "type": "number",
+            "exclusiveMinimum": 0.0,
+            "title": "Annuity",
+            "description": "Regular repayment, over the same period as the income"
+          },
+          "income": {
+            "type": "number",
+            "exclusiveMinimum": 0.0,
+            "title": "Income"
+          },
+          "goods_price": {
+            "anyOf": [
+              {
+                "type": "number",
+                "exclusiveMinimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Goods Price",
+            "description": "Price of the goods being financed, if there are any"
+          },
+          "years_employed": {
+            "anyOf": [
+              {
+                "type": "number",
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Years Employed",
+            "description": "Years in the current job; empty without employment"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "contract_type",
+          "requested_amount",
+          "annuity",
+          "income"
+        ],
+        "title": "Application",
+        "description": "The financial facts an applicant states.\n\nGender and age have no field here, and unknown fields are rejected, so neither can reach\nthe model through an application. External scores are missing on purpose too: they come from\noutside sources, and an applicant must not be able to supply their own.\n\nOnly what is true of any application is checked here. The ranges the model was validated on\nbelong to the feature registry."
+      },
+      "ContractType": {
+        "type": "string",
+        "enum": [
+          "cash",
+          "revolving"
+        ],
+        "title": "ContractType"
+      },
+      "FieldProblem": {
+        "properties": {
+          "field": {
+            "type": "string",
+            "title": "Field"
+          },
+          "code": {
+            "type": "string",
+            "title": "Code"
+          },
+          "detail": {
+            "type": "string",
+            "title": "Detail"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "field",
+          "code",
+          "detail"
+        ],
+        "title": "FieldProblem",
+        "description": "What is wrong with one field. It never repeats the value."
+      },
+      "Problem": {
+        "properties": {
+          "type": {
+            "type": "string",
+            "title": "Type",
+            "description": "Always `about:blank`; `code` says what happened"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "status": {
+            "type": "integer",
+            "title": "Status"
+          },
+          "code": {
+            "type": "string",
+            "title": "Code",
+            "description": "Stable name of the problem"
+          },
+          "detail": {
+            "type": "string",
+            "title": "Detail",
+            "description": "What happened, for a person to read"
+          },
+          "errors": {
+            "items": {
+              "$ref": "#/components/schemas/FieldProblem"
+            },
+            "type": "array",
+            "title": "Errors",
+            "description": "Empty unless single fields are wrong"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "type",
+          "title",
+          "status",
+          "code",
+          "detail",
+          "errors"
+        ],
+        "title": "Problem"
+      },
+      "Submission": {
+        "properties": {
+          "reference": {
+            "type": "string",
+            "title": "Reference",
+            "examples": [
+              "GBX-7K2M-9QPD"
+            ]
+          },
+          "access_code": {
+            "type": "string",
+            "title": "Access Code",
+            "description": "Opens this application. The service stores only its hash"
+          },
+          "status": {
+            "$ref": "#/components/schemas/SubmissionStatus"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "reference",
+          "access_code",
+          "status"
+        ],
+        "title": "Submission"
+      },
+      "SubmissionStatus": {
+        "type": "string",
+        "enum": [
+          "approved",
+          "in_review"
+        ],
+        "title": "SubmissionStatus",
+        "description": "What an applicant learns at once. There is no \"declined\": only a person can do that."
+      }
+    }
+  }
+}

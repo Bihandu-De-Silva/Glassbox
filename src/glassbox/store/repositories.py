@@ -57,6 +57,7 @@ def add_application(
     application: Application,
     *,
     access_code_hash: str,
+    idempotency_key_hash: str,
     created_at: datetime,
 ) -> None:
     """Save what was submitted. The decision with the same reference must be added first."""
@@ -65,6 +66,7 @@ def add_application(
             reference=reference,
             submitted=application.model_dump(mode="json"),
             access_code_hash=access_code_hash,
+            idempotency_key_hash=idempotency_key_hash,
             created_at=created_at,
         )
     )
@@ -75,3 +77,18 @@ def get_application(session: Session, reference: str) -> Application | None:
     """Return what was submitted, or nothing if it is unknown or has been erased."""
     row = session.get(ApplicationRow, reference)
     return None if row is None else Application.model_validate(row.submitted)
+
+
+def get_submission(
+    session: Session, idempotency_key_hash: str
+) -> tuple[Application, Decision] | None:
+    """Return what an earlier request with this key submitted, and the decision it received."""
+    row = session.scalar(
+        select(ApplicationRow).where(ApplicationRow.idempotency_key_hash == idempotency_key_hash)
+    )
+    if row is None:
+        return None
+    decision = get_decision(session, row.reference)
+    if decision is None:
+        raise LookupError(f"{row.reference} has an application but no decision")
+    return Application.model_validate(row.submitted), decision

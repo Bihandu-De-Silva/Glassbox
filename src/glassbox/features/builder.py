@@ -14,6 +14,15 @@ RAW_CONTRACT_TYPE = {
     ContractType.CASH: "Cash loans",
     ContractType.REVOLVING: "Revolving loans",
 }
+# Which field of an application each raw column comes from
+FIELD_OF_COLUMN = {
+    "AMT_INCOME_TOTAL": "income",
+    "AMT_CREDIT": "requested_amount",
+    "AMT_ANNUITY": "annuity",
+    "AMT_GOODS_PRICE": "goods_price",
+    "DAYS_EMPLOYED": "years_employed",
+    "NAME_CONTRACT_TYPE": "contract_type",
+}
 
 
 def _ratio(numerator: pd.Series, denominator: pd.Series) -> pd.Series:

@@ -8,7 +8,8 @@ from pydantic import Field
 from glassbox.domain.base import DomainModel
 
 # The currency of the source data is not documented, so amounts carry no currency.
-Amount = Annotated[float, Field(gt=0)]
+# Strict, because `true` would otherwise count as 1.
+Amount = Annotated[float, Field(gt=0, strict=True)]
 
 
 class ContractType(StrEnum):
@@ -35,5 +36,8 @@ class Application(DomainModel):
         default=None, description="Price of the goods being financed, if there are any"
     )
     years_employed: float | None = Field(
-        default=None, ge=0, description="Years in the current job; empty without employment"
+        default=None,
+        ge=0,
+        strict=True,
+        description="Years in the current job; empty without employment",
     )

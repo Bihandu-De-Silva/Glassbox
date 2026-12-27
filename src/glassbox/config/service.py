@@ -43,6 +43,8 @@ class ServiceSettings(BaseSettings):
     env: Environment = Environment.PRODUCTION
     audit_key: SecretStr = Field(min_length=32)
     bundle_dir: Path
+    # Only needed when `bundle_dir` holds several. The environment sets it, not `service.yaml`.
+    bundle_id: str | None = Field(default=None, min_length=1)
     database_url: SecretStr
 
     @classmethod
