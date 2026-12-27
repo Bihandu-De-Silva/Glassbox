@@ -8,7 +8,7 @@
 
 Glassbox Credit estimates the probability that an applicant will have payment difficulties, turns it into a recommendation through an explicit policy, sends uncertain and negative cases to a person, and explains the outcome in English or German. It is designed around the EU AI Act's requirements for high-risk systems.
 
-> **Status: walking skeleton in progress (milestone M1).** The foundation, the domain types, the typed settings, the feature builder, the synthetic data generator and a small model trained on that data are in place. There is no API or demo yet, and no result on real data. [What exists today](#what-exists-today) separates what is built from what is planned.
+> **Status: walking skeleton in progress (milestone M1).** The foundation, the domain types, the typed settings, the feature builder, the synthetic data generator, a small model trained on that data, the decision policy and the database are in place. There is no API or demo yet, and no result on real data. [What exists today](#what-exists-today) separates what is built from what is planned.
 
 ## The problem
 
@@ -27,7 +27,7 @@ The product is the set of answers to those four questions. The model is one comp
 
 These are the design commitments. Each links to the reasoning behind it.
 
-- **No automated declines.** The system may approve by itself, but it may only *propose* a decline. A person decides, and the database is meant to enforce that as well as the interface. ([ADR-005](docs/adr/005-no-automated-declines.md))
+- **No automated declines.** The system may approve by itself, but it may only *propose* a decline. A person decides, and the database enforces that as well as the code. ([ADR-005](docs/adr/005-no-automated-declines.md))
 - **The price of restraint.** Gender, age, family and location are not model inputs. The project will measure how much accuracy that costs and publish the number. ([ADR-004](docs/adr/004-deny-by-default-feature-registry.md))
 - **Counterfactuals that respect policy.** Suggestions aim at the real approval threshold, change only what an applicant can change, and are re-scored before anyone sees them. ([ADR-013](docs/adr/013-grid-search-for-counterfactuals.md))
 - **A fairness gate that is itself tested.** CI will train a model with planted bias, and the gate must reject it. ([ADR-007](docs/adr/007-equal-opportunity-as-primary-metric.md))
@@ -78,9 +78,10 @@ When something fails, it fails **towards a person, never towards an automatic ou
 | Synthetic applications from the command line | ✅ Works |
 | Small calibrated model, in a bundle that is refused after any change | ✅ Works, on synthetic data only |
 | Policy that can approve or propose a decline, but never decline | ✅ Works, with placeholder thresholds |
+| Database that refuses a decline without a reviewer and a change to an audit event | ✅ Works, not yet used by a service |
 | Everything a user would see: decisions, explanations, review, letters | ⏳ Planned |
 
-In `src/glassbox/`, `domain`, `config`, `features`, `data`, `modeling`, `policy` and `cli.py` contain code. The other packages contain only their descriptions for now.
+In `src/glassbox/`, `domain`, `config`, `features`, `data`, `modeling`, `policy`, `store` and `cli.py` contain code. The other packages contain only their descriptions for now.
 
 ### Roadmap
 
@@ -140,16 +141,22 @@ To train a small model on them and write it as a bundle in `bundles/`, which Git
 uv run glassbox model train
 ```
 
+To create the database `glassbox.sqlite3`, which Git ignores too, or bring it up to date, set the audit key described in [configs/README.md](configs/README.md#environment) and run:
+
+```bash
+uv run alembic upgrade head
+```
+
 `make` on its own lists every command. `make demo`, `make data`, `make train`, `make audit` and `make up` are reserved for later milestones, and say so when run.
 
 ## Repository layout
 
 ```text
 src/glassbox/     One package per module, and the command line in cli.py; allowed imports are set in pyproject.toml
-tests/            Unit tests, with folders ready for the other layers
+tests/            Unit, property, security and integration tests, with a folder ready for end to end
 configs/          Data, features, model, policy, fairness and letters (from M1)
 locales/          English and German interface text (from M1)
-migrations/       Database migrations (from M1)
+migrations/       Database migrations, run by Alembic
 scripts/          Load test and screenshots (later)
 data/             Never committed, apart from its README
 docs/

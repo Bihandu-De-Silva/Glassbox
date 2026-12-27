@@ -1,0 +1,77 @@
+"""Read and write domain types.
+
+Every function works in the transaction of the session it receives and leaves the commit to the
+caller, because an application, its decision and the audit event are saved together or not at all.
+"""
+
+from datetime import datetime
+
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from glassbox.domain import Application, Decision, Score, ScoreFlag
+from glassbox.store.models import ApplicationRow, DecisionRow
+
+
+def add_decision(session: Session, decision: Decision) -> None:
+    session.add(
+        DecisionRow(
+            id=decision.id,
+            reference=decision.reference,
+            probability=decision.score.probability,
+            flags=",".join(sorted(decision.score.flags)),
+            bundle_id=decision.score.bundle_id,
+            lane=decision.lane,
+            state=decision.state,
+            policy_version=decision.policy_version,
+            reviewer_id=decision.reviewer_id,
+            created_at=decision.created_at,
+        )
+    )
+    session.flush()  # A broken rule is reported here and not at the commit.
+
+
+def get_decision(session: Session, reference: str) -> Decision | None:
+    row = session.scalar(select(DecisionRow).where(DecisionRow.reference == reference))
+    if row is None:
+        return None
+    return Decision(
+        id=row.id,
+        reference=row.reference,
+        score=Score(
+            probability=row.probability,
+            bundle_id=row.bundle_id,
+            flags=frozenset(ScoreFlag(flag) for flag in row.flags.split(",") if flag),
+        ),
+        lane=row.lane,
+        state=row.state,
+        policy_version=row.policy_version,
+        reviewer_id=row.reviewer_id,
+        created_at=row.created_at,
+    )
+
+
+def add_application(
+    session: Session,
+    reference: str,
+    application: Application,
+    *,
+    access_code_hash: str,
+    created_at: datetime,
+) -> None:
+    """Save what was submitted. The decision with the same reference must be added first."""
+    session.add(
+        ApplicationRow(
+            reference=reference,
+            submitted=application.model_dump(mode="json"),
+            access_code_hash=access_code_hash,
+            created_at=created_at,
+        )
+    )
+    session.flush()
+
+
+def get_application(session: Session, reference: str) -> Application | None:
+    """Return what was submitted, or nothing if it is unknown or has been erased."""
+    row = session.get(ApplicationRow, reference)
+    return None if row is None else Application.model_validate(row.submitted)

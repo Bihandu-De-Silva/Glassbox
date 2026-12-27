@@ -99,7 +99,7 @@ select = [
 "tests/**" = ["S101", "S603"] # Tests use assert and start their own tools.
 
 [tool.mypy]
-files = ["src", "tests"]
+files = ["src", "tests", "migrations"]
 plugins = ["pydantic.mypy"]
 python_version = "3.12"
 check_untyped_defs = true
@@ -126,6 +126,10 @@ extra_checks = true
 no_implicit_reexport = true
 strict_equality = true
 warn_return_any = true
+
+# Read by `uv run alembic upgrade head`. The database address is a setting of the service.
+[tool.alembic]
+script_location = "%(here)s/migrations"
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

@@ -1,0 +1,135 @@
+"""The tables of spec section 11.3 that exist so far.
+
+The migrations build the database and these classes describe it. A test compares the two, so a
+change here needs a new migration. The triggers on `audit_events` are only in the migration.
+"""
+
+from datetime import UTC, datetime
+from enum import StrEnum
+from typing import Any
+from uuid import UUID
+
+from sqlalchemy import (
+    JSON,
+    CheckConstraint,
+    DateTime,
+    Dialect,
+    Enum,
+    ForeignKey,
+    MetaData,
+    String,
+    TypeDecorator,
+)
+from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
+
+from glassbox.domain import CaseState, Lane
+
+
+class UtcDateTime(TypeDecorator[datetime]):
+    """A moment in UTC. SQLite does not keep the time zone, so it is added again on reading."""
+
+    impl = DateTime(timezone=True)
+    cache_ok = True
+
+    def process_bind_param(self, value: datetime | None, dialect: Dialect) -> datetime | None:
+        if value is None:
+            return None
+        if value.tzinfo is None:
+            raise ValueError("a stored time needs a time zone")
+        return value.astimezone(UTC)
+
+    def process_result_value(self, value: datetime | None, dialect: Dialect) -> datetime | None:
+        if value is None:
+            return None
+        return value.replace(tzinfo=UTC) if value.tzinfo is None else value.astimezone(UTC)
+
+
+def _one_of(values: type[StrEnum], name: str) -> Enum:
+    """Text with a `CHECK`, because SQLite has no enum type and PostgreSQL's is hard to change."""
+    return Enum(
+        values,
+        name=name,
+        native_enum=False,
+        create_constraint=True,
+        length=32,
+        values_callable=lambda enum: [member.value for member in enum],
+    )
+
+
+class Base(DeclarativeBase):
+    # Every constraint gets a name, so that a later migration can change it.
+    metadata = MetaData(
+        naming_convention={
+            "pk": "pk_%(table_name)s",
+            "fk": "fk_%(table_name)s_%(column_0_name)s",
+            "uq": "uq_%(table_name)s_%(column_0_name)s",
+            "ck": "ck_%(table_name)s_%(constraint_name)s",
+        }
+    )
+
+
+class DecisionRow(Base):
+    """What was decided and by which model, policy and person. Holds no personal content."""
+
+    __tablename__ = "decisions"
+    __table_args__ = (
+        CheckConstraint("probability >= 0 AND probability <= 1", name="probability_in_range"),
+        # `IS NOT NULL` is needed: a CHECK also passes when its result is unknown.
+        CheckConstraint(
+            "state NOT IN ('final_declined', 'contested', 'final_upheld')"
+            " OR (reviewer_id IS NOT NULL AND reviewer_id <> '')",
+            name="decline_needs_reviewer",
+        ),
+        CheckConstraint(
+            "state <> 'final_approved' OR lane = 'auto_approve'"
+            " OR (reviewer_id IS NOT NULL AND reviewer_id <> '')",
+            name="approval_needs_reviewer",
+        ),
+        CheckConstraint("lane <> 'auto_approve' OR flags = ''", name="flagged_needs_person"),
+    )
+
+    id: Mapped[UUID] = mapped_column(primary_key=True)
+    reference: Mapped[str] = mapped_column(String(13), unique=True)
+    probability: Mapped[float]
+    # Sorted and separated by commas. Text and not JSON, so that the CHECK works everywhere.
+    flags: Mapped[str] = mapped_column(String(255))
+    bundle_id: Mapped[str] = mapped_column(String(255))
+    lane: Mapped[Lane] = mapped_column(_one_of(Lane, "lane"))
+    state: Mapped[CaseState] = mapped_column(_one_of(CaseState, "state"))
+    policy_version: Mapped[str] = mapped_column(String(255))
+    reviewer_id: Mapped[str | None] = mapped_column(String(255))
+    created_at: Mapped[datetime] = mapped_column(UtcDateTime)
+
+
+class ApplicationRow(Base):
+    """What the applicant submitted. The only table so far with personal content.
+
+    It points at the decision and not the other way round. A row can therefore be erased without
+    touching the decision or the audit events, and no application exists without a decision.
+    """
+
+    __tablename__ = "applications"
+
+    reference: Mapped[str] = mapped_column(
+        String(13), ForeignKey("decisions.reference"), primary_key=True
+    )
+    submitted: Mapped[dict[str, Any]] = mapped_column(JSON)
+    access_code_hash: Mapped[str] = mapped_column(String(255))
+    created_at: Mapped[datetime] = mapped_column(UtcDateTime)
+
+
+class AuditEventRow(Base):
+    """One link of the audit chain. The database refuses to change or delete it."""
+
+    __tablename__ = "audit_events"
+
+    # Set by the writer and not by the database: two events cannot take the same position.
+    sequence: Mapped[int] = mapped_column(primary_key=True, autoincrement=False)
+    type: Mapped[str] = mapped_column(String(64))
+    # Empty for an event that is not about one decision, such as the emergency stop
+    decision_id: Mapped[UUID | None] = mapped_column(ForeignKey("decisions.id"))
+    # Keyed hash of the content, never the content itself
+    payload_hmac: Mapped[str] = mapped_column(String(64))
+    previous_hash: Mapped[str] = mapped_column(String(64))
+    hash: Mapped[str] = mapped_column(String(64))
+    occurred_at: Mapped[datetime] = mapped_column(UtcDateTime)

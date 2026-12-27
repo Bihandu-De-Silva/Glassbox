@@ -721,13 +721,13 @@ SQLite in WAL mode, through SQLAlchemy and Alembic. Only the API process writes.
 
 | Table | Content | Notes |
 |---|---|---|
-| `applications` | Reference, submitted fields, access-code hash, timestamps | Erasable |
-| `decisions` | Probability, lane, state, bundle ID, policy version, reviewer | `CHECK`: declined requires reviewer |
+| `applications` | Reference, submitted fields, access-code hash, timestamps | Erasable; points at the decision, so erasing it leaves the decision intact |
+| `decisions` | Reference, probability, flags, lane, state, bundle ID, policy version, reviewer | `CHECK`: declined, contested or upheld requires reviewer, and so does approving outside `AUTO_APPROVE`; `AUTO_APPROVE` allows no flag |
 | `explanations` | Contributions, reasons, counterfactuals | Erasable |
 | `review_actions` | Preliminary view, decision, category, rationale, seconds taken | Insert only |
 | `contests` | Applicant statement, state, second officer | |
 | `letters` | Language, final text, writer, prompt version, check results | |
-| `audit_events` | Sequence, type, decision ID, payload HMAC, previous hash, hash | Insert only |
+| `audit_events` | Sequence, time, type, decision ID, payload HMAC, previous hash, hash | Insert only |
 | `users` | Username, password hash, role | |
 
 ### 11.4 Audit chain

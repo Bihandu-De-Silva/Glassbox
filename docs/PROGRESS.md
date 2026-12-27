@@ -1,6 +1,6 @@
 # Progress
 
-**Milestone:** M1, Walking skeleton. Next task: the database and its first migration.
+**Milestone:** M1, Walking skeleton. Next task: the tamper-evident audit chain.
 
 **Done in M1**
 
@@ -10,6 +10,8 @@
 - `glassbox data synth`, which writes invented applications with the quirks of the real file
 - `glassbox model train`, which trains a small calibrated LightGBM model and writes it as a bundle, and a loader that checks the file list and every hash before LightGBM opens the model
 - `glassbox.policy.decide`, which turns a probability and its flags into a lane. It can approve or propose a decline, never decline
+- The SQLite database, built by the first Alembic migration: `applications`, `decisions` and `audit_events`. It refuses a decline without a reviewer and any change to an audit event, also through direct SQL
+- Repository functions for decisions and applications, which leave the commit to the caller
 
 **Done in M0**
 
@@ -22,6 +24,15 @@
 
 **Decisions since the last update**
 
+- `applications` points at `decisions` and not the other way round. An application can be erased without touching its decision or its audit events, and none can be stored without a decision. The decision is therefore written first.
+- The submitted fields are stored as one JSON value, so that a new field in M2 or M3 needs no migration.
+- The database holds every oversight rule of the `Decision` type, not only the one about declines: approving outside the automatic lane needs a reviewer, and a flagged case cannot be in that lane. A test compares database and type for every combination.
+- `INSERT OR REPLACE` would remove an audit event without calling the delete trigger, so a third trigger refuses it.
+- The triggers are written for SQLite, and the migration stops on any other database instead of leaving them out. Moving to PostgreSQL needs its version of them.
+- The triggers stop mistakes. Somebody with the file can remove them, which the audit chain is there to reveal.
+- SQLite runs with real transactions for schema changes, so a failed migration leaves nothing behind.
+- `alembic upgrade head` reads the service settings, so it needs `GLASSBOX_AUDIT_KEY` although it does not use it.
+- Reading and writing audit events arrives with the audit chain, which defines what an event contains.
 - A flagged case at or above `t_high` stays in `DECLINE_PROPOSED`, because spec section 7.1 did not say which lane wins. A person decides in both.
 - `decide` takes the policy settings as an argument instead of reading a file, so that replay can pass the policy a decision was made with.
 - A threshold may now be equal to break-even. It was rejected before.
