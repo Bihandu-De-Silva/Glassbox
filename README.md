@@ -243,7 +243,7 @@ These are locked and installable now. Apart from the quality tools, they come in
 
 ## Data
 
-The project will use [Home Credit Default Risk](https://www.kaggle.com/competitions/home-credit-default-risk/data) from Kaggle. The data is **not** in this repository, and hooks stop it from being added by accident. Tests, CI and the default demo will use synthetic data, so none of them will need a Kaggle account.
+The project is designed for [Home Credit Default Risk](https://www.kaggle.com/competitions/home-credit-default-risk/data) from Kaggle. The competition's rules limit the data to the purposes of the competition, so whether this project may use it is [an open question](docs/PROJECT_SPEC.md#202-open-questions). Until it is decided, everything runs on synthetic data, and no result from the real data will be published without permission. The data is **not** in this repository, and hooks stop it from being added by accident. Tests, CI and the default demo will use synthetic data, so none of them will need a Kaggle account.
 
 The limits of this dataset shape what the project can claim:
 
@@ -258,7 +258,7 @@ The limits of this dataset shape what the project can claim:
 - This is a portfolio project, not a lending product. It involves no real applicants or real lending decisions.
 - "Designed around the AI Act" is not a claim of legal compliance. The high-risk duties for creditworthiness assessment apply from 2 December 2027. The [regulatory mapping](docs/PROJECT_SPEC.md#14-regulatory-mapping) is an engineering exercise, not legal advice.
 - Removing gender and age from the inputs does not remove bias, because other features can carry the same signal. That is why the fairness audit is required.
-- CI will not audit the model trained on real data, because it has no access to that data. It will prove that the gate works on synthetic data, and check the fairness report produced on the maintainer's machine.
+- CI will not audit the model trained on real data, because it has no access to that data. It will prove that the gate works on synthetic data, and check the fairness report produced on the maintainer's machine, if the rules of the data ever allow committing one.
 - Sign-in will be built for the demo. A real deployment would use the organisation's single sign-on.
 
 ## Documentation

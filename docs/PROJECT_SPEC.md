@@ -85,7 +85,7 @@ These are out of scope for v1. Do not build them, even if they look easy.
 
 Many public notebooks fit LightGBM to this dataset. The parts that are uncommon are:
 
-1. **The price of restraint.** The project measures how much accuracy is lost by refusing gender, age, family and location features, and publishes that number.
+1. **The price of restraint.** The project measures how much accuracy is lost by refusing gender, age, family and location features, and reports that number. Publishing it depends on Q1 and Q6 in section 20.2.
 2. **Counterfactuals that respect policy.** They target the actual approval threshold, only change things an applicant can change, and are benchmarked against a standard library.
 3. **No automated declines**, enforced in the database as well as the interface.
 4. **An LLM that cannot invent facts,** because it never writes numbers or legal text.
@@ -270,6 +270,8 @@ The application, decision and audit event are written in **one transaction**. If
 ### 5.1 Source
 
 [Home Credit Default Risk](https://www.kaggle.com/competitions/home-credit-default-risk/data) on Kaggle. The main table has 307,511 rows and 122 columns. `TARGET = 1` means the client had payment difficulties, which is about 8% of rows.
+
+The competition's rules restrict the use of the data, not only its publication. The answer to Q1 in section 20.2 has the details. The files are not downloaded until Q6 there is decided.
 
 | Table | Use | Milestone |
 |---|---|---|
@@ -526,7 +528,7 @@ A missed solution means telling an applicant that nothing would have helped when
 - Among valid results, show the smallest reduction in amount, the smallest change in term, and the best balance of both. Remove near-duplicates.
 - "None found" then has an exact meaning: no combination on the grid leads to approval.
 
-**DiCE stays as an offline benchmark.** M4 repeats this comparison on the real model and publishes it. DiCE becomes useful if more actionable inputs are added, because a grid grows too quickly beyond about four. It needs the adapter in Appendix B, since it rejects missing values and breaks LightGBM's categorical handling. It also raises an exception when it finds nothing, so callers must catch that.
+**DiCE stays as an offline benchmark.** M4 repeats this comparison on the real model, and publishes it only if Q1 in section 20.2 allows it. DiCE becomes useful if more actionable inputs are added, because a grid grows too quickly beyond about four. It needs the adapter in Appendix B, since it rejects missing values and breaks LightGBM's categorical handling. It also raises an exception when it finds nothing, so callers must catch that.
 
 ### 8.5 Explanation checks
 
@@ -598,6 +600,8 @@ CI has no access to Kaggle data, so the check has two honest parts:
 2. **Did the real model pass?** `glassbox model promote` writes the aggregate `fairness.json`. CI checks it against the limits and verifies the hashes.
 
 Part 2 trusts that the report was produced honestly on the owner's machine. State this in the README rather than implying that CI audits the real model.
+
+The answer to Q1 in section 20.2 does not allow committing a report computed from the Kaggle data. Until that changes, part 2 has no real report to check. The README must say so.
 
 ---
 
@@ -1042,6 +1046,8 @@ Work one milestone at a time. Do not begin the next until the exit criteria pass
 
 The working rules in Appendix A apply to every milestone. Each one ends with the sections to read first and the order of work.
 
+"Published" in a milestone means published only as far as Q1 in section 20.2 allows. A result computed from the Kaggle data stays on the owner's machine. Results on synthetic data can be published and are labelled as synthetic.
+
 #### M0. Foundation
 
 - **Build:** `pyproject.toml` with dependency groups and the versions from 16.2, `uv.lock`, folders, ruff, mypy, import-linter, pre-commit, CI, a Makefile, `docs/PROGRESS.md`, the ADR template, and ADRs 1–13 from section 19.
@@ -1059,14 +1065,14 @@ The working rules in Appendix A apply to every milestone. Each one ends with the
 #### M2. Data
 
 - **Build:** raw schema, cleaning, vault separation, splits, hashing, the full registry with a status for every column, an exploration notebook, the data card.
-- **Done when:** `make data` passes on the real file; no protected or denied column can reach the builder (three independent tests); the data card covers all five limits in 5.2.
+- **Done when:** `make data` passes on the real file, once Q6 in section 20.2 allows using it; no protected or denied column can reach the builder (three independent tests); the data card covers all five limits in 5.2.
 
 **Approach:** Read sections 5 and 17.3 (M2). The Kaggle files go in `data/raw`. Never print rows; use aggregates only. Plan the schema and vault first, then list every raw column with a proposed status and reason, and approve that list before writing `configs/features.yaml`.
 
 #### M3. Model
 
 - **Build:** aggregates from the three extra tables, the four-step ladder, tuning, calibration, metrics with intervals, MLflow logging, `promote` (fairness check stubbed as "not evaluated", which allows demo use only), the model card.
-- **Done when:** targets in 6.3 are met or a miss is explained; training twice gives the same metrics; the price of restraint is published with an interval.
+- **Done when:** targets in 6.3 are met or a miss is explained; training twice gives the same metrics; the price of restraint is measured with an interval, and published if Q1 allows it.
 
 **Approach:** Read sections 6 and 17.3 (M3). Implement the ladder in order, and review the results after logistic regression before going on. Keep the test split closed until the release candidate.
 
@@ -1197,7 +1203,8 @@ Create each as `docs/adr/NNN-title.md` with context, decision, alternatives and 
 |---|---|---|---|
 | Scope too large to finish | High | High | Milestones, show points, cutting order |
 | Explanations are correct but misleading | Medium | High | Grouping, wording rules, usability test |
-| Fairness results are poor | Medium | Medium | Publish them. An honest finding is a good result |
+| Fairness results are poor | Medium | Medium | Publish them, as far as Q1 allows. An honest finding is a good result |
+| The dataset's terms do not cover this project | High | High | No download before Q6 is decided; synthetic data carries the demo, the tests and CI |
 | Officers follow the model blindly | Medium | High | Preliminary view, override metrics |
 | Good accuracy caused by leakage | Medium | High | Split rules, upper alarm for AUC |
 | Denied features cost much accuracy | Medium | Low | That is a finding: the price of restraint |
@@ -1208,15 +1215,25 @@ Create each as `docs/adr/NNN-title.md` with context, decision, alternatives and 
 
 ### 20.2 Open questions
 
-Everything else in this document is decided. These need an answer from outside it.
+Everything else in this document is decided. These need, or needed, an answer from outside it.
 
 | # | Question | Needed by | Default until answered |
 |---|---|---|---|
-| Q1 | Do the Kaggle rules allow publishing aggregate results, or a model trained on the data? The rules text could not be retrieved while writing this | M2 | Publish aggregate metrics only if the rules permit; never publish rows or the trained model |
+| Q1 | Do the Kaggle rules allow publishing aggregate results, or a model trained on the data? | M2 | Answered on 27 December 2026: they give no such permission, so nothing computed from the data is published. Details below |
 | Q2 | Which native speaker reviews the German text? | M7 | German is marked "draft" |
 | Q3 | Where is the public demo hosted? | M8 | Local Docker plus a short video |
 | Q4 | Which licence? | M0 | Answered: MIT for the code; the data is excluded |
 | Q5 | Which LLM provider writes the explanation paragraph? | M7 | `TemplateWriter` only |
+| Q6 | May this project use the Home Credit data at all, or does it need the sponsor's permission or another dataset? | Before the download | The data is not downloaded. M2 is built and tested on synthetic data |
+
+**Answer to Q1.** Read on 27 December 2026 at https://www.kaggle.com/competitions/home-credit-default-risk/rules. This is a plain reading of the text, not legal advice.
+
+- The specific rules, under "Competition Data Access Use and Restriction", let a participant "access and use the Competition Data only for the purposes of the Competition".
+- That sentence replaces general rule 7.A, which would also have allowed academic research, education and other non-commercial use.
+- General rule 7.B forbids passing the data to anyone outside the competition, and any use other than taking part in it.
+- The rules do not mention aggregate results. They do not mention publishing a trained model either.
+
+Silence is not permission, so the default holds in its strict form: no rows, no trained model and no metrics from this data are published. The same wording raises Q6, because Glassbox is not an entry in the competition.
 
 ---
 

@@ -1,6 +1,6 @@
 # Progress
 
-**Milestone:** M1, Walking skeleton, is built. Next: M2, Data, which starts with the Kaggle rules and fetching the data.
+**Milestone:** M1, Walking skeleton, is built. M2, Data, has started: the Kaggle rules are read, and the data is not downloaded. Next: decide question Q6 in spec section 20.2, whether this project may use the Home Credit data.
 
 **Done in M1**
 
@@ -30,6 +30,7 @@
 
 **Decisions since the last update**
 
+- The competition's rules limit the data to the purposes of the competition and do not mention publishing results. Nothing computed from it is published (Q1), and it is not downloaded until Q6 is decided. Until then M2 is built on synthetic data.
 - The demo keeps its key, model and database in `data/demo/` and passes them to its processes as variables, which win over `.env`. It never reads or changes what a developer uses.
 - Later starts use the same model. A change in `configs/` or in the training code reaches the demo only after `data/demo/` is deleted. A damaged bundle stops the demo and is not replaced silently.
 - The key of the demo is created once and never printed. If it is lost while the database is still there, the demo stops, because a new key would make the audit log look forged.
