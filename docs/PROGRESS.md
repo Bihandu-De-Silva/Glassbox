@@ -1,6 +1,6 @@
 # Progress
 
-**Milestone:** M1, Walking skeleton. Next task: the tamper-evident audit chain.
+**Milestone:** M1, Walking skeleton. Next task: `POST /v1/applications`, which records a decision and its audit event in one transaction.
 
 **Done in M1**
 
@@ -12,6 +12,7 @@
 - `glassbox.policy.decide`, which turns a probability and its flags into a lane. It can approve or propose a decline, never decline
 - The SQLite database, built by the first Alembic migration: `applications`, `decisions` and `audit_events`. It refuses a decline without a reviewer and any change to an audit event, also through direct SQL
 - Repository functions for decisions and applications, which leave the commit to the caller
+- The audit chain: `append` and `verify` in `glassbox.audit`, the table behind them in `glassbox.store.SqlAuditLog`, and `glassbox audit verify` and `glassbox audit anchor`
 
 **Done in M0**
 
@@ -24,6 +25,14 @@
 
 **Decisions since the last update**
 
+- `glassbox audit verify` takes an optional `--anchor`. A chain whose newest entries were removed is still a valid, shorter chain, so only an anchor stored elsewhere reveals that. The same goes for a chain rebuilt with the key.
+- `glassbox audit anchor` checks the chain first and refuses to anchor a broken one.
+- The canonical form is JSON with sorted keys, ASCII only, and times in UTC with microseconds. A whole number is written without a decimal point, so that a payload read back from JSON keeps its hash. Changing the form breaks every existing chain, so a test holds it fixed.
+- An entry also counts as changed when a value has the same meaning in another spelling, such as a decision ID in capitals. A search for the decision would no longer find it.
+- `append` takes SQLite's write lock before it reads the last entry, so simultaneous writers wait for each other. A transaction that has read something before its first write can still be refused with "database is locked", and must then start over. The API has to allow for that.
+- `audit` defines what it needs from a log and `store` provides it, because neither may import the other. `AuditEvent` is a domain type for the same reason.
+- There is one audit key and no way to change it yet: entries written with an older key fail the check.
+- The two property tests of the feature builder have no deadline any more. One example builds up to 12 tables, about 50 ms on a free machine, and passed Hypothesis's 200 ms on a busy one. The builder itself takes about 4 ms.
 - `applications` points at `decisions` and not the other way round. An application can be erased without touching its decision or its audit events, and none can be stored without a decision. The decision is therefore written first.
 - The submitted fields are stored as one JSON value, so that a new field in M2 or M3 needs no migration.
 - The database holds every oversight rule of the `Decision` type, not only the one about declines: approving outside the automatic lane needs a reviewer, and a flagged case cannot be in that lane. A test compares database and type for every combination.
@@ -32,7 +41,6 @@
 - The triggers stop mistakes. Somebody with the file can remove them, which the audit chain is there to reveal.
 - SQLite runs with real transactions for schema changes, so a failed migration leaves nothing behind.
 - `alembic upgrade head` reads the service settings, so it needs `GLASSBOX_AUDIT_KEY` although it does not use it.
-- Reading and writing audit events arrives with the audit chain, which defines what an event contains.
 - A flagged case at or above `t_high` stays in `DECLINE_PROPOSED`, because spec section 7.1 did not say which lane wins. A person decides in both.
 - `decide` takes the policy settings as an argument instead of reading a file, so that replay can pass the policy a decision was made with.
 - A threshold may now be equal to break-even. It was rejected before.

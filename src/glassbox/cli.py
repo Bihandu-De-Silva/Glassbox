@@ -5,7 +5,8 @@ from typing import Annotated
 
 import typer
 
-from glassbox.config import load_model_settings
+from glassbox.audit import Anchor, Verification, verify
+from glassbox.config import load_model_settings, load_service_settings
 from glassbox.data.synthetic import generate_applications, write_applications
 
 # Local variables stay out of error output, because they can hold applicant data.
@@ -14,6 +15,9 @@ data = typer.Typer(no_args_is_help=True)
 app.add_typer(data, name="data", help="Prepare the data that models are trained on.")
 model = typer.Typer(no_args_is_help=True)
 app.add_typer(model, name="model", help="Train models and write them as bundles.")
+
+audit = typer.Typer(no_args_is_help=True)
+app.add_typer(audit, name="audit", help="Check that nobody rewrote the audit log.")
 
 
 @app.callback()
@@ -71,3 +75,77 @@ def train(
     typer.echo(f"Wrote {bundle}")
     for name, value in metrics.items():
         typer.echo(f"  {name}: {value:.4g}")
+
+
+ServiceConfigs = Annotated[
+    Path, typer.Option("--configs", file_okay=False, help="Folder with the configuration files.")
+]
+
+
+def _parse_anchor(text: str) -> Anchor:
+    try:
+        return Anchor.parse(text)
+    except ValueError as error:
+        raise typer.BadParameter(str(error)) from None
+
+
+@audit.command("verify")
+def verify_chain(
+    anchor: Annotated[
+        Anchor | None,
+        typer.Option(
+            parser=_parse_anchor,
+            metavar="SEQUENCE:HASH",
+            help="An anchor printed earlier. Only this reveals a removed end or a rebuilt chain.",
+        ),
+    ] = None,
+    configs: ServiceConfigs = Path("configs"),
+) -> None:
+    """Check the whole audit chain, and name the first broken entry."""
+    last = _verified(configs, anchor).last
+    typer.echo(f"The audit chain is intact: {last.sequence if last else 0} entries.")
+
+
+@audit.command("anchor")
+def print_anchor(configs: ServiceConfigs = Path("configs")) -> None:
+    """Check the chain and print its latest number and hash, to be stored somewhere else."""
+    last = _verified(configs).last
+    if last is None:
+        typer.echo("The audit log is empty, so there is nothing to anchor.", err=True)
+        raise typer.Exit(1)
+    typer.echo(str(last))
+
+
+def _verified(configs: Path, anchor: Anchor | None = None) -> Verification:
+    """Check the chain in the database of the service, and stop the command if it is broken."""
+    # Imported here because the training environment has the command but not SQLAlchemy.
+    from sqlalchemy.exc import DatabaseError
+    from sqlalchemy.orm import Session
+
+    from glassbox.store import SqlAuditLog, create_database_engine
+
+    try:
+        settings = load_service_settings(configs / "service.yaml")
+    except ValueError as error:
+        typer.echo(str(error), err=True)
+        raise typer.Exit(1) from None
+    engine = create_database_engine(settings.database_url.get_secret_value())
+    try:
+        # SQLite would create a missing file, and an empty log would then pass.
+        if engine.url.database and not Path(engine.url.database).is_file():
+            raise FileNotFoundError
+        with Session(engine) as session:
+            result = verify(SqlAuditLog(session), settings.audit_key, anchor)
+    except (FileNotFoundError, DatabaseError):
+        message = "The database is missing or cannot be read. `alembic upgrade head` creates it."
+        typer.echo(message, err=True)
+        raise typer.Exit(1) from None
+    finally:
+        engine.dispose()
+    if result.broken:
+        typer.echo(
+            f"The audit chain is broken at entry {result.broken.sequence}: {result.broken.reason}.",
+            err=True,
+        )
+        raise typer.Exit(1)
+    return result

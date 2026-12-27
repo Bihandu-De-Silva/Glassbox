@@ -33,4 +33,4 @@ Values that differ between machines are read in this order, and the first one fo
 | `GLASSBOX_BUNDLE_DIR` | Folder with the promoted model bundles | `bundles` |
 | `GLASSBOX_DATABASE_URL` | SQLAlchemy address of the app database | `sqlite:///glassbox.sqlite3` |
 
-`python -c "import secrets; print(secrets.token_hex(32))"` creates a key. A key in `service.yaml` is rejected, so that it cannot be committed there.
+`python -c "import secrets; print(secrets.token_hex(32))"` creates a key. A key in `service.yaml` is rejected, so that it cannot be committed there. Keep the audit key: with a different one, `glassbox audit verify` fails for every entry written before.

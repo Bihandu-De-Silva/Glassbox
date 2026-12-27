@@ -8,7 +8,7 @@
 
 Glassbox Credit estimates the probability that an applicant will have payment difficulties, turns it into a recommendation through an explicit policy, sends uncertain and negative cases to a person, and explains the outcome in English or German. It is designed around the EU AI Act's requirements for high-risk systems.
 
-> **Status: walking skeleton in progress (milestone M1).** The foundation, the domain types, the typed settings, the feature builder, the synthetic data generator, a small model trained on that data, the decision policy and the database are in place. There is no API or demo yet, and no result on real data. [What exists today](#what-exists-today) separates what is built from what is planned.
+> **Status: walking skeleton in progress (milestone M1).** The foundation, the domain types, the typed settings, the feature builder, the synthetic data generator, a small model trained on that data, the decision policy, the database and the audit chain are in place. There is no API or demo yet, and no result on real data. [What exists today](#what-exists-today) separates what is built from what is planned.
 
 ## The problem
 
@@ -79,9 +79,10 @@ When something fails, it fails **towards a person, never towards an automatic ou
 | Small calibrated model, in a bundle that is refused after any change | ✅ Works, on synthetic data only |
 | Policy that can approve or propose a decline, but never decline | ✅ Works, with placeholder thresholds |
 | Database that refuses a decline without a reviewer and a change to an audit event | ✅ Works, not yet used by a service |
+| Audit chain that names the first entry somebody changed, removed, inserted or reordered | ✅ Works, not yet used by a service |
 | Everything a user would see: decisions, explanations, review, letters | ⏳ Planned |
 
-In `src/glassbox/`, `domain`, `config`, `features`, `data`, `modeling`, `policy`, `store` and `cli.py` contain code. The other packages contain only their descriptions for now.
+In `src/glassbox/`, `domain`, `config`, `features`, `data`, `modeling`, `policy`, `audit`, `store` and `cli.py` contain code. The other packages contain only their descriptions for now.
 
 ### Roadmap
 
@@ -146,6 +147,15 @@ To create the database `glassbox.sqlite3`, which Git ignores too, or bring it up
 ```bash
 uv run alembic upgrade head
 ```
+
+To check that nobody rewrote the audit log, and to print its latest number and hash:
+
+```bash
+uv run glassbox audit verify
+uv run glassbox audit anchor
+```
+
+Keep the printed anchor somewhere else and pass it to `verify --anchor` later. Without one, the check cannot notice that the newest entries were removed, or that somebody with both the key and the database file rebuilt the whole chain.
 
 `make` on its own lists every command. `make demo`, `make data`, `make train`, `make audit` and `make up` are reserved for later milestones, and say so when run.
 

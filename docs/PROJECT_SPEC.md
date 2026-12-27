@@ -210,7 +210,7 @@ One person maintains it, one model runs at a time, and traffic is a demo. Separa
 
 | Module | Responsibility | May import |
 |---|---|---|
-| `domain` | Pure types: `Application`, `Score`, `Lane`, `Decision`, `ReasonCode`, `Counterfactual` | standard library and pydantic only |
+| `domain` | Pure types: `Application`, `Score`, `Lane`, `Decision`, `ReasonCode`, `Counterfactual`, `AuditEvent` | standard library and pydantic only |
 | `config` | Typed settings from YAML and environment | `domain` |
 | `data` | Load, validate, clean, split, hash; synthetic generator | `domain`, `config` |
 | `features` | The one feature builder and the feature registry | `domain`, `config` |
@@ -734,7 +734,9 @@ SQLite in WAL mode, through SQLAlchemy and Alembic. Only the API process writes.
 
 Each event stores `hash = HMAC(key, previous_hash + canonical_event)`. Database triggers reject updates and deletes on `audit_events`. Personal content stays in erasable tables, and the chain holds only keyed hashes of it, so deleting an applicant's data does not break the chain.
 
-**Honest limit:** somebody holding both the key and the database file could rebuild the whole chain. `glassbox audit anchor` therefore prints the latest hash so that it can be stored elsewhere, such as in a signed Git tag.
+The canonical event is JSON with sorted keys, no spaces, ASCII only and times in UTC with microseconds. It holds the sequence number, type, decision ID, time and payload HMAC. The first event follows a hash of 64 zeros.
+
+**Honest limit:** somebody holding both the key and the database file could rebuild the whole chain. `glassbox audit anchor` therefore prints the latest hash so that it can be stored elsewhere, such as in a signed Git tag. Removing the newest events also leaves a valid, shorter chain, which needs no key. `glassbox audit verify --anchor` compares the log with a stored anchor and detects both, up to the anchored event.
 
 ---
 
