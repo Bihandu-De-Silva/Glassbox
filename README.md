@@ -8,7 +8,7 @@
 
 Glassbox Credit estimates the probability that an applicant will have payment difficulties, turns it into a recommendation through an explicit policy, sends uncertain and negative cases to a person, and explains the outcome in English or German. It is designed around the EU AI Act's requirements for high-risk systems.
 
-> **Status: foundation (milestone M0).** The repository, tooling, module boundaries and design decisions are in place. There is no model, API or demo yet, and so no results. [What exists today](#what-exists-today) separates what is built from what is planned.
+> **Status: walking skeleton in progress (milestone M1).** The foundation, the domain types, the typed settings and the feature builder are in place. There is no model, API or demo yet, and so no results. [What exists today](#what-exists-today) separates what is built from what is planned.
 
 ## The problem
 
@@ -73,9 +73,11 @@ When something fails, it fails **towards a person, never towards an automatic ou
 | Module boundaries, enforced by import-linter and tested with planted violations | ✅ Works |
 | Linting, type checks, tests, secret and dependency scans in one command | ✅ Works |
 | Git hooks that block data files and secrets | ✅ Works |
+| Domain types that refuse a decline without a reviewer, and typed settings | ✅ Works |
+| Feature registry that denies by default, and one builder for training and service | ✅ Works, with five features |
 | Everything a user would see: scoring, explanations, review, letters | ⏳ Planned |
 
-The packages in `src/glassbox/` contain only their descriptions for now.
+In `src/glassbox/`, `domain`, `config` and `features` contain code. The other packages contain only their descriptions for now.
 
 ### Roadmap
 
@@ -84,7 +86,7 @@ Work goes one milestone at a time, starting with a thin version of the whole sys
 | Milestone | Outcome | State |
 |---|---|---|
 | **M0** Foundation | Professional repository with automated checks | ✅ Built |
-| **M1** Walking skeleton | Apply, score, decide and record, on synthetic data | ⏳ Next |
+| **M1** Walking skeleton | Apply, score, decide and record, on synthetic data | ⏳ In progress |
 | **M2** Data | Real data validated, split and documented | Planned |
 | **M3** Model | Calibrated model, bundle and model card | Planned |
 | **M4** Explanations | Reason codes and counterfactuals | Planned |

@@ -1,0 +1,78 @@
+# Feature registry: spec section 5.4. A raw column that is not listed here cannot be used.
+# The first five features. M2 gives every raw column a status and checks the ranges on real data;
+# until then the ranges are generous assumptions.
+
+columns:
+  AMT_INCOME_TOTAL:
+    status: allowed
+    rationale: Income is the basis for judging what an applicant can repay
+  AMT_CREDIT:
+    status: allowed
+    rationale: Size of the loan being decided
+  AMT_ANNUITY:
+    status: allowed
+    rationale: Regular repayment the applicant takes on
+  AMT_GOODS_PRICE:
+    status: allowed
+    rationale: Price of what the loan pays for
+  DAYS_EMPLOYED:
+    status: allowed
+    rationale: Length of the current job, a sign of steady income
+  NAME_CONTRACT_TYPE:
+    status: allowed
+    rationale: Cash and revolving loans are repaid differently
+  CODE_GENDER:
+    status: audit_only
+    rationale: Needed to measure fairness; never a model input
+  DAYS_BIRTH:
+    status: audit_only
+    rationale: Age, needed to measure fairness; never a model input
+
+# The model sees the features in this order.
+# monotone: 1 means a higher value never lowers the predicted risk, -1 never raises it, 0 is free.
+# actionable: derived moves only when its raw inputs move, fixed never moves in a counterfactual.
+features:
+  - name: credit_to_income
+    source: [AMT_CREDIT, AMT_INCOME_TOTAL]
+    dtype: float
+    valid_range: [0, 100]
+    monotone: 1
+    reason_group: affordability
+    actionable: derived
+    rationale: Size of the loan compared with income
+
+  - name: annuity_to_income
+    source: [AMT_ANNUITY, AMT_INCOME_TOTAL]
+    dtype: float
+    valid_range: [0, 5]
+    monotone: 1
+    reason_group: affordability
+    actionable: derived
+    rationale: Share of income needed for repayments
+
+  - name: credit_to_goods_price
+    source: [AMT_CREDIT, AMT_GOODS_PRICE]
+    dtype: float
+    valid_range: [0, 10]
+    monotone: 1
+    reason_group: loan_structure
+    actionable: derived
+    rationale: How far the loan exceeds the price of what it pays for
+
+  - name: years_employed
+    source: [DAYS_EMPLOYED]
+    dtype: float
+    valid_range: [0, 60]
+    monotone: -1
+    reason_group: employment
+    actionable: fixed
+    rationale: A longer time in the current job suggests steadier income
+
+  - name: contract_type
+    source: [NAME_CONTRACT_TYPE]
+    dtype: category
+    valid_range: [Cash loans, Revolving loans]
+    monotone: 0
+    reason_group: loan_structure
+    actionable: fixed
+    rationale: Cash and revolving loans are repaid differently

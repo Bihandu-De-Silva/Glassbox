@@ -1,12 +1,36 @@
 # Configuration
 
-YAML files read through `glassbox.config`. Each arrives with the milestone that needs it.
+## Files
+
+YAML files read through `glassbox.config`. Each arrives with the milestone that needs it. So far there are `features.yaml`, `policy.yaml` and `service.yaml`.
 
 | File | Content | From |
 |---|---|---|
 | `features.yaml` | Status and rationale of every raw column; unlisted columns cannot be used | M1 |
 | `model.yaml` | Training settings and seed | M1 |
 | `policy.yaml` | Margin, loss given default and thresholds | M1 |
+| `service.yaml` | Defaults for the values that differ between machines | M1 |
 | `data.yaml` | Sources, cleaning and splits | M2 |
 | `fairness.yaml` | Limits of the promotion gate | M5 |
 | `letters.yaml` | Writer, prompt version and limits | M7 |
+
+A missing file, an unknown key or a wrong value stops the program with a message that names the file and the key.
+
+The environment can override `service.yaml` and no other file. Every decision records the policy version, so a threshold changes only together with its file.
+
+## Environment
+
+Values that differ between machines are read in this order, and the first one found wins:
+
+1. A `GLASSBOX_*` variable
+2. A `.env` file in the working directory, which Git ignores
+3. `service.yaml`
+
+| Variable | Meaning | Default |
+|---|---|---|
+| `GLASSBOX_AUDIT_KEY` | Secret key of the audit chain, at least 32 characters | None: the settings are rejected without it |
+| `GLASSBOX_ENV` | `production` or `demo` | `production` |
+| `GLASSBOX_BUNDLE_DIR` | Folder with the promoted model bundles | `bundles` |
+| `GLASSBOX_DATABASE_URL` | SQLAlchemy address of the app database | `sqlite:///glassbox.sqlite3` |
+
+`python -c "import secrets; print(secrets.token_hex(32))"` creates a key. A key in `service.yaml` is rejected, so that it cannot be committed there.

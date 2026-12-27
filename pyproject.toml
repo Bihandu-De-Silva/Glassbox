@@ -27,6 +27,7 @@ core = [
   "pyarrow==26.0.1",
   "pydantic==2.14.4",
   "pydantic-settings==2.16.4",
+  "pyyaml==6.0.5",
 ]
 train = [
   { include-group = "core" },
@@ -52,11 +53,13 @@ dev = [
   "hypothesis==6.179.0",
   "import-linter==2.18",
   "mypy==2.5.0",
+  "pandas-stubs==2.3.3.260113",
   "pip-audit==2.10.1",
   "pre-commit==4.7.0",
   "pytest==9.2.0",
   "pytest-cov==7.1.0",
   "ruff==0.17.8",
+  "types-pyyaml==6.0.12.20261226",
 ]
 
 [tool.uv]
@@ -84,6 +87,7 @@ select = [
 
 [tool.mypy]
 files = ["src", "tests"]
+plugins = ["pydantic.mypy"]
 python_version = "3.12"
 check_untyped_defs = true
 disallow_untyped_defs = true
@@ -134,7 +138,7 @@ forbidden_modules = [
   "glassbox.fairness", "glassbox.features", "glassbox.letters", "glassbox.modeling",
   "glassbox.monitoring", "glassbox.policy", "glassbox.store", "glassbox.ui",
   "alembic", "evidently", "fairlearn", "fastapi", "lightgbm", "mlflow", "numpy", "pandas",
-  "pandera", "pyarrow", "pydantic_settings", "shap", "sklearn", "sqlalchemy", "streamlit",
+  "pandera", "pyarrow", "pydantic_settings", "shap", "sklearn", "sqlalchemy", "streamlit", "yaml",
 ]
 
 [[tool.importlinter.contracts]]

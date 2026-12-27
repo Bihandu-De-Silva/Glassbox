@@ -959,6 +959,7 @@ Python **3.12**, managed with **uv**. These versions were installed together and
 | Data | pandas | **2.3.3; must stay below 3** |
 | | numpy, pyarrow | 2.5.5, 26.0.1 |
 | Validation | pandera, pydantic, pydantic-settings | 0.37.1, 2.14.4, 2.16.4 |
+| Configuration files | pyyaml | 6.0.5 |
 | Model | lightgbm, scikit-learn | 4.7.0, 1.10.0 |
 | Tracking | mlflow | 3.19.0, with a SQLite backend |
 | Explanation | shap, dice-ml | 0.54.1, 0.12 |

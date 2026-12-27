@@ -1,0 +1,4 @@
+# Defaults of the online service. A GLASSBOX_* variable overrides each value.
+# Secrets do not belong here: they come from the environment only.
+bundle_dir: bundles
+database_url: sqlite:///glassbox.sqlite3
