@@ -1,12 +1,13 @@
 # Progress
 
-**Milestone:** M1, Walking skeleton. Next task: synthetic data generator.
+**Milestone:** M1, Walking skeleton. Next task: a small model and its hash-checked bundle.
 
 **Done in M1**
 
 - Domain types. A decision that is declined without a reviewer, or approved automatically despite a flag, cannot be built
 - Policy settings from `configs/policy.yaml`, and service settings from `configs/service.yaml` and the environment. Mistakes are reported with the file and the key
 - Feature registry with five features in `configs/features.yaml`, and the one feature builder for training and the service
+- `glassbox data synth`, which writes invented applications with the quirks of the real file
 
 **Done in M0**
 
@@ -19,6 +20,11 @@
 
 **Decisions since the last update**
 
+- Typer is the command-line library (ADR-014).
+- The synthetic file holds the eight registered columns and `TARGET`. It has no `SK_ID_CURR` yet, because nothing uses it until the extra tables arrive in M3.
+- Every number in the generator is an assumption. The base rate is about 8%, and gender has no effect on any other column, so the fairness gate gets a clean starting point for M5. Age has a small effect through employment length.
+- The same seed gives the same file with the locked library versions. Line endings are fixed, so that Windows does not change it.
+- The label "synthetic" is in the command output and the folder name, not inside the file, because an extra column or comment line would break the schema.
 - `GLASSBOX_ENV` is `production` or `demo`, and `production` when it is not set, so that nothing runs in demo mode by accident.
 - The feature builder refuses a raw table that still contains audit-only or unlisted columns. The caller selects `allowed_columns` first.
 - A ratio with an income or price of zero is missing. A whole column that is absent is an error, not a missing value.
@@ -31,7 +37,7 @@
 - PyYAML is now a direct dependency. It was already installed through other packages. Its type stubs are new in the `dev` group.
 - `domain` and `config` may be imported by every module except `ui`, and `domain` by `config`. The table in spec section 4.3 leaves them out for `modeling`, `explain`, `fairness` and `monitoring`, which need the shared types.
 - The `fairness-gate` CI job arrives with M5 and the `docker` job with M8, so that no job passes without checking anything.
-- The Argon2, JWT, command-line and rate-limiter libraries are chosen when first needed.
+- The Argon2, JWT and rate-limiter libraries are chosen when first needed.
 - The LLM provider for letters is open until M7 (spec question Q5).
 
 **Known problems**

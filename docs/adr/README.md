@@ -17,3 +17,4 @@ Each record explains one decision: the context, the choice, the alternatives and
 | [011](011-pandas-below-3.md) | pandas below version 3 | Accepted |
 | [012](012-streamlit-behind-the-api.md) | Streamlit for v1, behind the API | Accepted |
 | [013](013-grid-search-for-counterfactuals.md) | Grid search for counterfactuals, DiCE as benchmark | Accepted |
+| [014](014-typer-for-the-command-line.md) | Typer for the command line | Accepted |

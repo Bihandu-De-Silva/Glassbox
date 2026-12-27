@@ -795,6 +795,7 @@ core = [
     { name = "pydantic" },
     { name = "pydantic-settings" },
     { name = "pyyaml" },
+    { name = "typer" },
 ]
 dev = [
     { name = "hypothesis" },
@@ -818,6 +819,7 @@ monitor = [
     { name = "pydantic" },
     { name = "pydantic-settings" },
     { name = "pyyaml" },
+    { name = "typer" },
 ]
 serve = [
     { name = "alembic" },
@@ -831,6 +833,7 @@ serve = [
     { name = "pydantic-settings" },
     { name = "pyyaml" },
     { name = "sqlalchemy" },
+    { name = "typer" },
     { name = "uvicorn" },
 ]
 train = [
@@ -847,6 +850,7 @@ train = [
     { name = "pyyaml" },
     { name = "scikit-learn" },
     { name = "shap" },
+    { name = "typer" },
 ]
 ui = [
     { name = "streamlit" },
@@ -864,6 +868,7 @@ core = [
     { name = "pydantic", specifier = "==2.14.4" },
     { name = "pydantic-settings", specifier = "==2.16.4" },
     { name = "pyyaml", specifier = "==6.0.5" },
+    { name = "typer", specifier = "==0.30.1" },
 ]
 dev = [
     { name = "hypothesis", specifier = "==6.179.0" },
@@ -887,6 +892,7 @@ monitor = [
     { name = "pydantic", specifier = "==2.14.4" },
     { name = "pydantic-settings", specifier = "==2.16.4" },
     { name = "pyyaml", specifier = "==6.0.5" },
+    { name = "typer", specifier = "==0.30.1" },
 ]
 serve = [
     { name = "alembic", specifier = "==1.20.1" },
@@ -900,6 +906,7 @@ serve = [
     { name = "pydantic-settings", specifier = "==2.16.4" },
     { name = "pyyaml", specifier = "==6.0.5" },
     { name = "sqlalchemy", specifier = "==2.1.10" },
+    { name = "typer", specifier = "==0.30.1" },
     { name = "uvicorn", specifier = "==0.58.0" },
 ]
 train = [
@@ -916,6 +923,7 @@ train = [
     { name = "pyyaml", specifier = "==6.0.5" },
     { name = "scikit-learn", specifier = "==1.10.0" },
     { name = "shap", specifier = "==0.54.1" },
+    { name = "typer", specifier = "==0.30.1" },
 ]
 ui = [{ name = "streamlit", specifier = "==1.69.0" }]
 

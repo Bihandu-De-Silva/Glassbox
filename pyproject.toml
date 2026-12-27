@@ -9,6 +9,9 @@ license-files = ["LICENSE"]
 authors = [{ name = "Juwan Bihandu De Silva" }]
 dependencies = [] # Runtime needs live in the groups below, so each image installs only its own.
 
+[project.scripts]
+glassbox = "glassbox.cli:app"
+
 [project.urls]
 Repository = "https://github.com/Bihandu-De-Silva/Glassbox"
 
@@ -28,6 +31,7 @@ core = [
   "pydantic==2.14.4",
   "pydantic-settings==2.16.4",
   "pyyaml==6.0.5",
+  "typer==0.30.1",
 ]
 train = [
   { include-group = "core" },

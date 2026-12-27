@@ -8,7 +8,7 @@
 
 Glassbox Credit estimates the probability that an applicant will have payment difficulties, turns it into a recommendation through an explicit policy, sends uncertain and negative cases to a person, and explains the outcome in English or German. It is designed around the EU AI Act's requirements for high-risk systems.
 
-> **Status: walking skeleton in progress (milestone M1).** The foundation, the domain types, the typed settings and the feature builder are in place. There is no model, API or demo yet, and so no results. [What exists today](#what-exists-today) separates what is built from what is planned.
+> **Status: walking skeleton in progress (milestone M1).** The foundation, the domain types, the typed settings, the feature builder and the synthetic data generator are in place. There is no model, API or demo yet, and so no results. [What exists today](#what-exists-today) separates what is built from what is planned.
 
 ## The problem
 
@@ -68,16 +68,17 @@ When something fails, it fails **towards a person, never towards an automatic ou
 
 | Area | State |
 |---|---|
-| Specification and 13 architecture decision records | ✅ Written |
+| Specification and 14 architecture decision records | ✅ Written |
 | Locked Python 3.12 environment, split into dependency groups | ✅ Works |
 | Module boundaries, enforced by import-linter and tested with planted violations | ✅ Works |
 | Linting, type checks, tests, secret and dependency scans in one command | ✅ Works |
 | Git hooks that block data files and secrets | ✅ Works |
 | Domain types that refuse a decline without a reviewer, and typed settings | ✅ Works |
 | Feature registry that denies by default, and one builder for training and service | ✅ Works, with five features |
+| Synthetic applications from the command line | ✅ Works |
 | Everything a user would see: scoring, explanations, review, letters | ⏳ Planned |
 
-In `src/glassbox/`, `domain`, `config` and `features` contain code. The other packages contain only their descriptions for now.
+In `src/glassbox/`, `domain`, `config`, `features`, `data` and `cli.py` contain code. The other packages contain only their descriptions for now.
 
 ### Roadmap
 
@@ -125,12 +126,18 @@ uv run lint-imports
 uv run pytest --cov
 ```
 
+To generate synthetic applications in `data/synthetic/`, which Git ignores:
+
+```bash
+uv run glassbox data synth --rows 10000 --seed 0
+```
+
 `make` on its own lists every command. `make demo`, `make data`, `make train`, `make audit` and `make up` are reserved for later milestones, and say so when run.
 
 ## Repository layout
 
 ```text
-src/glassbox/     One package per module; allowed imports are set in pyproject.toml
+src/glassbox/     One package per module, and the command line in cli.py; allowed imports are set in pyproject.toml
 tests/            Unit tests, with folders ready for the other layers
 configs/          Data, features, model, policy, fairness and letters (from M1)
 locales/          English and German interface text (from M1)
@@ -152,6 +159,7 @@ docs/
 | Explanation and fairness | LightGBM contributions, SHAP, DiCE, Fairlearn |
 | Service | FastAPI, SQLAlchemy, Alembic, SQLite |
 | Interface | Streamlit |
+| Command line | Typer |
 | Monitoring | Evidently |
 | Quality | uv, Ruff, mypy, pytest, Hypothesis, import-linter, pre-commit, gitleaks, pip-audit |
 

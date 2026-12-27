@@ -946,7 +946,7 @@ Glassbox/
     adr/                    Decision records
     data_card.md  model_card.md  risk_register.md
     fria_sample.md  threat_model.md  accessibility.md
-  data/                     Ignored by Git: raw, interim, vault, splits
+  data/                     Ignored by Git: raw, interim, vault, splits, synthetic
   bundles/                  Ignored by Git: promoted models
 ```
 
@@ -960,6 +960,7 @@ Python **3.12**, managed with **uv**. These versions were installed together and
 | | numpy, pyarrow | 2.5.5, 26.0.1 |
 | Validation | pandera, pydantic, pydantic-settings | 0.37.1, 2.14.4, 2.16.4 |
 | Configuration files | pyyaml | 6.0.5 |
+| Command line | typer | 0.30.1 |
 | Model | lightgbm, scikit-learn | 4.7.0, 1.10.0 |
 | Tracking | mlflow | 3.19.0, with a SQLite backend |
 | Explanation | shap, dice-ml | 0.54.1, 0.12 |
@@ -969,7 +970,7 @@ Python **3.12**, managed with **uv**. These versions were installed together and
 | Letters | LLM client library | Chosen in M7 (Q5) |
 | Monitoring | evidently | 0.7.23 |
 
-Development tools: ruff, mypy, pytest, pytest-cov, hypothesis, import-linter, pre-commit, pip-audit and gitleaks. Also needed: an Argon2 library, a JWT library, a CLI library (Typer) and a rate limiter; choose maintained ones when first needed (M0, M1 or M6) and record each choice in an ADR.
+Development tools: ruff, mypy, pytest, pytest-cov, hypothesis, import-linter, pre-commit, pip-audit and gitleaks. Also needed: an Argon2 library, a JWT library and a rate limiter; choose maintained ones when first needed (M1 or M6) and record each choice in an ADR.
 
 Use dependency groups so that the service image does not contain training tools: `core`, `train`, `serve`, `ui`, `monitor`, `dev`.
 
@@ -1169,6 +1170,7 @@ Create each as `docs/adr/NNN-title.md` with context, decision, alternatives and 
 | 011 | pandas below version 3 | Evidently 0.7.23 does not import with pandas 3.1.2 |
 | 012 | Streamlit for v1, behind the API | Fast to build and replaceable |
 | 013 | Grid search for counterfactuals, DiCE as benchmark | Two actionable inputs; DiCE missed solutions in testing |
+| 014 | Typer for the command line | Options come from checked type hints; nested commands are built in |
 
 ---
 
