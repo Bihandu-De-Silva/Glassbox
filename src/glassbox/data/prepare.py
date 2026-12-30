@@ -6,10 +6,11 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from glassbox.config import DataSource
+from glassbox.config import DataSettings
 from glassbox.data.audit_vault import move_to_vault
 from glassbox.data.clean import clean
 from glassbox.data.raw import count_undocumented, read_checked
+from glassbox.data.splits import MANIFEST, plan_splits, refuse_replacement, write_splits
 from glassbox.validation import TableError
 
 LINEAGE = "lineage.json"
@@ -23,10 +24,15 @@ class Prepared:
 
     lineage: dict[str, Any]
     cleaning: dict[str, int]
+    splits: dict[str, dict[str, Any]]
 
 
-def prepare(source: DataSource) -> Prepared:
-    """Check and clean the raw file, put gender and age aside, and write the rest."""
+def prepare(settings: DataSettings, source_name: str) -> Prepared:
+    """Check and clean the raw file, put gender and age aside, split the rest and write it all."""
+    if source_name not in settings.sources:
+        known = ", ".join(settings.sources)
+        raise ValueError(f"{source_name}: no such source. Choose one of {known}.")
+    source = settings.sources[source_name]
     try:
         content = source.file.read_bytes()
     except FileNotFoundError:
@@ -42,6 +48,9 @@ def prepare(source: DataSource) -> Prepared:
         )
     table = read_checked(content, str(source.file))
     cleaned, cleaning = clean(table)
+    splits = plan_splits(cleaned, settings.splits, digest)
+    # Before anything is written, so that the working data and the splits always belong together
+    refuse_replacement(source.folder / "splits", splits)
 
     lineage = {
         "file": source.file.name,
@@ -56,7 +65,8 @@ def prepare(source: DataSource) -> Prepared:
     working.to_parquet(interim / CUSTOMERS, index=False)
     _write_json(interim / CLEANING, cleaning)
     _write_json(interim / LINEAGE, lineage)
-    return Prepared(lineage, cleaning)
+    write_splits(source.folder / "splits", splits)
+    return Prepared(lineage, cleaning, json.loads(splits[MANIFEST])["splits"])
 
 
 def _write_json(path: Path, values: dict[str, Any]) -> None:

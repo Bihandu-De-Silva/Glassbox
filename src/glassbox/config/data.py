@@ -1,11 +1,14 @@
 """Settings of data preparation, read from `data.yaml`."""
 
+import math
 from pathlib import Path
-from typing import Annotated
+from typing import Annotated, Literal, Self
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from glassbox.config.files import load_yaml
+
+Share = Annotated[float, Field(gt=0, lt=1)]
 
 
 class _Entry(BaseModel):
@@ -22,8 +25,22 @@ class DataSource(_Entry):
     how_to_get: str = Field(min_length=1)
 
 
+class SplitSettings(_Entry):
+    """The five splits. Each name stands for one use, so none can be added or left out."""
+
+    seed: int = Field(ge=0)
+    shares: dict[Literal["train", "valid", "calib", "policy", "test"], Share]
+
+    @model_validator(mode="after")
+    def _shares_cover_every_row(self) -> Self:
+        if len(self.shares) != 5 or not math.isclose(sum(self.shares.values()), 1):
+            raise ValueError("shares must list all five splits and add up to 1")
+        return self
+
+
 class DataSettings(_Entry):
     sources: dict[str, DataSource] = Field(min_length=1)
+    splits: SplitSettings
 
 
 def load_data_settings(path: Path) -> DataSettings:

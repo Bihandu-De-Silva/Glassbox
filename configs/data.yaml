@@ -12,3 +12,14 @@ sources:
     file: data/synthetic/credit_card_clients.csv
     folder: data/synthetic
     how_to_get: "`uv run glassbox data synth` creates it"
+
+# Spec section 5.5. Existing splits are never replaced, so a change here takes effect only after
+# somebody deletes the folder `splits`, and makes every earlier result incomparable.
+splits:
+  seed: 0
+  shares:
+    train: 0.6
+    valid: 0.1
+    calib: 0.1
+    policy: 0.1
+    test: 0.1

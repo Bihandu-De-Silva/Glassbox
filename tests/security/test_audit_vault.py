@@ -10,7 +10,7 @@ from pathlib import Path
 import pandas as pd
 import pytest
 
-from glassbox.config import DataSource, load_feature_registry
+from glassbox.config import DataSettings, DataSource, load_data_settings, load_feature_registry
 from glassbox.data.audit_vault import add_protected
 from glassbox.data.clean import SAME_AS
 from glassbox.data.columns import ID, NAMES, PROTECTED
@@ -20,12 +20,20 @@ from glassbox.data.synthetic import generate_customers, write_customers
 ROOT = Path(__file__).parents[2]
 CUSTOMERS = generate_customers(rows=2_000, seed=0)
 
+DATA_FILE = Path(__file__).parents[2] / "configs/data.yaml"
+
+
+def settings_for(file: Path, folder: Path) -> DataSettings:
+    """The committed settings, with a source of this test in place of the usual ones."""
+    source = DataSource(file=file, folder=folder, how_to_get="ask")
+    return load_data_settings(DATA_FILE).model_copy(update={"sources": {"test": source}})
+
 
 @pytest.fixture
 def folder(tmp_path: Path) -> Path:
     file = tmp_path / "raw.csv"
     write_customers(CUSTOMERS, file)
-    prepare(DataSource(file=file, folder=tmp_path / "out", how_to_get="ask"))
+    prepare(settings_for(file, tmp_path / "out"), "test")
     return tmp_path / "out"
 
 

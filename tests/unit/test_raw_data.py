@@ -10,7 +10,7 @@ import pytest
 from typer.testing import CliRunner
 
 from glassbox.cli import app
-from glassbox.config import DataSource, load_data_settings
+from glassbox.config import DataSettings, DataSource, load_data_settings
 from glassbox.data.columns import BILLS, ID, LABEL, NAMES
 from glassbox.data.prepare import prepare
 from glassbox.data.raw import UNDOCUMENTED, read_checked
@@ -23,6 +23,14 @@ WRITTEN = {name: written for written, name in NAMES.items()}
 SECRET = 4_711_471_147  # Must never appear in a message
 
 Change = Callable[[pd.DataFrame], pd.DataFrame]
+
+DATA_FILE = Path(__file__).parents[2] / "configs/data.yaml"
+
+
+def settings_for(file: Path, folder: Path) -> DataSettings:
+    """The committed settings, with a source of this test in place of the usual ones."""
+    source = DataSource(file=file, folder=folder, how_to_get="ask")
+    return load_data_settings(DATA_FILE).model_copy(update={"sources": {"test": source}})
 
 
 def to_csv(table: pd.DataFrame) -> bytes:
@@ -115,14 +123,15 @@ def test_file_without_a_header_does_not_put_its_first_row_into_the_message() -> 
 
 
 @pytest.fixture
-def source(tmp_path: Path) -> DataSource:
+def settings(tmp_path: Path) -> DataSettings:
     file = tmp_path / "raw.csv"
     file.write_bytes(to_csv(CUSTOMERS))
-    return DataSource(file=file, folder=tmp_path / "out", how_to_get="ask")
+    return settings_for(file, tmp_path / "out")
 
 
-def test_lineage_identifies_the_file_and_counts_unexplained_codes(source: DataSource) -> None:
-    returned = prepare(source).lineage
+def test_lineage_identifies_the_file_and_counts_unexplained_codes(settings: DataSettings) -> None:
+    source = settings.sources["test"]
+    returned = prepare(settings, "test").lineage
 
     written = json.loads((source.folder / "interim/lineage.json").read_text(encoding="utf-8"))
     assert written == returned
@@ -133,12 +142,17 @@ def test_lineage_identifies_the_file_and_counts_unexplained_codes(source: DataSo
     assert codes["PAY_0"]["-2"] == (CUSTOMERS["PAY_0"] == -2).sum() > 0
 
 
-def test_another_file_than_the_recorded_one_is_refused(source: DataSource) -> None:
-    expected = hashlib.sha256(source.file.read_bytes()).hexdigest()
-    prepare(source.model_copy(update={"sha256": expected}))
+def test_another_file_than_the_recorded_one_is_refused(settings: DataSettings) -> None:
+    source = settings.sources["test"]
+
+    def expecting(sha256: str) -> DataSettings:
+        sources = {"test": source.model_copy(update={"sha256": sha256})}
+        return settings.model_copy(update={"sources": sources})
+
+    prepare(expecting(hashlib.sha256(source.file.read_bytes()).hexdigest()), "test")
 
     with pytest.raises(TableError, match="not the file this project was built on"):
-        prepare(source.model_copy(update={"sha256": "0" * 64}))
+        prepare(expecting("0" * 64), "test")
 
 
 def test_real_source_has_a_hash_and_shares_no_folder_with_the_synthetic_one() -> None:

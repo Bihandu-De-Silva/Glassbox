@@ -6,7 +6,7 @@ from pathlib import Path
 import pandas as pd
 import pytest
 
-from glassbox.config import DataSource
+from glassbox.config import DataSettings, DataSource, load_data_settings
 from glassbox.data.clean import SAME_AS, clean
 from glassbox.data.columns import BILLS, ID, LABEL, PAYMENTS, STATUS
 from glassbox.data.prepare import prepare
@@ -24,6 +24,14 @@ USUAL = {
     **dict.fromkeys(PAYMENTS, 1_000),
     LABEL: 0,
 }
+
+DATA_FILE = Path(__file__).parents[2] / "configs/data.yaml"
+
+
+def settings_for(file: Path, folder: Path) -> DataSettings:
+    """The committed settings, with a source of this test in place of the usual ones."""
+    source = DataSource(file=file, folder=folder, how_to_get="ask")
+    return load_data_settings(DATA_FILE).model_copy(update={"sources": {"test": source}})
 
 
 def customers(*changes: dict[str, int]) -> pd.DataFrame:
@@ -90,8 +98,7 @@ def test_preparing_twice_gives_the_same_files(tmp_path: Path) -> None:
     write_customers(generate_customers(rows=2_000, seed=0), file)
     contents = []
     for name in ("first", "second", "second"):  # Also into a folder that already has files
-        source = DataSource(file=file, folder=tmp_path / name, how_to_get="ask")
-        prepared = prepare(source)
+        prepared = prepare(settings_for(file, tmp_path / name), "test")
         interim = tmp_path / name / "interim"
         contents.append({path.name: path.read_bytes() for path in interim.iterdir()})
 

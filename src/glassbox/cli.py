@@ -107,15 +107,12 @@ def prepare_data(
         Path, typer.Option(file_okay=False, help="Folder with the configuration files.")
     ] = Path("configs"),
 ) -> None:
-    """Check and clean a raw file, and record its hash. Prints counts only, never a row."""
+    """Check, clean and split a raw file. Prints counts only, never a row."""
     # Imported here because pandera takes a second to load and the other commands do not need it.
     from glassbox.data.prepare import prepare
 
     try:
-        sources = load_data_settings(configs / "data.yaml").sources
-        if source not in sources:
-            raise ValueError(f"{source}: no such source. Choose one of {', '.join(sources)}.")
-        prepared = prepare(sources[source])
+        prepared = prepare(load_data_settings(configs / "data.yaml"), source)
     except OSError as error:
         typer.echo(f"{error.filename}: cannot be read or written ({error.strerror})", err=True)
         raise typer.Exit(1) from None
@@ -130,6 +127,10 @@ def prepare_data(
     typer.echo("Kept as they are, and counted:")
     for rule, count in prepared.cleaning.items():
         typer.echo(f"  {rule}: {count} rows")
+    typer.echo("Splits:")
+    for name, split in prepared.splits.items():
+        share = split["defaults"] / split["rows"]
+        typer.echo(f"  {name}: {split['rows']} rows, {share:.2%} defaults")
 
 
 @model.command()
