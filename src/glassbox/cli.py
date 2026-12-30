@@ -107,7 +107,7 @@ def prepare_data(
         Path, typer.Option(file_okay=False, help="Folder with the configuration files.")
     ] = Path("configs"),
 ) -> None:
-    """Check a raw file and record its hash. Prints counts only, never a row."""
+    """Check and clean a raw file, and record its hash. Prints counts only, never a row."""
     # Imported here because pandera takes a second to load and the other commands do not need it.
     from glassbox.data.prepare import prepare
 
@@ -115,17 +115,21 @@ def prepare_data(
         sources = load_data_settings(configs / "data.yaml").sources
         if source not in sources:
             raise ValueError(f"{source}: no such source. Choose one of {', '.join(sources)}.")
-        lineage = prepare(sources[source])
+        prepared = prepare(sources[source])
     except OSError as error:
         typer.echo(f"{error.filename}: cannot be read or written ({error.strerror})", err=True)
         raise typer.Exit(1) from None
     except ValueError as error:
         typer.echo(str(error), err=True)
         raise typer.Exit(1) from None
+    lineage = prepared.lineage
     typer.echo(f"Checked {lineage['rows']} rows of the {source} file, SHA-256 {lineage['sha256']}")
     for column, codes in lineage["undocumented_codes"].items():
         counts = ", ".join(f"{code}: {count} rows" for code, count in codes.items())
         typer.echo(f"  {column}, codes without an explanation: {counts}")
+    typer.echo("Kept as they are, and counted:")
+    for rule, count in prepared.cleaning.items():
+        typer.echo(f"  {rule}: {count} rows")
 
 
 @model.command()

@@ -2,18 +2,30 @@
 
 import hashlib
 import json
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
 from glassbox.config import DataSource
+from glassbox.data.clean import clean
 from glassbox.data.raw import count_undocumented, read_checked
 from glassbox.validation import TableError
 
 LINEAGE = "lineage.json"
+CLEANING = "cleaning.json"
+CUSTOMERS = "customers.parquet"
 
 
-def prepare(source: DataSource) -> dict[str, Any]:
-    """Check the raw file and write its lineage. Return the lineage, which holds counts only."""
+@dataclass(frozen=True)
+class Prepared:
+    """What was done. Holds counts and hashes only."""
+
+    lineage: dict[str, Any]
+    cleaning: dict[str, int]
+
+
+def prepare(source: DataSource) -> Prepared:
+    """Check and clean the raw file, and write the result with its lineage."""
     try:
         content = source.file.read_bytes()
     except FileNotFoundError:
@@ -28,6 +40,7 @@ def prepare(source: DataSource) -> dict[str, Any]:
             ],
         )
     table = read_checked(content, str(source.file))
+    cleaned, cleaning = clean(table)
 
     lineage = {
         "file": source.file.name,
@@ -38,8 +51,10 @@ def prepare(source: DataSource) -> dict[str, Any]:
     }
     interim = source.folder / "interim"
     interim.mkdir(parents=True, exist_ok=True)
+    cleaned.to_parquet(interim / CUSTOMERS, index=False)
+    _write_json(interim / CLEANING, cleaning)
     _write_json(interim / LINEAGE, lineage)
-    return lineage
+    return Prepared(lineage, cleaning)
 
 
 def _write_json(path: Path, values: dict[str, Any]) -> None:

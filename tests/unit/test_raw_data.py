@@ -122,7 +122,7 @@ def source(tmp_path: Path) -> DataSource:
 
 
 def test_lineage_identifies_the_file_and_counts_unexplained_codes(source: DataSource) -> None:
-    returned = prepare(source)
+    returned = prepare(source).lineage
 
     written = json.loads((source.folder / "interim/lineage.json").read_text(encoding="utf-8"))
     assert written == returned
