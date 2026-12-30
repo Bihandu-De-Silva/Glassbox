@@ -1,43 +1,37 @@
-"""What an applicant submits."""
+"""What a card customer submits."""
 
-from enum import StrEnum
 from typing import Annotated
 
 from pydantic import Field
 
 from glassbox.domain.base import DomainModel
 
-# The currency of the source data is not documented, so amounts carry no currency.
-# Strict, because `true` would otherwise count as 1.
-Amount = Annotated[float, Field(gt=0, strict=True)]
-
-
-class ContractType(StrEnum):
-    CASH = "cash"
-    REVOLVING = "revolving"
+# Every amount is compared with another one of the same application, so amounts carry no currency.
+# Strict, because `true` would otherwise count as 1. The largest value only keeps sums finite.
+LARGEST = 1e12
+Limit = Annotated[float, Field(gt=0, le=LARGEST, strict=True)]
+Bill = Annotated[float, Field(ge=-LARGEST, le=LARGEST, strict=True)]
+Payment = Annotated[float, Field(ge=0, le=LARGEST, strict=True)]
+MonthsLate = Annotated[float, Field(ge=0, le=9, multiple_of=1, strict=True)]
 
 
 class Application(DomainModel):
-    """The financial facts an applicant states.
+    """An existing card customer asks for a credit limit, and states how the account was used.
 
     Gender and age have no field here, and unknown fields are rejected, so neither can reach
-    the model through an application. External scores are missing on purpose too: they come from
-    outside sources, and an applicant must not be able to supply their own.
+    the model through an application. Nothing is optional: a missing fact would be scored as if
+    it were harmless. Somebody without a bill or a payment in a month states 0.
 
     Only what is true of any application is checked here. The ranges the model was validated on
     belong to the feature registry.
     """
 
-    contract_type: ContractType
-    requested_amount: Amount
-    annuity: Amount = Field(description="Regular repayment, over the same period as the income")
-    income: Amount
-    goods_price: Amount | None = Field(
-        default=None, description="Price of the goods being financed, if there are any"
-    )
-    years_employed: float | None = Field(
-        default=None,
-        ge=0,
-        strict=True,
-        description="Years in the current job; empty without employment",
-    )
+    requested_limit: Limit = Field(description="Credit limit asked for")
+    current_limit: Limit = Field(description="Credit limit of the card today")
+    latest_bill: Bill = Field(description="Latest monthly bill; negative for a credit balance")
+    previous_bill: Bill = Field(description="Bill of one month earlier")
+    earlier_bill: Bill = Field(description="Bill of two months earlier")
+    latest_payment: Payment = Field(description="Paid in the month of the latest bill")
+    previous_payment: Payment = Field(description="Paid in the month before that")
+    months_late: MonthsLate = Field(description="Whole months behind today; 9 means 9 or more")
+    months_late_before: MonthsLate = Field(description="The same, one month earlier")

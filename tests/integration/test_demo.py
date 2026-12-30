@@ -170,7 +170,7 @@ def test_an_interrupted_first_start_can_be_repeated(
         patch.setattr(demo, "train_bundle", interrupt)
         with pytest.raises(KeyboardInterrupt):
             demo.prepare(tmp_path)
-    assert [path.name for path in tmp_path.iterdir()] == ["application_train.csv"]
+    assert [path.name for path in tmp_path.iterdir()] == ["credit_card_clients.csv"]
 
     assert demo.prepare(tmp_path)["GLASSBOX_BUNDLE_ID"]
 

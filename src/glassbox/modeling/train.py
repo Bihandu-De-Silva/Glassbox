@@ -6,7 +6,6 @@ import subprocess
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from importlib.metadata import version
-from io import BytesIO
 from pathlib import Path
 from typing import Any
 
@@ -24,10 +23,11 @@ from glassbox.config import (
     PolicySettings,
     parse_yaml,
 )
+from glassbox.data.columns import LABEL
+from glassbox.data.raw import read_columns
 from glassbox.features import build_features
 from glassbox.modeling.bundle import Calibrator, CreditModel, Provenance, write_bundle
 
-TARGET = "TARGET"
 PACKAGES = ("lightgbm", "numpy", "pandas", "scikit-learn")
 
 
@@ -50,8 +50,8 @@ def train_bundle(
     git_sha, uncommitted_changes = _git_state()
 
     # Only these columns are read, so gender and age never enter this process.
-    applications = pd.read_csv(BytesIO(content), usecols=[TARGET, *registry.allowed_columns])
-    result = train(applications, registry, settings)
+    customers = read_columns(content, [LABEL, *registry.allowed_columns])
+    result = train(customers, registry, settings)
     folder = write_bundle(
         out,
         model=result.model,
@@ -74,14 +74,14 @@ def train_bundle(
 
 
 def train(
-    applications: pd.DataFrame, registry: FeatureRegistry, settings: ModelSettings
+    customers: pd.DataFrame, registry: FeatureRegistry, settings: ModelSettings
 ) -> TrainingResult:
     """Fit on one part of the rows, calibrate on a second and measure on a third."""
-    target = applications[TARGET]
+    target = customers[LABEL]
     if not target.isin([0, 1]).all():
-        raise ValueError(f"{TARGET}: every row needs 0 or 1")
+        raise ValueError(f"{LABEL}: every row needs 0 or 1")
     fitting, calibration, evaluation = _split(target, settings)
-    features = build_features(applications[list(registry.allowed_columns)], registry)
+    features = build_features(customers[list(registry.allowed_columns)], registry)
 
     booster = lgb.train(
         {
@@ -113,7 +113,7 @@ def train(
 
 
 def _split(target: pd.Series, settings: ModelSettings) -> tuple[pd.Index, pd.Index, pd.Index]:
-    """Divide the rows at random, with the same share of payment difficulties in each part."""
+    """Divide the rows at random, with the same share of defaults in each part."""
     held_out = settings.calibration_share + settings.evaluation_share
     fitting, rest = train_test_split(
         target, test_size=held_out, stratify=target, random_state=settings.seed

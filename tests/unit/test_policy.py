@@ -6,8 +6,8 @@ from pathlib import Path
 import pytest
 
 from glassbox.config import load_policy_settings
-from glassbox.domain import Lane, ScoreFlag
-from glassbox.policy import decide
+from glassbox.domain import Application, Lane, ScoreFlag
+from glassbox.policy import decide, flag_request
 
 POLICY = load_policy_settings(Path(__file__).parents[2] / "configs/policy.yaml")
 T_LOW, T_HIGH = POLICY.t_low, POLICY.t_high
@@ -63,3 +63,19 @@ def test_thresholds_come_from_the_settings() -> None:
 def test_missing_or_invalid_probability_never_gives_a_lane(probability: object) -> None:
     with pytest.raises(ValueError, match="probability must be a number from 0 to 1"):
         decide(probability, NO_FLAGS, POLICY)  # type: ignore[arg-type]
+
+
+@pytest.mark.parametrize(
+    ("requested", "flags"),
+    [(500, set()), (1_500, set()), (math.nextafter(1_500, 2_000), {ScoreFlag.LARGE_RAISE})],
+)
+def test_only_a_request_far_above_the_present_limit_is_flagged(
+    requested: float, flags: set[ScoreFlag]
+) -> None:
+    history = dict.fromkeys(Application.model_fields, 0)
+    application = Application.model_validate(
+        history | {"current_limit": 1_000, "requested_limit": requested}
+    )
+
+    assert POLICY.max_auto_raise == 0.5
+    assert flag_request(application, POLICY) == flags

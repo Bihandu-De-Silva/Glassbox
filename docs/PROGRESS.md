@@ -1,13 +1,13 @@
 # Progress
 
-**Milestone:** M1, Walking skeleton, is built. M2, Data, has started: the dataset is chosen and downloaded. Next: answer question Q7 in spec section 20.2, what somebody applies for, and then move the code of M1 to the new columns.
+**Milestone:** M1, Walking skeleton, is built. M2, Data, has started: the dataset is chosen and downloaded, and the code uses its columns. Next: M2-02, validate the raw file.
 
 **Done in M1**
 
 - Domain types. A decision that is declined without a reviewer, or approved automatically despite a flag, cannot be built
 - Policy settings from `configs/policy.yaml`, and service settings from `configs/service.yaml` and the environment. Mistakes are reported with the file and the key
 - Feature registry with five features in `configs/features.yaml`, and the one feature builder for training and the service
-- `glassbox data synth`, which writes invented applications with the columns of Home Credit, the dataset planned at the time
+- `glassbox data synth`, which writes invented card customers in the format of the real file
 - `glassbox model train`, which trains a small calibrated LightGBM model and writes it as a bundle, and a loader that checks the file list and every hash before LightGBM opens the model
 - `glassbox.policy.decide`, which turns a probability and its flags into a lane. It can approve or propose a decline, never decline
 - The SQLite database, built by the first Alembic migration: `applications`, `decisions` and `audit_events`. It refuses a decline without a reviewer and any change to an audit event, also through direct SQL
@@ -31,7 +31,13 @@
 **Decisions since the last update**
 
 - The project uses Default of Credit Card Clients from UCI instead of Home Credit (ADR-017). Its licence, CC BY 4.0, allows publishing results and a model with credit to the source. The Home Credit data was never downloaded.
-- The code still has the columns of Home Credit, on synthetic data only: `configs/features.yaml`, the generator, the feature builder, `Application`, the API, the page and their tests. They move together, because each depends on the others.
+- An existing card customer asks for a credit limit (ADR-018, which answers Q7). The model scores how the account was used, and the limit asked for is not an input. The policy sends a request of more than 50% above the present limit to a person. The policy version is now `provisional-2`.
+- The whole code moved to the new columns. The applicant types in the last three bills and two payments until M3-01 settles where the service gets them, and the service cannot check them.
+- Every field of an application is required. LightGBM reads a missing value as 0 when no training row lacked one, so a missing delay would count as no delay.
+- The codes -2 and 0 of the repayment status count as "no delay". The source does not explain them, and the raw column keeps them apart.
+- Paying more than the bill counts as paying all of it. Without a bill, the share that was paid is missing.
+- An application stored before the change has other fields. Migration 0003 stops when it finds one. Delete `data/demo/` once after updating.
+- `Counterfactual` can hold a larger payment or a shorter delay in place of amount and term. The reason codes are the three of spec section 8.2.
 - The file is UCI's CSV export. It was compared with the original Excel workbook, and all values are equal, so no Excel reader is needed.
 - The counts in spec sections 5.2 and 5.3 come from the whole file, before any split. One quick model, scored on a random fifth of the rows and trained on the rest without gender, age, marital status and education, reached a ROC-AUC of about 0.78. It only checked that the targets in section 6.3 are plausible. Nothing was tuned on it.
 - The demo keeps its key, model and database in `data/demo/` and passes them to its processes as variables, which win over `.env`. It never reads or changes what a developer uses.
@@ -42,7 +48,6 @@
 - The page sends what it cannot read as a number unchanged, and the service refuses it. The service is therefore the only place that checks an application, and the page translates its codes.
 - 12.000 is twelve thousand in German and twelve in English. The page reads numbers in the language it shows and accepts at most two decimals, so it asks again instead of guessing. Switching the language rewrites the numbers.
 - When an answer gets lost, the page says that it does not know whether the application was saved, and offers to send the same one again with the same key. It says "not saved" only when the request never left or the service reported it.
-- Income and repayment are asked per year. The service only needs both to cover the same period, and a year is one that everybody can answer.
 - The page forgets the answers when the application is stored, and the access code when the applicant confirms having kept it. Reloading the page forgets both at once.
 - `httpx2`, `pydantic`, `pydantic-settings` and `pyyaml` are now in the `ui` group too, with the versions of the other groups.
 - Streamlit listens on this machine only, sends no usage statistics and shows visitors no error details. This is set in `.streamlit/config.toml`.
@@ -94,20 +99,18 @@
 - `glassbox model train` writes the bundle directly. From M3 on, only `glassbox model promote` does, and it marks bundles for demo use. A bundle of today does not say that its data was synthetic; its data hash is the only trace.
 - A bundle folder is named after the day and the commit, and is never replaced. To train again on the same day and commit, use another `--out` or delete the folder. The manifest says when there were uncommitted changes.
 - `metrics.json` has no confidence intervals and no fairness file sits beside it yet. They arrive with M3 and M5.
-- On 10,000 synthetic rows the model reaches a ROC-AUC of about 0.71 on 2,000 unseen ones. This says nothing about real applicants.
+- On 10,000 synthetic rows the model reaches a ROC-AUC of about 0.78 on 2,000 unseen ones. This says nothing about real customers.
 - Ruff refuses pickle and joblib in the code.
 - Typer is the command-line library (ADR-014).
-- The synthetic file holds the eight registered columns and `TARGET`. It has no `SK_ID_CURR` yet, because nothing uses it until the extra tables arrive in M3.
-- Every number in the generator is an assumption. The base rate is about 8%, and gender has no effect on any other column, so the fairness gate gets a clean starting point for M5. Age has a small effect through employment length.
+- The synthetic file has the 25 columns, the names and the quirks of the real one, so the same code reads both.
+- Every number in the generator is an assumption. The base rate is about 22%. Gender, age, education and marital status have no effect on any other column, so the fairness gate gets a clean starting point for M5.
 - The same seed gives the same file with the locked library versions. Line endings are fixed, so that Windows does not change it.
 - The label "synthetic" is in the command output and the folder name, not inside the file, because an extra column or comment line would break the schema.
 - `GLASSBOX_ENV` is `production` or `demo`, and `production` when it is not set, so that nothing runs in demo mode by accident.
 - The feature builder refuses a raw table that still contains audit-only or unlisted columns. The caller selects `allowed_columns` first.
-- A ratio with an income or price of zero is missing. A whole column that is absent is an error, not a missing value.
+- A ratio with a limit or a bill of zero is missing. A whole column that is absent is an error, not a missing value.
 - The feature ranges are generous assumptions until M2 checks them on the real data.
-- Reason groups `employment` and `loan_structure` are new. None of the four texts in spec section 8.2 is true for employment length, loan size against goods price, or contract type. M4 must add a reason code with an English and a German text for both.
 - `pandas-stubs` is new in the `dev` group, because pandas has no types of its own.
-- An `Application` holds only what the applicant states. External scores are left out, so that nobody can supply their own; how the service obtains them is open until M3.
 - The policy thresholds, 0.15 and 0.22, are placeholders around the break-even of 0.182. M3 derives them from the `policy` split.
 - The environment cannot override the policy file, because every decision records its version.
 - PyYAML is now a direct dependency. It was already installed through other packages. Its type stubs are new in the `dev` group.
@@ -118,7 +121,7 @@
 
 **Known problems**
 
-- The new dataset has no income, employment, loan amount or term. The reasons and counterfactuals planned for M4 rest on them, and higher credit limits go with fewer defaults, so "ask for less" is not a suggestion the data supports. Q7 has a proposal.
+- The data has no income or employment, and higher credit limits go with fewer defaults, so neither can be part of a suggestion to an applicant. M4-02 needs a new text for this.
 - LightGBM 4.7.0 has an advisory without a fixed release, CVE-2026-92786: a crafted text model can corrupt memory during contribution prediction. The loader checks the bundle hashes before LightGBM opens the file. No model from elsewhere may be loaded.
 - Pillow 13.0.0, a dependency of Streamlit and Matplotlib, has CVE-2026-137940, also without a fix. It affects ImageMath, which this project does not use.
 - Both are listed in the `Makefile` as reviewed exceptions. Any other advisory fails `make security`.

@@ -112,7 +112,17 @@ def make_decision(**changes: Any) -> Decision:
 
 def make_application() -> Application:
     return Application.model_validate(
-        {"contract_type": "cash", "requested_amount": 12_000, "annuity": 1_100, "income": 30_000}
+        {
+            "requested_limit": 60_000,
+            "current_limit": 50_000,
+            "latest_bill": 12_000,
+            "previous_bill": 11_500,
+            "earlier_bill": -80,
+            "latest_payment": 3_000,
+            "previous_payment": 0,
+            "months_late": 1,
+            "months_late_before": 0,
+        }
     )
 
 
@@ -146,6 +156,20 @@ def test_downgrade_removes_everything_and_upgrade_brings_it_back(engine: Engine,
 
     command.upgrade(migrations(url), "head")
     assert schema(engine) == before
+
+
+def test_an_application_with_other_fields_is_not_carried_over(engine: Engine, url: str) -> None:
+    command.downgrade(migrations(url), "0002")
+    with Session(engine) as session, session.begin():
+        add_decision(session, make_decision())
+        save_application(session)
+
+    with pytest.raises(ValueError, match=r"fields of the earlier dataset\..* data/demo"):
+        command.upgrade(migrations(url), "head")
+
+    with engine.connect() as connection:
+        assert connection.scalar(text("SELECT version_num FROM alembic_version")) == "0002"
+        assert connection.scalar(text("SELECT count(*) FROM applications")) == 1
 
 
 def test_migrations_use_the_address_from_the_settings(

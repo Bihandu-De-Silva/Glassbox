@@ -10,7 +10,7 @@ import typer
 
 from glassbox.audit import Anchor, Verification, verify
 from glassbox.config import load_model_settings, load_service_settings
-from glassbox.data.synthetic import generate_applications, write_applications
+from glassbox.data.synthetic import generate_customers, write_customers
 
 # Local variables stay out of error output, because they can hold applicant data.
 app = typer.Typer(no_args_is_help=True, pretty_exceptions_show_locals=False)
@@ -83,26 +83,26 @@ def demo(
 
 @data.command()
 def synth(
-    rows: Annotated[int, typer.Option(min=1, help="Number of applications.")] = 10_000,
+    rows: Annotated[int, typer.Option(min=1, help="Number of customers.")] = 10_000,
     seed: Annotated[int, typer.Option(min=0, help="The same seed gives the same file.")] = 0,
     out: Annotated[
         Path, typer.Option(dir_okay=False, help="CSV file to write. An existing one is replaced.")
-    ] = Path("data/synthetic/application_train.csv"),
+    ] = Path("data/synthetic/credit_card_clients.csv"),
 ) -> None:
-    """Generate synthetic applications: invented people, not fitted to real data."""
+    """Generate synthetic card customers: invented people, not fitted to real data."""
     try:
-        write_applications(generate_applications(rows, seed), out)
+        write_customers(generate_customers(rows, seed), out)
     except OSError as error:
         typer.echo(f"{out}: cannot be written ({error.strerror})", err=True)
         raise typer.Exit(1) from None
-    typer.echo(f"Wrote {rows} SYNTHETIC applications to {out}. They describe no real people.")
+    typer.echo(f"Wrote {rows} SYNTHETIC customers to {out}. They describe no real people.")
 
 
 @model.command()
 def train(
     data: Annotated[
-        Path, typer.Option(dir_okay=False, help="CSV file with applications and their TARGET.")
-    ] = Path("data/synthetic/application_train.csv"),
+        Path, typer.Option(dir_okay=False, help="CSV file in the format of UCI.")
+    ] = Path("data/synthetic/credit_card_clients.csv"),
     configs: Annotated[
         Path, typer.Option(file_okay=False, help="Folder with the configuration files.")
     ] = Path("configs"),

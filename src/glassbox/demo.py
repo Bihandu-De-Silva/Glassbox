@@ -21,7 +21,7 @@ from alembic import command
 from alembic.config import Config
 
 from glassbox.config import load_model_settings
-from glassbox.data.synthetic import generate_applications, write_applications
+from glassbox.data.synthetic import generate_customers, write_customers
 from glassbox.modeling.train import train_bundle
 
 # Everything is started from the root of the repository, like the other commands.
@@ -104,8 +104,8 @@ def running(settings: dict[str, str]) -> Iterator[Demo]:
 
 def _train(folder: Path, bundles: Path) -> None:
     settings = load_model_settings(CONFIGS / "model.yaml")
-    data = folder / "application_train.csv"
-    write_applications(generate_applications(ROWS, seed=0), data)
+    data = folder / "credit_card_clients.csv"
+    write_customers(generate_customers(ROWS, seed=0), data)
     # Moved into place only when it is complete, so an interrupted first start can be repeated.
     with TemporaryDirectory(dir=folder, ignore_cleanup_errors=True) as unfinished:
         out = Path(unfinished) / "bundles"

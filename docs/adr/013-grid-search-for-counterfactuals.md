@@ -1,6 +1,6 @@
 # ADR-013: Grid search for counterfactuals, DiCE as benchmark
 
-- **Status:** Accepted
+- **Status:** Accepted. ADR-018 replaces the two inputs, amount and term; the method stays
 - **Date:** 2026-12-27
 - **Specification:** sections 8.3, 8.4, Appendix B
 

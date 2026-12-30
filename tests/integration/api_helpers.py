@@ -12,21 +12,27 @@ ROOT = Path(__file__).parents[2]
 CONFIGS = ROOT / "configs"
 AUDIT_KEY = "the-key-of-this-test-and-of-nothing-else"
 
-LOW_RISK = {
-    "contract_type": "cash",
-    "requested_amount": 50_000,
-    "annuity": 4_000,
-    "income": 400_000,
-    "goods_price": 50_000,
-    "years_employed": 20,
+LOW_RISK: dict[str, object] = {
+    "requested_limit": 60_000,
+    "current_limit": 50_000,
+    "latest_bill": 5_000,
+    "previous_bill": 4_500,
+    "earlier_bill": 4_000,
+    "latest_payment": 4_500,
+    "previous_payment": 4_000,
+    "months_late": 0,
+    "months_late_before": 0,
 }
-HIGH_RISK = {
-    "contract_type": "cash",
-    "requested_amount": 1_500_000,
-    "annuity": 90_000,
-    "income": 61_234.56,
-    "goods_price": 900_000,
-    "years_employed": 0.1,
+HIGH_RISK: dict[str, object] = {
+    "requested_limit": 60_000,
+    "current_limit": 50_000,
+    "latest_bill": 48_123.45,
+    "previous_bill": 46_000,
+    "earlier_bill": 44_000,
+    "latest_payment": 0,
+    "previous_payment": 500,
+    "months_late": 2,
+    "months_late_before": 1,
 }
 
 

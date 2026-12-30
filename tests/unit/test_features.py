@@ -9,24 +9,20 @@ import yaml
 
 from glassbox.config import ConfigError, load_feature_registry
 from glassbox.domain import Application
-from glassbox.features import build_features, to_raw_columns
+from glassbox.features import build_features, builder, to_raw_columns
 
 REGISTRY_FILE = Path(__file__).parents[2] / "configs/features.yaml"
 REGISTRY = load_feature_registry(REGISTRY_FILE)
-NAMES = [
-    "credit_to_income",
-    "annuity_to_income",
-    "credit_to_goods_price",
-    "years_employed",
-    "contract_type",
-]
+NAMES = ["months_late", "months_late_before", "limit_use", "bill_change", "paid_share"]
 ROW: dict[str, Any] = {
-    "AMT_INCOME_TOTAL": 30_000,
-    "AMT_CREDIT": 12_000,
-    "AMT_ANNUITY": 1_500,
-    "AMT_GOODS_PRICE": 10_000,
-    "DAYS_EMPLOYED": -1_461,
-    "NAME_CONTRACT_TYPE": "Cash loans",
+    "LIMIT_BAL": 50_000,
+    "PAY_0": 2,
+    "PAY_2": -1,
+    "BILL_AMT1": 20_000,
+    "BILL_AMT2": 18_000,
+    "BILL_AMT3": 15_000,
+    "PAY_AMT1": 0,
+    "PAY_AMT2": 3_300,
 }
 
 
@@ -47,26 +43,26 @@ def test_features_have_the_expected_values_and_order() -> None:
     features = build(ROW)
 
     assert list(features.columns) == NAMES
-    assert features.iloc[0].tolist() == [0.4, 0.05, 1.2, 4.0, "Cash loans"]
+    assert features.iloc[0].tolist() == pytest.approx([2, 0, 0.4, 0.1, 0.1])
 
 
 def test_gender_and_age_are_recorded_as_audit_only() -> None:
     audit_only = [name for name, c in REGISTRY.columns.items() if c.status == "audit_only"]
 
-    assert audit_only == ["CODE_GENDER", "DAYS_BIRTH"]
+    assert audit_only == ["SEX", "AGE"]
 
 
-@pytest.mark.parametrize("column", ["CODE_GENDER", "DAYS_BIRTH", "NAME_FAMILY_STATUS"])
+@pytest.mark.parametrize("column", ["SEX", "AGE", "MARRIAGE"])
 def test_builder_refuses_a_column_that_is_not_allowed(column: str) -> None:
     with pytest.raises(ValueError, match=f"not allowed by the registry: {column}$"):
         build(ROW | {column: 1})
 
 
-@pytest.mark.parametrize("column", ["CODE_GENDER", "DAYS_BIRTH", "NAME_FAMILY_STATUS"])
+@pytest.mark.parametrize("column", ["SEX", "AGE", "MARRIAGE"])
 def test_registry_refuses_a_feature_from_a_column_that_is_not_allowed(
     tmp_path: Path, column: str
 ) -> None:
-    path = write_registry(tmp_path, source=["AMT_CREDIT", column])
+    path = write_registry(tmp_path, source=["BILL_AMT1", column])
 
     with pytest.raises(ConfigError, match=f"uses {column}, which is not allowed"):
         load_feature_registry(path)
@@ -75,7 +71,7 @@ def test_registry_refuses_a_feature_from_a_column_that_is_not_allowed(
 @pytest.mark.parametrize(
     ("change", "message"),
     [
-        ({"name": "years_employed"}, "duplicate feature names: years_employed"),
+        ({"name": "limit_use"}, "duplicate feature names: limit_use"),
         ({"reason_group": "horoscope"}, "features.0.reason_group"),
         ({"monotone": 2}, "features.0.monotone"),
         ({"rationale": ""}, "features.0.rationale"),
@@ -100,22 +96,22 @@ def test_builder_refuses_a_feature_it_cannot_calculate(tmp_path: Path) -> None:
 
 
 def test_builder_names_an_absent_column() -> None:
-    with pytest.raises(ValueError, match="missing from the input: AMT_ANNUITY"):
-        build({k: v for k, v in ROW.items() if k != "AMT_ANNUITY"})
+    with pytest.raises(ValueError, match="missing from the input: PAY_AMT2"):
+        build({k: v for k, v in ROW.items() if k != "PAY_AMT2"})
 
 
 @pytest.mark.parametrize(
     ("column", "value", "missing"),
     [
-        ("AMT_INCOME_TOTAL", None, ["credit_to_income", "annuity_to_income"]),
-        ("AMT_INCOME_TOTAL", 0, ["credit_to_income", "annuity_to_income"]),
-        ("AMT_CREDIT", None, ["credit_to_income", "credit_to_goods_price"]),
-        ("AMT_ANNUITY", None, ["annuity_to_income"]),
-        ("AMT_GOODS_PRICE", None, ["credit_to_goods_price"]),
-        ("DAYS_EMPLOYED", None, ["years_employed"]),
-        ("DAYS_EMPLOYED", 365_243, ["years_employed"]),
-        ("NAME_CONTRACT_TYPE", None, ["contract_type"]),
-        ("NAME_CONTRACT_TYPE", "XNA", ["contract_type"]),
+        ("LIMIT_BAL", None, ["limit_use", "bill_change"]),
+        ("LIMIT_BAL", 0, ["limit_use", "bill_change"]),
+        ("PAY_0", None, ["months_late"]),
+        ("PAY_2", None, ["months_late_before"]),
+        ("BILL_AMT1", None, ["limit_use", "bill_change"]),
+        ("BILL_AMT2", None, ["paid_share"]),
+        ("BILL_AMT3", None, ["bill_change", "paid_share"]),
+        ("PAY_AMT1", None, ["paid_share"]),
+        ("PAY_AMT2", None, ["paid_share"]),
     ],
 )
 def test_missing_input_gives_exactly_the_missing_features(
@@ -126,32 +122,76 @@ def test_missing_input_gives_exactly_the_missing_features(
     assert [name for name in NAMES if features[name].isna().item()] == missing
 
 
-@pytest.mark.parametrize(
-    ("column", "value"), [("AMT_CREDIT", "secret-1"), ("NAME_CONTRACT_TYPE", "secret-1")]
-)
-def test_unusable_value_is_reported_without_repeating_it(column: str, value: str) -> None:
-    with pytest.raises(ValueError, match="the input has a value") as error:
-        build(ROW | {column: value})
+@pytest.mark.parametrize("code", [-2, -1, 0])
+def test_a_code_that_is_not_a_delay_never_counts_as_months(code: int) -> None:
+    assert build(ROW | {"PAY_0": code})["months_late"].item() == 0
 
+
+@pytest.mark.parametrize(
+    ("changes", "share"),
+    [
+        ({"PAY_AMT1": 40_000}, 1),  # More than the bills
+        ({"BILL_AMT2": -500, "BILL_AMT3": 6_600}, 0.5),  # A credit balance is not a bill.
+        ({"BILL_AMT2": 0, "BILL_AMT3": -500}, None),  # Nothing to pay
+    ],
+)
+def test_share_that_was_paid(changes: dict[str, int], share: float | None) -> None:
+    built = build(ROW | changes)["paid_share"].item()
+
+    assert pd.isna(built) if share is None else built == share
+
+
+def test_unusable_value_is_reported_without_repeating_it() -> None:
+    with pytest.raises(ValueError, match="the input has a value") as error:
+        build(ROW | {"BILL_AMT1": "secret-1"})
+
+    assert "secret-1" not in str(error.value)
+
+
+def test_a_category_is_coded_the_same_for_one_row_and_a_batch(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # No registered feature is a category so far.
+    change = {"name": "status", "dtype": "category", "valid_range": ["late", "ok"], "monotone": 0}
+    registry = load_feature_registry(write_registry(tmp_path, **change))
+    codes = {2: "late", -1: "ok", 5: "secret-1"}
+    monkeypatch.setitem(builder._FORMULAS, "status", lambda raw: raw["PAY_0"].map(codes))
+    rows = pd.DataFrame([ROW, ROW | {"PAY_0": -1}])
+
+    batch = build_features(rows, registry)["status"]
+
+    assert batch.tolist() == ["late", "ok"]
+    pd.testing.assert_series_equal(build_features(rows.tail(1), registry)["status"], batch.tail(1))
+    with pytest.raises(ValueError, match="not in valid_range") as error:
+        build_features(pd.DataFrame([ROW | {"PAY_0": 5}]), registry)
     assert "secret-1" not in str(error.value)
 
 
 def test_application_gives_the_same_features_as_the_raw_row() -> None:
     application = Application.model_validate(
         {
-            "contract_type": "cash",
-            "requested_amount": 12_000,
-            "annuity": 1_500,
-            "income": 30_000,
-            "goods_price": 10_000,
-            "years_employed": 4,
+            "requested_limit": 60_000,
+            "current_limit": 50_000,
+            "latest_bill": 20_000,
+            "previous_bill": 18_000,
+            "earlier_bill": 15_000,
+            "latest_payment": 0,
+            "previous_payment": 3_300,
+            "months_late": 2,
+            "months_late_before": 0,
         }
     )
+    raw = to_raw_columns([application])
 
-    pd.testing.assert_frame_equal(
-        build_features(to_raw_columns([application]), REGISTRY), build(ROW)
-    )
+    assert raw.iloc[0].to_dict() == ROW
+    pd.testing.assert_frame_equal(build_features(raw, REGISTRY), build(ROW))
 
 
 def test_every_allowed_column_is_used() -> None:
     assert set(REGISTRY.allowed_columns) == {c for f in REGISTRY.features for c in f.source}
+
+
+def test_the_limit_is_only_a_yardstick() -> None:
+    # A higher limit goes with fewer defaults, because the bank gave it to people it trusted.
+    for feature in REGISTRY.features:
+        assert feature.source != ("LIMIT_BAL",), feature.name

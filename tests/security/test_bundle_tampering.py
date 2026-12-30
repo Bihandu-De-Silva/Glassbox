@@ -12,7 +12,7 @@ import numpy as np
 import pytest
 
 from glassbox.config import load_feature_registry, load_model_settings
-from glassbox.data.synthetic import generate_applications
+from glassbox.data.synthetic import generate_customers
 from glassbox.features import build_features
 from glassbox.modeling import bundle as bundles
 from glassbox.modeling.bundle import BundleError, Provenance, load_bundle, write_bundle
@@ -20,13 +20,13 @@ from glassbox.modeling.train import TrainingResult, train
 
 CONFIGS = Path(__file__).parents[2] / "configs"
 REGISTRY = load_feature_registry(CONFIGS / "features.yaml")
-APPLICATIONS = generate_applications(rows=3_000, seed=0)
+CUSTOMERS = generate_customers(rows=3_000, seed=0)
 FILES = [*bundles.CONTENT, bundles.MANIFEST]
 
 
 @pytest.fixture(scope="module")
 def trained() -> TrainingResult:
-    return train(APPLICATIONS, REGISTRY, load_model_settings(CONFIGS / "model.yaml"))
+    return train(CUSTOMERS, REGISTRY, load_model_settings(CONFIGS / "model.yaml"))
 
 
 def write(trained: TrainingResult, out: Path) -> Path:
@@ -71,7 +71,7 @@ def rewrite_manifest(folder: Path, change: Callable[[dict[str, Any]], object]) -
 
 
 def test_loaded_bundle_gives_the_same_probabilities(trained: TrainingResult, folder: Path) -> None:
-    features = build_features(APPLICATIONS[list(REGISTRY.allowed_columns)], REGISTRY)
+    features = build_features(CUSTOMERS[list(REGISTRY.allowed_columns)], REGISTRY)
 
     loaded = load_bundle(folder)
 
@@ -85,7 +85,7 @@ def test_loaded_bundle_gives_the_same_probabilities(trained: TrainingResult, fol
 
 
 def test_features_in_another_order_are_refused(folder: Path) -> None:
-    features = build_features(APPLICATIONS[list(REGISTRY.allowed_columns)], REGISTRY)
+    features = build_features(CUSTOMERS[list(REGISTRY.allowed_columns)], REGISTRY)
 
     with pytest.raises(bundles.lgb.basic.LightGBMError):
         load_bundle(folder).model.predict(features[features.columns[::-1]])
@@ -173,7 +173,7 @@ def test_manifest_that_is_not_one_is_refused(folder: Path, content: bytes) -> No
 
 def test_model_and_registry_that_do_not_belong_together_are_refused(folder: Path) -> None:
     path = folder / "features.yaml"
-    path.write_bytes(path.read_bytes().replace(b"name: credit_to_income", b"name: other"))
+    path.write_bytes(path.read_bytes().replace(b"name: limit_use", b"name: other"))
     digest = bundles._sha256(path.read_bytes())
     rewrite_manifest(folder, lambda values: values["files"].update({"features.yaml": digest}))
 

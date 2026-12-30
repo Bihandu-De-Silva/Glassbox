@@ -21,12 +21,9 @@ class ColumnStatus(StrEnum):
 class ReasonGroup(StrEnum):
     """Features that are explained to an applicant together, with one text per group."""
 
-    AFFORDABILITY = "affordability"
-    EMPLOYMENT = "employment"
-    EXTERNAL_SCORE = "external_score"
-    LOAN_STRUCTURE = "loan_structure"
+    CREDIT_USE = "credit_use"
+    PAYMENT_AMOUNT = "payment_amount"
     REPAYMENT_HISTORY = "repayment_history"
-    SHORT_HISTORY = "short_history"
 
 
 class Actionability(StrEnum):

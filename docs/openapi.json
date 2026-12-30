@@ -312,62 +312,87 @@
       },
       "Application": {
         "properties": {
-          "contract_type": {
-            "$ref": "#/components/schemas/ContractType"
-          },
-          "requested_amount": {
+          "requested_limit": {
             "type": "number",
+            "maximum": 1000000000000.0,
             "exclusiveMinimum": 0.0,
-            "title": "Requested Amount"
+            "title": "Requested Limit",
+            "description": "Credit limit asked for"
           },
-          "annuity": {
+          "current_limit": {
             "type": "number",
+            "maximum": 1000000000000.0,
             "exclusiveMinimum": 0.0,
-            "title": "Annuity",
-            "description": "Regular repayment, over the same period as the income"
+            "title": "Current Limit",
+            "description": "Credit limit of the card today"
           },
-          "income": {
+          "latest_bill": {
             "type": "number",
-            "exclusiveMinimum": 0.0,
-            "title": "Income"
+            "maximum": 1000000000000.0,
+            "minimum": -1000000000000.0,
+            "title": "Latest Bill",
+            "description": "Latest monthly bill; negative for a credit balance"
           },
-          "goods_price": {
-            "anyOf": [
-              {
-                "type": "number",
-                "exclusiveMinimum": 0.0
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Goods Price",
-            "description": "Price of the goods being financed, if there are any"
+          "previous_bill": {
+            "type": "number",
+            "maximum": 1000000000000.0,
+            "minimum": -1000000000000.0,
+            "title": "Previous Bill",
+            "description": "Bill of one month earlier"
           },
-          "years_employed": {
-            "anyOf": [
-              {
-                "type": "number",
-                "minimum": 0.0
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Years Employed",
-            "description": "Years in the current job; empty without employment"
+          "earlier_bill": {
+            "type": "number",
+            "maximum": 1000000000000.0,
+            "minimum": -1000000000000.0,
+            "title": "Earlier Bill",
+            "description": "Bill of two months earlier"
+          },
+          "latest_payment": {
+            "type": "number",
+            "maximum": 1000000000000.0,
+            "minimum": 0.0,
+            "title": "Latest Payment",
+            "description": "Paid in the month of the latest bill"
+          },
+          "previous_payment": {
+            "type": "number",
+            "maximum": 1000000000000.0,
+            "minimum": 0.0,
+            "title": "Previous Payment",
+            "description": "Paid in the month before that"
+          },
+          "months_late": {
+            "type": "number",
+            "multipleOf": 1.0,
+            "maximum": 9.0,
+            "minimum": 0.0,
+            "title": "Months Late",
+            "description": "Whole months behind today; 9 means 9 or more"
+          },
+          "months_late_before": {
+            "type": "number",
+            "multipleOf": 1.0,
+            "maximum": 9.0,
+            "minimum": 0.0,
+            "title": "Months Late Before",
+            "description": "The same, one month earlier"
           }
         },
         "additionalProperties": false,
         "type": "object",
         "required": [
-          "contract_type",
-          "requested_amount",
-          "annuity",
-          "income"
+          "requested_limit",
+          "current_limit",
+          "latest_bill",
+          "previous_bill",
+          "earlier_bill",
+          "latest_payment",
+          "previous_payment",
+          "months_late",
+          "months_late_before"
         ],
         "title": "Application",
-        "description": "The financial facts an applicant states.\n\nGender and age have no field here, and unknown fields are rejected, so neither can reach\nthe model through an application. External scores are missing on purpose too: they come from\noutside sources, and an applicant must not be able to supply their own.\n\nOnly what is true of any application is checked here. The ranges the model was validated on\nbelong to the feature registry."
+        "description": "An existing card customer asks for a credit limit, and states how the account was used.\n\nGender and age have no field here, and unknown fields are rejected, so neither can reach\nthe model through an application. Nothing is optional: a missing fact would be scored as if\nit were harmless. Somebody without a bill or a payment in a month states 0.\n\nOnly what is true of any application is checked here. The ranges the model was validated on\nbelong to the feature registry."
       },
       "ApplicationView": {
         "properties": {
@@ -386,14 +411,6 @@
           "status"
         ],
         "title": "ApplicationView"
-      },
-      "ContractType": {
-        "type": "string",
-        "enum": [
-          "cash",
-          "revolving"
-        ],
-        "title": "ContractType"
       },
       "FieldProblem": {
         "properties": {

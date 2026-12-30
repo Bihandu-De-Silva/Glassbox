@@ -15,8 +15,17 @@ from glassbox.ui.settings import UiSettings
 from glassbox.ui.state import Attempt, new_attempt
 from glassbox.ui.text import LANGUAGES, load_text, parse_number, rewrite_number
 
-CONTRACT_TYPES = ("cash", "revolving")
-NUMBERS = ("requested_amount", "goods_price", "annuity", "income", "years_employed")
+NUMBERS = (
+    "requested_limit",
+    "current_limit",
+    "latest_bill",
+    "previous_bill",
+    "earlier_bill",
+    "latest_payment",
+    "previous_payment",
+    "months_late",
+    "months_late_before",
+)
 TABS = ("apply.tab", "status.tab")
 CREDENTIALS = ("reference", "access_code")
 
@@ -81,14 +90,11 @@ def _choose_language() -> tuple[str, dict[str, str]]:
 
 
 def _translate_form(old: str, new: str) -> None:
-    """Keep what is already filled in: 12,000 becomes 12.000, and the chosen option stays."""
+    """Keep what is already filled in: 12,000 becomes 12.000."""
     state = st.session_state
     for name in NUMBERS:
         if name in state:
             state[name] = rewrite_number(state[name], old, new)
-    if "contract_type" in state:
-        # The browser sends the label of the option. Setting the value makes it send the new one.
-        state.contract_type = state.contract_type
 
 
 def _show_form(text: dict[str, str], api_url: str) -> None:
@@ -102,7 +108,7 @@ def _show_form(text: dict[str, str], api_url: str) -> None:
     else:
         _show_fields(problems, text)
     if problems:
-        wrong = [name for name in ("contract_type", *NUMBERS) if name in problems]
+        wrong = [name for name in NUMBERS if name in problems]
         st.error("\n- ".join([text["apply.refused"], *(text[f"fields.{n}.label"] for n in wrong)]))
     if state.get("not_saved"):
         st.error(text["apply.not_saved"])
@@ -123,16 +129,6 @@ def _show_form(text: dict[str, str], api_url: str) -> None:
 def _show_fields(problems: Mapping[str, str], text: dict[str, str]) -> None:
     # Not disabled while sending: Streamlit empties a disabled field.
     st.write(text["apply.intro"])
-    st.radio(
-        text["fields.contract_type.label"],
-        CONTRACT_TYPES,
-        index=None,
-        format_func=lambda name: text[f"fields.contract_type.{name}"],
-        captions=[text[f"fields.contract_type.{name}_hint"] for name in CONTRACT_TYPES],
-        key="contract_type",
-        persist_state="page",
-    )
-    _show_problem("contract_type", problems, text)
     for name in NUMBERS:
         _show_input(name, problems, text, max_chars=20)
 
@@ -152,8 +148,6 @@ def _read_form() -> dict[str, Any]:
     """Leave out what is empty. The service decides what is required and what is wrong."""
     state = st.session_state
     application: dict[str, Any] = {}
-    if state.contract_type is not None:
-        application["contract_type"] = state.contract_type
     for name in NUMBERS:
         if state[name].strip():
             application[name] = parse_number(state[name], state.shown_language)
@@ -178,7 +172,7 @@ def _finish_sending(
 
 def _show_receipt(receipt: client.Receipt, text: dict[str, str]) -> None:
     state = st.session_state
-    for name in ("contract_type", *NUMBERS):
+    for name in NUMBERS:
         state.pop(name, None)  # The answers are stored, so the page forgets them.
     st.header(text["receipt.heading"])
     _show_outcome(receipt.status, text)

@@ -33,7 +33,7 @@ from glassbox.api import create_app
 from glassbox.audit import verify
 from glassbox.cli import app as command_line
 from glassbox.config import ConfigError
-from glassbox.domain import Application, CaseState, Lane
+from glassbox.domain import Application, CaseState, Lane, ScoreFlag
 from glassbox.modeling.bundle import BundleError, CreditModel
 from glassbox.store import SqlAuditLog, get_application, get_decision
 
@@ -88,7 +88,7 @@ def test_application_is_decided_and_recorded(
         assert decision is not None
         assert (decision.lane, decision.state) == (lane, state)
         assert decision.score.bundle_id == bundle.name
-        assert decision.policy_version == "provisional-1"
+        assert decision.policy_version == "provisional-2"
         log = SqlAuditLog(session)
         assert verify(log, SecretStr(AUDIT_KEY)).broken is None
         ((_, event),) = log.events()
@@ -96,11 +96,23 @@ def test_application_is_decided_and_recorded(
     assert (event.type, event.decision_id) == ("decision_recorded", decision.id)
 
 
-def test_facts_that_were_not_stated_are_accepted(client: TestClient, engine: Engine) -> None:
-    optional = ("goods_price", "years_employed")
-    body = {name: value for name, value in LOW_RISK.items() if name not in optional}
+def test_only_a_person_can_approve_a_large_raise(client: TestClient, engine: Engine) -> None:
+    at_the_limit = submit(client, LOW_RISK | {"requested_limit": 75_000}).json()
+    above = submit(client, LOW_RISK | {"requested_limit": 75_001}).json()
 
-    assert submit(client, body).status_code == 201
+    assert (at_the_limit["status"], above["status"]) == ("approved", "in_review")
+    with Session(engine) as session:
+        decisions = [get_decision(session, answer["reference"]) for answer in (at_the_limit, above)]
+    assert decisions[0]
+    assert decisions[1]
+    assert decisions[0].score.probability == decisions[1].score.probability
+    assert decisions[1].score.flags == {ScoreFlag.LARGE_RAISE}
+
+
+def test_an_account_without_any_bill_is_scored(client: TestClient, engine: Engine) -> None:
+    unused = {name: 0 for name in LOW_RISK if "bill" in name or "payment" in name}
+
+    assert submit(client, LOW_RISK | unused).status_code == 201
     assert counts(engine) == rows(1)
 
 
@@ -136,6 +148,8 @@ def test_a_reference_that_is_taken_is_replaced(
 
 # Invalid input
 
+OF_THE_LATEST_BILL = {"latest_bill", "earlier_bill", "current_limit"}
+
 
 @pytest.fixture
 def scoring_fails_the_test(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -149,22 +163,18 @@ def scoring_fails_the_test(monkeypatch: pytest.MonkeyPatch) -> None:
 @pytest.mark.parametrize(
     ("changes", "code", "fields"),
     [
-        ({"income": None}, "float_type", {"income"}),
-        ({"income": 0}, "greater_than", {"income"}),
-        ({"income": True}, "float_type", {"income"}),
-        ({"income": "61234.56"}, "float_type", {"income"}),
-        ({"contract_type": "mortgage"}, "enum", {"contract_type"}),
-        ({"years_employed": -1}, "greater_than_equal", {"years_employed"}),
+        ({"latest_bill": None}, "float_type", {"latest_bill"}),
+        ({"current_limit": 0}, "greater_than", {"current_limit"}),
+        ({"latest_bill": True}, "float_type", {"latest_bill"}),
+        ({"latest_bill": "48123.45"}, "float_type", {"latest_bill"}),
+        ({"months_late": 1.5}, "multiple_of", {"months_late"}),
+        ({"months_late": 10}, "less_than_equal", {"months_late"}),
+        ({"latest_payment": -1}, "greater_than_equal", {"latest_payment"}),
         ({"gender": "F"}, "extra_forbidden", {"gender"}),
         ({"\ud800": 1}, "string_unicode", {"body"}),  # Text that UTF-8 cannot express
-        ({"years_employed": 60.01}, "out_of_range", {"years_employed"}),
-        ({"annuity": 400_000 * 5.01}, "out_of_range", {"annuity", "income"}),
-        # Too large for a number, which must not pass as a value that was not stated
-        (
-            {"requested_amount": 1e300, "goods_price": 1e-300},
-            "out_of_range",
-            {"requested_amount", "goods_price", "income"},
-        ),
+        ({"latest_bill": -50_000 * 10.01}, "out_of_range", {"latest_bill", "current_limit"}),
+        # Too large for a number, which must not pass as a value that is missing
+        ({"current_limit": 1e-308}, "out_of_range", OF_THE_LATEST_BILL),
     ],
 )
 def test_invalid_field_is_named_and_nothing_is_scored_or_stored(
@@ -179,7 +189,9 @@ def test_invalid_field_is_named_and_nothing_is_scored_or_stored(
 
 
 @pytest.mark.usefixtures("scoring_fails_the_test")
-@pytest.mark.parametrize("content", ["{", "[]", "", '{"income": NaN}', '{"income": 1e999}'])
+@pytest.mark.parametrize(
+    "content", ["{", "[]", "", '{"months_late": NaN}', '{"months_late": 1e999}']
+)
 def test_unusable_body_is_refused(client: TestClient, engine: Engine, content: str) -> None:
     headers = {"Idempotency-Key": str(uuid4()), "Content-Type": "application/json"}
     response = client.post("/v1/applications", content=content, headers=headers)
@@ -209,7 +221,7 @@ def test_random_idempotency_key_is_required(
 def test_same_key_and_body_give_the_same_result(client: TestClient, engine: Engine) -> None:
     key = str(uuid4())
     first = submit(client, LOW_RISK, key)
-    second = submit(client, LOW_RISK | {"income": 400_000.0}, key.upper())
+    second = submit(client, LOW_RISK | {"current_limit": 50_000.0}, key.upper())
 
     assert (first.status_code, second.status_code) == (201, 201)
     assert second.json() == first.json()
@@ -231,7 +243,7 @@ def test_same_key_with_another_body_is_a_conflict(client: TestClient, engine: En
     answer = submit(client, LOW_RISK, key).json()
 
     problem = assert_problem(
-        submit(client, LOW_RISK | {"income": 400_001}, key), 409, "idempotency_key_reused"
+        submit(client, LOW_RISK | {"current_limit": 50_001}, key), 409, "idempotency_key_reused"
     )
     assert answer["reference"] not in json.dumps(problem)
     assert counts(engine) == rows(1)
@@ -332,11 +344,11 @@ def test_logs_and_errors_do_not_repeat_what_was_submitted(
     with pytest.MonkeyPatch.context() as patch:
         refuse_in_database(engine, patch)
         failed = submit(client, HIGH_RISK)
-    invalid = submit(client, HIGH_RISK | {"income": "61234.56"})
+    invalid = submit(client, HIGH_RISK | {"latest_bill": "48123.45"})
 
     assert "refused" in caplog.text
     for output in (caplog.text, failed.text, invalid.text):
-        assert "61234" not in output
+        assert "48123" not in output
 
 
 @pytest.mark.parametrize(

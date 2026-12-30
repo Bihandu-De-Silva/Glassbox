@@ -6,45 +6,49 @@ import numpy as np
 import pandas as pd
 
 from glassbox.config import Feature, FeatureRegistry
-from glassbox.domain import Application, ContractType
+from glassbox.domain import Application
 
-DAYS_PER_YEAR = 365.25
-MISSING_TEXT = ["XNA", "XAP"]  # How the source data writes a missing category
-RAW_CONTRACT_TYPE = {
-    ContractType.CASH: "Cash loans",
-    ContractType.REVOLVING: "Revolving loans",
-}
+_LARGEST = float(np.finfo("float64").max)
 # Which field of an application each raw column comes from
 FIELD_OF_COLUMN = {
-    "AMT_INCOME_TOTAL": "income",
-    "AMT_CREDIT": "requested_amount",
-    "AMT_ANNUITY": "annuity",
-    "AMT_GOODS_PRICE": "goods_price",
-    "DAYS_EMPLOYED": "years_employed",
-    "NAME_CONTRACT_TYPE": "contract_type",
+    "LIMIT_BAL": "current_limit",
+    "PAY_0": "months_late",
+    "PAY_2": "months_late_before",
+    "BILL_AMT1": "latest_bill",
+    "BILL_AMT2": "previous_bill",
+    "BILL_AMT3": "earlier_bill",
+    "PAY_AMT1": "latest_payment",
+    "PAY_AMT2": "previous_payment",
 }
+ON_TIME = -1  # How the source data marks an account that is not behind
 
 
 def _ratio(numerator: pd.Series, denominator: pd.Series) -> pd.Series:
-    """Divide, and give a missing value where the result would mean nothing."""
-    ratio = numerator / denominator.where(denominator > 0)
-    return ratio.where(np.isfinite(ratio))
+    """Divide. A result that would mean nothing is missing, and none is infinite."""
+    return (numerator / denominator.where(denominator > 0)).clip(-_LARGEST, _LARGEST)
 
 
-def _years_employed(raw: pd.DataFrame) -> pd.Series:
-    # Days count backwards from the application, so they are never positive. The marker for "no
-    # employment record", 365243, is.
-    days = raw["DAYS_EMPLOYED"]
-    return days.where(days <= 0).abs() / DAYS_PER_YEAR
+def _months_late(status: pd.Series) -> pd.Series:
+    # -1 means paid on time. The source does not explain -2 and 0, and they are not delays either.
+    # What sets them apart stays in the raw column.
+    return status.clip(lower=0)
+
+
+def _paid_share(raw: pd.DataFrame) -> pd.Series:
+    # A payment answers the bill of the month before. Paying more than the bill counts as all of
+    # it, and a credit balance is not a bill. Without any bill, there is no share.
+    paid = raw["PAY_AMT1"] + raw["PAY_AMT2"]
+    due = raw["BILL_AMT2"].clip(lower=0) + raw["BILL_AMT3"].clip(lower=0)
+    return _ratio(paid, due).clip(upper=1)
 
 
 # A formula receives only the columns its feature declares as source.
 _FORMULAS: dict[str, Callable[[pd.DataFrame], pd.Series]] = {
-    "credit_to_income": lambda raw: _ratio(raw["AMT_CREDIT"], raw["AMT_INCOME_TOTAL"]),
-    "annuity_to_income": lambda raw: _ratio(raw["AMT_ANNUITY"], raw["AMT_INCOME_TOTAL"]),
-    "credit_to_goods_price": lambda raw: _ratio(raw["AMT_CREDIT"], raw["AMT_GOODS_PRICE"]),
-    "years_employed": _years_employed,
-    "contract_type": lambda raw: raw["NAME_CONTRACT_TYPE"],
+    "months_late": lambda raw: _months_late(raw["PAY_0"]),
+    "months_late_before": lambda raw: _months_late(raw["PAY_2"]),
+    "limit_use": lambda raw: _ratio(raw["BILL_AMT1"], raw["LIMIT_BAL"]),
+    "bill_change": lambda raw: _ratio(raw["BILL_AMT1"] - raw["BILL_AMT3"], raw["LIMIT_BAL"]),
+    "paid_share": _paid_share,
 }
 
 
@@ -69,7 +73,6 @@ def _build(raw: pd.DataFrame, feature: Feature) -> pd.Series:
     source = raw[list(feature.source)]
     if feature.dtype == "category":
         values = _FORMULAS[feature.name](source)
-        values = values.mask(values.isin(MISSING_TEXT))
         if not values.dropna().isin(feature.valid_range).all():
             raise ValueError(f"{feature.name}: the input has a value that is not in valid_range")
         # Listing the categories gives one row the same coding as a whole batch.
@@ -87,18 +90,12 @@ def _as_float(column: pd.Series) -> pd.Series:
 
 def to_raw_columns(applications: Iterable[Application]) -> pd.DataFrame:
     """Express applications in the columns of the training data, so both use one builder."""
-    return pd.DataFrame(
+    raw = pd.DataFrame(
         [
-            {
-                "AMT_INCOME_TOTAL": application.income,
-                "AMT_CREDIT": application.requested_amount,
-                "AMT_ANNUITY": application.annuity,
-                "AMT_GOODS_PRICE": application.goods_price,
-                "DAYS_EMPLOYED": None
-                if application.years_employed is None
-                else -application.years_employed * DAYS_PER_YEAR,
-                "NAME_CONTRACT_TYPE": RAW_CONTRACT_TYPE[application.contract_type],
-            }
+            {column: getattr(application, field) for column, field in FIELD_OF_COLUMN.items()}
             for application in applications
         ]
     )
+    for column in ("PAY_0", "PAY_2"):
+        raw[column] = raw[column].where(raw[column] > 0, ON_TIME)
+    return raw

@@ -18,10 +18,15 @@ from glassbox.domain import (
 )
 
 APPLICATION = {
-    "contract_type": "cash",
-    "requested_amount": 12_000,
-    "annuity": 1_100,
-    "income": 30_000,
+    "requested_limit": 60_000,
+    "current_limit": 50_000,
+    "latest_bill": 12_000,
+    "previous_bill": 11_500,
+    "earlier_bill": 10_800,
+    "latest_payment": 3_000,
+    "previous_payment": 2_500,
+    "months_late": 0,
+    "months_late_before": 0,
 }
 
 
@@ -38,18 +43,17 @@ def make_decision(**changes: Any) -> Decision:
     return Decision.model_validate(values | changes)
 
 
-def test_application_accepts_a_job_that_starts_today() -> None:
-    assert Application.model_validate(APPLICATION | {"years_employed": 0}).years_employed == 0
+def test_application_accepts_a_credit_balance() -> None:
+    assert Application.model_validate(APPLICATION | {"latest_bill": -80}).latest_bill == -80
 
 
-def test_application_accepts_missing_optional_facts() -> None:
-    application = Application.model_validate(APPLICATION)
+@pytest.mark.parametrize("field", APPLICATION)
+def test_application_needs_every_fact(field: str) -> None:
+    with pytest.raises(ValidationError, match="Field required"):
+        Application.model_validate({k: v for k, v in APPLICATION.items() if k != field})
 
-    assert application.goods_price is None
-    assert application.years_employed is None
 
-
-@pytest.mark.parametrize("field", ["gender", "age", "CODE_GENDER", "DAYS_BIRTH", "external_score"])
+@pytest.mark.parametrize("field", ["gender", "age", "SEX", "AGE", "external_score"])
 def test_application_rejects_fields_the_model_must_not_see(field: str) -> None:
     with pytest.raises(ValidationError, match="Extra inputs are not permitted"):
         Application.model_validate(APPLICATION | {field: 1})
@@ -58,15 +62,16 @@ def test_application_rejects_fields_the_model_must_not_see(field: str) -> None:
 @pytest.mark.parametrize(
     ("field", "value"),
     [
-        ("requested_amount", 0),
-        ("annuity", 0),
-        ("income", 0),
-        ("goods_price", 0),
-        ("annuity", -1),
-        ("income", float("nan")),
-        ("goods_price", float("inf")),
-        ("years_employed", -0.5),
-        ("contract_type", "lease"),
+        ("requested_limit", 0),
+        ("current_limit", 0),
+        ("current_limit", 1e13),
+        ("latest_payment", -1),
+        ("latest_bill", float("nan")),
+        ("previous_bill", float("inf")),
+        ("latest_bill", True),
+        ("months_late", -1),
+        ("months_late", 10),
+        ("months_late_before", 0.5),
     ],
 )
 def test_application_rejects_impossible_values(field: str, value: object) -> None:
@@ -78,7 +83,7 @@ def test_application_rejects_impossible_values(field: str, value: object) -> Non
 
 def test_error_text_does_not_repeat_personal_data() -> None:
     with pytest.raises(ValidationError) as error:
-        Application.model_validate(APPLICATION | {"income": -48_213})
+        Application.model_validate(APPLICATION | {"current_limit": -48_213})
 
     assert "48213" not in str(error.value)
 
@@ -97,7 +102,11 @@ def test_score_accepts_both_ends_of_the_range(probability: float) -> None:
 def test_score_serialises_flags_in_a_stable_order() -> None:
     score = Score(probability=0.1, bundle_id="b", flags=frozenset(ScoreFlag))
 
-    assert score.model_dump(mode="json")["flags"] == ["data_quality", "out_of_distribution"]
+    assert score.model_dump(mode="json")["flags"] == [
+        "data_quality",
+        "large_raise",
+        "out_of_distribution",
+    ]
 
 
 @pytest.mark.parametrize(
@@ -159,8 +168,8 @@ def test_decision_survives_a_round_trip_through_json() -> None:
 
 def test_counterfactual_uses_the_public_format() -> None:
     changes = {
-        "requested_amount": {"from": 12_000, "to": 8_500},
-        "term_months": {"from": 24, "to": 36},
+        "latest_payment": {"from": 500, "to": 2_500},
+        "months_late": {"from": 1, "to": 0},
     }
 
     counterfactual = Counterfactual.model_validate(changes)
@@ -172,11 +181,12 @@ def test_counterfactual_uses_the_public_format() -> None:
     "changes",
     [
         {},
-        {"requested_amount": {"from": 8_500, "to": 12_000}},
-        {"requested_amount": {"from": 8_500, "to": 8_500}},
-        {"term_months": {"from": 24, "to": 24}},
-        {"term_months": {"from": 24, "to": 24.5}},
-        {"income": {"from": 30_000, "to": 40_000}},
+        {"latest_payment": {"from": 2_500, "to": 500}},
+        {"latest_payment": {"from": 500, "to": 500}},
+        {"months_late": {"from": 1, "to": 2}},
+        {"months_late": {"from": 1, "to": 0.5}},
+        {"current_limit": {"from": 50_000, "to": 80_000}},
+        {"requested_limit": {"from": 60_000, "to": 40_000}},
     ],
 )
 def test_counterfactual_rejects_what_an_applicant_cannot_use(changes: dict[str, Any]) -> None:

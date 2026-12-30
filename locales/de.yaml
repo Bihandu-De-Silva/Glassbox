@@ -2,16 +2,16 @@
 
 page:
   title: Glassbox Credit
-  intro: Hier können Sie einen Kredit beantragen oder den Stand Ihres Antrags ansehen.
+  intro: Hier können Sie einen neuen Kreditrahmen für Ihre Kreditkarte beantragen oder den Stand Ihres Antrags ansehen.
   language: Language / Sprache
   language_name: Deutsch
-  demo_banner: Demo, synthetische Daten. Hier gibt es keine echten Kredite. Bitte geben Sie nur erfundene Angaben ein.
+  demo_banner: Demo, synthetische Daten. Hier gibt es keine echten Kreditkarten. Bitte geben Sie nur erfundene Angaben ein.
 
 apply:
   tab: Beantragen
-  heading: Kredit beantragen
+  heading: Neuen Kreditrahmen beantragen
   intro: >-
-    Bitte antworten Sie anhand Ihrer Unterlagen. Alle Beträge müssen in derselben Währung sein.
+    Bitte antworten Sie anhand Ihrer letzten drei Kartenrechnungen. Alle Beträge müssen in derselben Währung sein.
     Wir lehnen Ihren Antrag nie ab, ohne dass ein Mensch ihn angesehen hat.
   submit: Antrag senden
   retry: Denselben Antrag noch einmal senden
@@ -26,27 +26,33 @@ apply:
     Er wird nicht doppelt gespeichert.
 
 fields:
-  contract_type:
-    label: Welche Art von Kredit brauchen Sie?
-    cash: Ein fester Betrag
-    cash_hint: Sie erhalten den ganzen Betrag auf einmal und zahlen ihn in regelmäßigen Raten zurück.
-    revolving: Ein Kreditrahmen
-    revolving_hint: Sie nehmen Geld, wenn Sie es brauchen, bis zu einer Obergrenze.
-  requested_amount:
-    label: Wie viel Geld möchten Sie leihen?
-    hint: "Gesamter Betrag. Beispiel: 12.000"
-  goods_price:
-    label: Preis der Sache, die Sie kaufen möchten (freiwillig)
-    hint: "Lassen Sie das Feld leer, wenn Sie nichts Bestimmtes kaufen. Beispiel: 11.500"
-  annuity:
-    label: Wie viel würden Sie pro Jahr zurückzahlen?
-    hint: "Betrag pro Jahr, also 12 Monatsraten. Beispiel: 2.400"
-  income:
-    label: Wie hoch ist Ihr Einkommen pro Jahr?
-    hint: "Betrag pro Jahr, also 12 Monatseinkommen. Beispiel: 36.000"
-  years_employed:
-    label: Wie lange haben Sie Ihre jetzige Arbeit? (freiwillig)
-    hint: "Anzahl der Jahre. Lassen Sie das Feld leer, wenn Sie gerade keine Arbeit haben. Beispiel: 2,5"
+  requested_limit:
+    label: Welchen Kreditrahmen möchten Sie haben?
+    hint: "Der ganze neue Rahmen, nicht nur die Erhöhung. Beispiel: 60.000"
+  current_limit:
+    label: Wie hoch ist Ihr Kreditrahmen jetzt?
+    hint: "Beispiel: 50.000"
+  latest_bill:
+    label: Wie hoch war Ihre letzte Monatsrechnung?
+    hint: "Der ganze Betrag der Rechnung. Geben Sie 0 ein, wenn es keine gab, und ein Minus davor, wenn Sie ein Guthaben hatten. Beispiel: 12.000"
+  previous_bill:
+    label: Wie hoch war die Rechnung einen Monat davor?
+    hint: "Beispiel: 11.500"
+  earlier_bill:
+    label: Wie hoch war die Rechnung zwei Monate davor?
+    hint: "Beispiel: 10.800"
+  latest_payment:
+    label: Wie viel haben Sie im Monat der letzten Rechnung gezahlt?
+    hint: "Geben Sie 0 ein, wenn Sie nichts gezahlt haben. Beispiel: 3.000"
+  previous_payment:
+    label: Wie viel haben Sie im Monat davor gezahlt?
+    hint: "Geben Sie 0 ein, wenn Sie nichts gezahlt haben. Beispiel: 2.500"
+  months_late:
+    label: Mit wie vielen Monaten sind Sie jetzt im Rückstand?
+    hint: "Ganze Monate. Geben Sie 0 ein, wenn Sie nicht im Rückstand sind, und 9 für neun Monate oder mehr. Beispiel: 0"
+  months_late_before:
+    label: Mit wie vielen Monaten waren Sie vor einem Monat im Rückstand?
+    hint: "Ganze Monate, wie oben. Beispiel: 0"
   reference:
     label: Antragsnummer
     hint: "Beispiel: GBX-7K2M-9QPD"
@@ -57,10 +63,11 @@ fields:
 # Die Namen sind die Codes, die der Dienst für ein Feld sendet.
 problems:
   missing: Bitte geben Sie hier etwas an.
-  enum: Bitte wählen Sie eine der Möglichkeiten.
   float_type: Bitte geben Sie eine Zahl ein, zum Beispiel 12.000 oder 12000,50.
   greater_than: Bitte geben Sie eine Zahl über null ein.
   greater_than_equal: Bitte geben Sie null oder eine Zahl darüber ein.
+  less_than_equal: Diese Zahl ist zu hoch. Bitte prüfen Sie, ob Sie sich vertippt haben.
+  multiple_of: Bitte geben Sie eine ganze Zahl ein.
   out_of_range: >-
     Diese Angabe passt wohl nicht zu Ihren anderen Angaben oder ist ungewöhnlich hoch.
     Bitte prüfen Sie, ob Sie sich vertippt haben.

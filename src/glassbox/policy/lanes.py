@@ -1,7 +1,7 @@
 """From probability to lane: spec section 7.1."""
 
 from glassbox.config import PolicySettings
-from glassbox.domain import Lane, ScoreFlag
+from glassbox.domain import Application, Lane, ScoreFlag
 
 
 def decide(probability: float, flags: frozenset[ScoreFlag], settings: PolicySettings) -> Lane:
@@ -19,3 +19,15 @@ def decide(probability: float, flags: frozenset[ScoreFlag], settings: PolicySett
     if probability >= settings.t_low or flags:
         return Lane.BORDERLINE
     return Lane.AUTO_APPROVE
+
+
+def flag_request(application: Application, settings: PolicySettings) -> frozenset[ScoreFlag]:
+    """Flag a request that the score says nothing about.
+
+    The model sees how the account was used under its present limit. The data cannot show what
+    would happen under a much higher one.
+    """
+    highest = application.current_limit * (1 + settings.max_auto_raise)
+    if application.requested_limit > highest:
+        return frozenset({ScoreFlag.LARGE_RAISE})
+    return frozenset()

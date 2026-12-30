@@ -6,7 +6,7 @@
 
 **A consumer credit-decision system in which every decision can be explained, challenged, audited and reproduced.**
 
-Glassbox Credit estimates the probability that an applicant will have payment difficulties, turns it into a recommendation through an explicit policy, sends uncertain and negative cases to a person, and explains the outcome in English or German. It is designed around the EU AI Act's requirements for high-risk systems.
+Glassbox Credit estimates the probability that a card customer who asks for a new limit will default, turns it into a recommendation through an explicit policy, sends uncertain and negative cases to a person, and explains the outcome in English or German. It is designed around the EU AI Act's requirements for high-risk systems.
 
 > **Status: walking skeleton built (milestone M1).** One command starts a thin version of the whole system on synthetic data: apply in the browser, get a decision, and have it recorded in the audit log. There are no explanations, no review by an officer and no result on real data yet. [What exists today](#what-exists-today) separates what is built from what is planned.
 
@@ -68,14 +68,14 @@ When something fails, it fails **towards a person, never towards an automatic ou
 
 | Area | State |
 |---|---|
-| Specification and 17 architecture decision records | ✅ Written |
+| Specification and 18 architecture decision records | ✅ Written |
 | Locked Python 3.12 environment, split into dependency groups | ✅ Works |
 | Module boundaries, enforced by import-linter and tested with planted violations | ✅ Works |
 | Linting, type checks, tests, secret and dependency scans in one command | ✅ Works |
 | Git hooks that block data files and secrets | ✅ Works |
 | Domain types that refuse a decline without a reviewer, and typed settings | ✅ Works |
 | Feature registry that denies by default, and one builder for training and service | ✅ Works, with five features |
-| Synthetic applications from the command line | ✅ Works |
+| Synthetic card customers from the command line | ✅ Works |
 | Small calibrated model, in a bundle that is refused after any change | ✅ Works, on synthetic data only |
 | Policy that can approve or propose a decline, but never decline | ✅ Works, with placeholder thresholds |
 | Database that refuses a decline without a reviewer and a change to an audit event | ✅ Works |
@@ -129,14 +129,20 @@ cd Glassbox
 uv run glassbox demo
 ```
 
-The first start installs the environment and trains a small model. When the command prints an address, normally `http://127.0.0.1:8501`, open it and apply. The form still asks for the fields of the dataset the project was first designed for; [Data](#data) explains the change. These two examples end differently:
+The first start installs the environment and trains a small model. When the command prints an address, normally `http://127.0.0.1:8501`, open it and apply. You are a card customer who asks for a new credit limit. These two examples end differently:
 
-| | Kind of loan | Loan amount | Price of the goods | Repayment per year | Income per year | Years in the job | Result |
-|---|---|---|---|---|---|---|---|
-| Low risk | One fixed amount | 50000 | 50000 | 4000 | 400000 | 20 | Approved |
-| High risk | One fixed amount | 1500000 | 900000 | 90000 | 61000 | 0.1 | A person decides |
+| | Low risk | High risk |
+|---|---|---|
+| Limit you would like | 60000 | 60000 |
+| Limit now | 50000 | 50000 |
+| Latest bill, one month earlier, two months earlier | 5000, 4500, 4000 | 48000, 46000, 44000 |
+| Paid in the latest month, in the month before | 4500, 4000 | 0, 500 |
+| Months behind now, one month ago | 0, 0 | 2, 1 |
+| **Result** | **Approved** | **A person decides** |
 
-Ctrl+C stops everything. The demo keeps its own key, model and database in `data/demo/`, which Git ignores, and never touches your `.env` file, your bundles or your database. The next start uses them again, so earlier applications are still there. Delete `data/demo/` to start afresh, for example after changing a file in `configs/`. If another program uses port 8000 or 8501, the demo takes a free one and prints it.
+A request of more than 75000 goes to a person in both cases, because the score says nothing about a much higher limit ([ADR-018](docs/adr/018-card-customer-asks-for-a-limit.md)).
+
+Ctrl+C stops everything. The demo keeps its own key, model and database in `data/demo/`, which Git ignores, and never touches your `.env` file, your bundles or your database. The next start uses them again, so earlier applications are still there. Delete `data/demo/` to start afresh, for example after changing a file in `configs/` or updating the code. If another program uses port 8000 or 8501, the demo takes a free one and prints it.
 
 ### Set up for development
 
@@ -163,7 +169,7 @@ uv run lint-imports
 uv run pytest --cov
 ```
 
-To generate synthetic applications in `data/synthetic/`, which Git ignores:
+To generate synthetic card customers in `data/synthetic/`, which Git ignores:
 
 ```bash
 uv run glassbox data synth --rows 10000 --seed 0
@@ -245,7 +251,7 @@ These are locked and installable now. Apart from the quality tools, they come in
 
 The project uses [Default of Credit Card Clients](https://archive.ics.uci.edu/dataset/350/default+of+credit+card+clients) from the UCI Machine Learning Repository: 30,000 credit card customers of a bank in Taiwan in 2005, of whom 22.1% defaulted in the following month. Its licence allows publishing results and a trained model with credit to the source. It replaced the Home Credit competition data, whose rules did not appear to cover this project ([ADR-017](docs/adr/017-default-of-credit-card-clients.md)).
 
-**What this means today:** no model has been trained on this data yet. The code of milestone M1 runs on synthetic data and still has the columns of Home Credit. Moving it to the new columns is the next step.
+**What this means today:** no model has been trained on this data yet. The code uses its columns, on synthetic data.
 
 The data is **not** in this repository, because it describes real people, and hooks stop it from being added by accident. [data/README.md](data/README.md) shows how to download it without an account. Tests, CI and the default demo use synthetic data.
 

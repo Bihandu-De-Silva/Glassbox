@@ -2,8 +2,11 @@
 # Margin and loss are illustrative assumptions, not facts about any lender.
 # The thresholds are placeholders on either side of break-even (0.182) until M3 derives them
 # from the policy split, so that about 10% of cases land between them.
-version: provisional-1
+version: provisional-2
 margin: 0.10
 loss_given_default: 0.45
 t_low: 0.15
 t_high: 0.22
+# The model scores how the account was used, not the limit asked for. Only a request of up to 50%
+# above the present limit can therefore be approved without a person. Also an assumption.
+max_auto_raise: 0.5

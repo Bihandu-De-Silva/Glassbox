@@ -13,7 +13,7 @@ from sqlalchemy import Engine
 
 from glassbox.api import create_app
 from glassbox.config import load_feature_registry, load_model_settings
-from glassbox.data.synthetic import generate_applications
+from glassbox.data.synthetic import generate_customers
 from glassbox.modeling.bundle import Provenance, write_bundle
 from glassbox.modeling.train import train
 from glassbox.store import create_database_engine
@@ -22,8 +22,8 @@ from glassbox.store import create_database_engine
 @pytest.fixture(scope="session")
 def bundle(tmp_path_factory: pytest.TempPathFactory) -> Path:
     registry = load_feature_registry(CONFIGS / "features.yaml")
-    applications = generate_applications(rows=3_000, seed=0)
-    trained = train(applications, registry, load_model_settings(CONFIGS / "model.yaml"))
+    customers = generate_customers(rows=3_000, seed=0)
+    trained = train(customers, registry, load_model_settings(CONFIGS / "model.yaml"))
     return write_bundle(
         tmp_path_factory.mktemp("bundles"),
         model=trained.model,

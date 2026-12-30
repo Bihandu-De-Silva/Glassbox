@@ -76,7 +76,7 @@ These are out of scope for v1. Do not build them, even if they look easy.
 - Real lending, real applicants or real personal data
 - Any claim of legal compliance. The wording is always "designed around" or "aligned with"
 - The best possible score on the dataset. Section 5.4 removes predictive features on purpose
-- Pricing, credit limits, fraud detection, affordability checks or identity verification
+- Pricing, choosing a credit limit, fraud detection, affordability checks or identity verification
 - Microservices, Kubernetes, feature stores, message brokers or streaming
 - Deep learning, or a chatbot that discusses decisions
 - Automatic retraining
@@ -327,7 +327,7 @@ Each raw column has a status in `configs/features.yaml`. **A column not listed t
 | **Denied: direct proxy** | `MARRIAGE` | Reveals the family situation |
 | **Denied unless argued in an ADR** | `EDUCATION` | Some financial signal, strong social proxy |
 | **Denied: no financial meaning** | `ID` | Only identifies a row |
-| **Allowed** | `LIMIT_BAL`, `PAY_*`, `BILL_AMT*`, `PAY_AMT*` | Financially relevant and explainable. How `LIMIT_BAL` may be used depends on Q7 |
+| **Allowed** | `LIMIT_BAL`, `PAY_*`, `BILL_AMT*`, `PAY_AMT*` | Financially relevant and explainable. `LIMIT_BAL` is only the yardstick for bills and payments, never a feature by itself (ADR-018) |
 
 Aim for **at most 40 model features**. A registry entry looks like this:
 
@@ -335,16 +335,16 @@ Aim for **at most 40 model features**. A registry entry looks like this:
 - name: limit_use
   source: [BILL_AMT1, LIMIT_BAL]
   dtype: float
-  valid_range: [-2, 10]    # example only; M2 checks the range on the data
+  valid_range: [-10, 20]
   monotone: 1              # higher value never lowers predicted risk
   reason_group: credit_use
   actionable: derived      # moves only when its raw inputs move
-  rationale: Share of the credit limit in use
+  rationale: Share of the present credit limit in use
 ```
 
 Removing a feature does not remove bias: other features may still carry the signal. The audit in section 9 is therefore required even though gender and age are excluded.
 
-**The code is not there yet.** The generator, the registry, the builder, the application form and the API of M1 still use the columns of Home Credit, on synthetic data only. Moving them to the columns above is the first step after the decision on Q7.
+**What an application is.** An existing card customer asks for a credit limit and states the present limit, the last three bills, the last two payments, and the months behind now and one month ago. No feature is an amount of money, so the currency does not matter. The limit asked for is not a model input; section 7.1 says what it does.
 
 ### 5.5 Splits
 
@@ -370,7 +370,7 @@ Each of the small splits has about 3,000 rows, so intervals are wide and small g
 
 ### 5.7 Synthetic data
 
-`glassbox data synth` creates fake data with the same schema. It is written from public knowledge of the schema and is **not** fitted to the real rows. It serves:
+`glassbox data synth` creates fake data with the same columns and file format. It is written from public knowledge of the schema and is **not** fitted to the real rows. It serves:
 
 - **Tests and CI,** which never need the real data
 - **The default demo,** so that G6 holds
@@ -456,6 +456,8 @@ About 22% of the customers in the data defaulted, so the average case lies above
 | `BORDERLINE` | `t_low` ≤ p < `t_high`, or any flag with p < `t_high` | Full human review |
 | `DECLINE_PROPOSED` | p ≥ `t_high` | A person confirms or overturns |
 
+The model scores how the account was used, not the limit asked for. A request of more than `max_auto_raise` above the present limit, 50% for now, is therefore flagged `large_raise` and goes to a person (ADR-018).
+
 A flagged case with p ≥ `t_high` stays in `DECLINE_PROPOSED`. A person decides in both lanes, and this one does not hide the high risk. A missing or invalid probability is an error and never leads to a lane.
 
 `t_low` and `t_high` sit either side of `break_even`, or on it. The band is widened until the borderline lane holds about 10% of cases on the `policy` split, which stands for review capacity.
@@ -512,7 +514,7 @@ Transitions live in one table in `policy/states.py`; anything else raises an err
 | `CREDIT_USE` | A large part of the credit limit is already in use. | Ein großer Teil des Kreditrahmens ist bereits ausgeschöpft. |
 | `PAYMENT_AMOUNT` | Recent payments were small compared with the amounts billed. | Die letzten Zahlungen waren im Verhältnis zu den Rechnungsbeträgen niedrig. |
 
-These follow from the allowed columns and are drafts until M4. A code for the credit limit itself depends on Q7. The German entries need review by a native speaker before v1.
+These follow from the allowed columns and are drafts until M4. The credit limit itself has no code, because it is not a feature. The German entries need review by a native speaker before v1.
 
 **One dominant input.** If a single input drives a decline, the officer should know. Report an ablation without the latest repayment status, `PAY_0`, in the model card, and flag to the officer any case where it supplies more than half of the upward push.
 
@@ -522,16 +524,16 @@ A counterfactual must be **valid** (changes the lane), **actionable** (the appli
 
 - **Target the policy, not 0.5.** Success means p < `t_low`.
 - **Vary raw inputs, not derived features.** A changed bill must also update the share of the limit in use. The search therefore runs through the real feature builder.
-- **Allowed changes:** open (Q7). The data has no loan amount or term, and a lower limit goes with *more* default in it, so "ask for less" is not supported by the evidence.
+- **Allowed changes:** recent repayment, so a larger latest payment or fewer months behind. Never a limit: a lower limit goes with *more* default in the data, so "ask for less" is not supported by the evidence (ADR-018).
 - **Never:** gender, age or anything the applicant cannot influence.
 - **Re-score each candidate** with the deployed bundle and discard any that fail. A library's own success flag is not enough (8.4).
 - **If none is found, say so.** Do not relax the rules to produce something.
 
-Applicant wording is written once Q7 is answered. It always ends with: "This is not a promise for a future application." The amounts in the data are New Taiwan dollars of 2005, and the page must not present them as euros.
+Applicant wording is written in M4. It always ends with: "This is not a promise for a future application." The amounts in the data are New Taiwan dollars of 2005, and the page must not present them as euros.
 
 ### 8.4 Search engine: grid first, DiCE as a benchmark
 
-This section was written for two inputs that an applicant could act on, amount and term. The dataset has neither, so the inputs of the grid depend on Q7. The reasoning holds for any two to four inputs: every sensible combination can simply be tried.
+This section was written for two inputs that an applicant could act on, amount and term. The dataset has neither. The inputs are now the payments and the months behind (ADR-018). The reasoning holds for any two to four inputs: every sensible combination can simply be tried.
 
 We compared both methods on 60 synthetic cases above the threshold:
 
@@ -734,7 +736,7 @@ Applicant view of a final decline:
     {"code": "REPAYMENT_HISTORY", "text": "Some recent payments on the account were late."}
   ],
   "alternatives": [
-    {"changes": {"requested_amount": {"from": 12000, "to": 8500}}, "note": "other_details_unchanged"}
+    {"changes": {"latest_payment": {"from": 500, "to": 2500}}, "note": "other_details_unchanged"}
   ],
   "can_contest": true
 }
@@ -1208,6 +1210,7 @@ Create each as `docs/adr/NNN-title.md` with context, decision, alternatives and 
 | 015 | argon2-cffi for access codes | Maintained, handles salt and format; needed for staff passwords too |
 | 016 | PyJWT for sign-in tokens | One algorithm and one key; needs no other package |
 | 017 | Default of Credit Card Clients instead of Home Credit | Its licence covers this project and publishing the results |
+| 018 | A card customer asks for a credit limit | It is the only request that fits the data; the limit asked for is not a model input |
 
 ---
 
@@ -1220,7 +1223,7 @@ Create each as `docs/adr/NNN-title.md` with context, decision, alternatives and 
 | Scope too large to finish | High | High | Milestones, show points, cutting order |
 | Explanations are correct but misleading | Medium | High | Grouping, wording rules, usability test |
 | Fairness results are poor | Medium | Medium | Publish them. An honest finding is a good result |
-| The dataset does not fit an application for credit | High | High | State the limits (5.2); decide Q7 before the code moves to the new columns |
+| The dataset does not fit an application for credit | High | High | State the limits (5.2); ask only for what the data describes (ADR-018) |
 | Officers follow the model blindly | Medium | High | Preliminary view, override metrics |
 | Good accuracy caused by leakage | Medium | High | Split rules, upper alarm for AUC |
 | Denied features cost much accuracy | Medium | Low | That is a finding: the price of restraint |
@@ -1241,7 +1244,7 @@ Everything else in this document is decided. These need, or needed, an answer fr
 | Q4 | Which licence? | M0 | Answered: MIT for the code; the data is excluded |
 | Q5 | Which LLM provider writes the explanation paragraph? | M7 | `TemplateWriter` only |
 | Q6 | May this project use the Home Credit data at all? | Before the download | Answered on 27 December 2026: it is not used (ADR-017) |
-| Q7 | What does somebody apply for, now that the data describes card customers? This settles the form, the role of `LIMIT_BAL` and what a counterfactual may change | Moving the code to the new columns | Proposal: an existing card customer asks for a credit limit. The history comes from the account, and a counterfactual changes recent repayment behaviour, never the limit |
+| Q7 | What does somebody apply for, now that the data describes card customers? This settles the form, the role of `LIMIT_BAL` and what a counterfactual may change | Moving the code to the new columns | Answered on 30 December 2026: an existing card customer asks for a credit limit (ADR-018). The history should come from the account, and a counterfactual changes recent repayment behaviour, never the limit |
 
 ---
 

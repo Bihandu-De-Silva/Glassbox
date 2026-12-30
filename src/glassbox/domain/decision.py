@@ -16,6 +16,7 @@ class ScoreFlag(StrEnum):
     """Why a score needs a person to look at it, whatever its probability."""
 
     DATA_QUALITY = "data_quality"
+    LARGE_RAISE = "large_raise"  # The request is far above the present limit.
     OUT_OF_DISTRIBUTION = "out_of_distribution"
 
 

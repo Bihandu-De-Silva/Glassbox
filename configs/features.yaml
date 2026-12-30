@@ -1,78 +1,90 @@
 # Feature registry: spec section 5.4. A raw column that is not listed here cannot be used.
 # The first five features. M2 gives every raw column a status and checks the ranges on real data;
 # until then the ranges are generous assumptions.
+#
+# In the data, 1 stands for September 2005, the latest month, 2 for August and 3 for July. For
+# the repayment status, September is PAY_0, and PAY_1 does not exist.
 
 columns:
-  AMT_INCOME_TOTAL:
+  LIMIT_BAL:
     status: allowed
-    rationale: Income is the basis for judging what an applicant can repay
-  AMT_CREDIT:
+    rationale: >-
+      Present credit limit, used only as the yardstick for bills and payments. It is an earlier
+      decision of the bank, so it is never a feature by itself (ADR-018)
+  PAY_0:
     status: allowed
-    rationale: Size of the loan being decided
-  AMT_ANNUITY:
+    rationale: How many months behind the account is now
+  PAY_2:
     status: allowed
-    rationale: Regular repayment the applicant takes on
-  AMT_GOODS_PRICE:
+    rationale: How many months behind the account was one month earlier
+  BILL_AMT1:
     status: allowed
-    rationale: Price of what the loan pays for
-  DAYS_EMPLOYED:
+    rationale: Latest bill
+  BILL_AMT2:
     status: allowed
-    rationale: Length of the current job, a sign of steady income
-  NAME_CONTRACT_TYPE:
+    rationale: Bill of one month earlier
+  BILL_AMT3:
     status: allowed
-    rationale: Cash and revolving loans are repaid differently
-  CODE_GENDER:
+    rationale: Bill of two months earlier
+  PAY_AMT1:
+    status: allowed
+    rationale: Payment in the latest month, which answers the bill before
+  PAY_AMT2:
+    status: allowed
+    rationale: Payment of one month earlier
+  SEX:
     status: audit_only
     rationale: Needed to measure fairness; never a model input
-  DAYS_BIRTH:
+  AGE:
     status: audit_only
-    rationale: Age, needed to measure fairness; never a model input
+    rationale: Needed to measure fairness; never a model input
 
-# The model sees the features in this order.
+# The model sees the features in this order. None of them is an amount of money, so the currency
+# of an application does not matter.
 # monotone: 1 means a higher value never lowers the predicted risk, -1 never raises it, 0 is free.
 # actionable: derived moves only when its raw inputs move, fixed never moves in a counterfactual.
 features:
-  - name: credit_to_income
-    source: [AMT_CREDIT, AMT_INCOME_TOTAL]
+  - name: months_late
+    source: [PAY_0]
     dtype: float
-    valid_range: [0, 100]
+    valid_range: [0, 9]
     monotone: 1
-    reason_group: affordability
+    reason_group: repayment_history
     actionable: derived
-    rationale: Size of the loan compared with income
+    rationale: How many months behind the account is now
 
-  - name: annuity_to_income
-    source: [AMT_ANNUITY, AMT_INCOME_TOTAL]
+  - name: months_late_before
+    source: [PAY_2]
     dtype: float
-    valid_range: [0, 5]
+    valid_range: [0, 9]
     monotone: 1
-    reason_group: affordability
+    reason_group: repayment_history
     actionable: derived
-    rationale: Share of income needed for repayments
+    rationale: How many months behind the account was one month earlier
 
-  - name: credit_to_goods_price
-    source: [AMT_CREDIT, AMT_GOODS_PRICE]
+  - name: limit_use
+    source: [BILL_AMT1, LIMIT_BAL]
     dtype: float
-    valid_range: [0, 10]
+    valid_range: [-10, 20]
     monotone: 1
-    reason_group: loan_structure
+    reason_group: credit_use
     actionable: derived
-    rationale: How far the loan exceeds the price of what it pays for
+    rationale: Share of the present credit limit in use
 
-  - name: years_employed
-    source: [DAYS_EMPLOYED]
+  - name: bill_change
+    source: [BILL_AMT1, BILL_AMT3, LIMIT_BAL]
     dtype: float
-    valid_range: [0, 60]
-    monotone: -1
-    reason_group: employment
-    actionable: fixed
-    rationale: A longer time in the current job suggests steadier income
-
-  - name: contract_type
-    source: [NAME_CONTRACT_TYPE]
-    dtype: category
-    valid_range: [Cash loans, Revolving loans]
+    valid_range: [-20, 20]
     monotone: 0
-    reason_group: loan_structure
-    actionable: fixed
-    rationale: Cash and revolving loans are repaid differently
+    reason_group: credit_use
+    actionable: derived
+    rationale: How much the bill grew over two months, compared with the limit
+
+  - name: paid_share
+    source: [PAY_AMT1, PAY_AMT2, BILL_AMT2, BILL_AMT3]
+    dtype: float
+    valid_range: [0, 1]
+    monotone: -1
+    reason_group: payment_amount
+    actionable: derived
+    rationale: Share of the last two bills that was paid

@@ -15,7 +15,7 @@ from glassbox.ui.text import load_text
 
 EN = load_text("en", ROOT / "locales")
 DE = load_text("de", ROOT / "locales")
-NUMBERS = ("requested_amount", "goods_price", "annuity", "income", "years_employed")
+NUMBERS = tuple(LOW_RISK)
 
 OpenPage = Callable[[httpx2.Client], AppTest]
 
@@ -35,7 +35,6 @@ def open_page(monkeypatch: pytest.MonkeyPatch) -> OpenPage:
 
 
 def fill_in(page: AppTest, application: dict[str, object]) -> None:
-    page.radio(key="contract_type").set_value(application["contract_type"])
     for name in NUMBERS:
         page.text_input(key=name).set_value(str(application[name]))
 
@@ -80,7 +79,7 @@ def test_an_applicant_applies_and_sees_the_status_later(
     click(page, "submit")
 
     assert EN["receipt.heading"] in shown(page)
-    assert "income" not in page.session_state
+    assert "latest_bill" not in page.session_state
     assert EN[f"outcome.{status}.title"] in shown(page)
     reference, access_code = (block.value for block in page.code)
 
@@ -116,17 +115,17 @@ def test_wrong_answers_are_explained_beside_their_fields(
     client: TestClient, engine: Engine, open_page: OpenPage
 ) -> None:
     page = open_page(client)
-    fill_in(page, {**LOW_RISK, "requested_amount": "12.000", "annuity": "-1", "income": ""})
+    fill_in(page, {**LOW_RISK, "latest_bill": "12.000", "latest_payment": "-1", "months_late": ""})
     click(page, "submit")
 
     messages = shown(page)
     assert EN["problems.float_type"] in messages
-    assert EN["problems.greater_than"] in messages
+    assert EN["problems.greater_than_equal"] in messages
     assert EN["problems.missing"] in messages
     assert EN["apply.refused"] in page.error[0].value
-    assert EN["fields.income.label"] in page.error[0].value
-    assert EN["fields.goods_price.label"] not in page.error[0].value
-    assert page.text_input(key="requested_amount").value == "12.000"
+    assert EN["fields.months_late.label"] in page.error[0].value
+    assert EN["fields.current_limit.label"] not in page.error[0].value
+    assert page.text_input(key="latest_bill").value == "12.000"
     assert number_of_applications(engine) == 0
 
 
@@ -134,7 +133,7 @@ def test_amounts_that_do_not_fit_together_are_explained(
     client: TestClient, engine: Engine, open_page: OpenPage
 ) -> None:
     page = open_page(client)
-    fill_in(page, {**LOW_RISK, "income": 1})
+    fill_in(page, {**LOW_RISK, "current_limit": 1})
     click(page, "submit")
 
     assert EN["problems.out_of_range"] in shown(page)
@@ -145,7 +144,7 @@ def test_an_empty_form_and_an_empty_sign_in_ask_for_answers(
 ) -> None:
     page = open_page(client)
     click(page, "submit")
-    assert shown(page).count(EN["problems.missing"]) == 4  # Two of the six fields are optional.
+    assert shown(page).count(EN["problems.missing"]) == len(NUMBERS)
 
     page = open_page(client)
     click(page, "show_status")
@@ -169,7 +168,7 @@ def test_a_service_that_is_down_saved_nothing_and_the_answers_stay(open_page: Op
     click(page, "submit")
 
     assert EN["apply.not_saved"] in shown(page)
-    assert page.text_input(key="income").value == str(LOW_RISK["income"])
+    assert page.text_input(key="latest_bill").value == str(LOW_RISK["latest_bill"])
 
     click(page, "show_status")
     page.text_input(key="reference").set_value("GBX-7K2M-9QPD")
@@ -191,7 +190,8 @@ def test_sending_again_after_a_lost_answer_does_not_save_twice(
     click(page, "submit")
     assert EN["apply.unsure"] in shown(page)
     assert EN["apply.not_saved"] not in shown(page)
-    assert list(page.radio) == []  # Nothing to change until the answer is clear
+    # Nothing to change until the answer is clear
+    assert {box.key for box in page.text_input} == {"reference", "access_code"}
     assert page.button(key="submit").label == EN["apply.retry"]
 
     # Down now, which says nothing about the first request.
@@ -210,7 +210,7 @@ def test_answers_come_back_when_a_repeated_request_is_refused(
     client: TestClient, engine: Engine, open_page: OpenPage, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     page = open_page(breaking(httpx2.ReadTimeout))
-    fill_in(page, {**LOW_RISK, "income": "0", "goods_price": "50,000"})
+    fill_in(page, {**LOW_RISK, "current_limit": "0", "latest_bill": "5,000"})
     click(page, "submit")
     page.segmented_control(key="language").set_value("de").run()
     assert DE["apply.unsure"] in shown(page)
@@ -219,15 +219,14 @@ def test_answers_come_back_when_a_repeated_request_is_refused(
     click(page, "submit")
 
     assert DE["problems.greater_than"] in shown(page)
-    assert page.radio(key="contract_type").value == "cash"
-    assert page.text_input(key="goods_price").value == "50.000"
+    assert page.text_input(key="latest_bill").value == "5.000"
 
 
 def test_the_language_switch_keeps_the_answers(
     client: TestClient, engine: Engine, open_page: OpenPage
 ) -> None:
     page = open_page(client)
-    fill_in(page, {**LOW_RISK, "income": "400,000", "years_employed": "2.5"})
+    fill_in(page, {**LOW_RISK, "current_limit": "50,000", "latest_bill": "-2.5"})
     page.run()
 
     page.segmented_control(key="language").set_value("de").run()
@@ -235,22 +234,22 @@ def test_the_language_switch_keeps_the_answers(
     assert not page.exception
     assert DE["apply.heading"] in shown(page)
     assert EN["apply.heading"] not in shown(page)
-    assert page.text_input(key="income").value == "400.000"
-    assert page.text_input(key="years_employed").value == "2,5"
+    assert page.text_input(key="current_limit").value == "50.000"
+    assert page.text_input(key="latest_bill").value == "-2,5"
 
     page.run()
     click(page, "submit")
     assert DE["receipt.heading"] in shown(page)
 
 
-def test_the_page_asks_only_for_the_six_financial_fields(open_page: OpenPage) -> None:
+def test_the_page_asks_only_for_the_nine_financial_fields(open_page: OpenPage) -> None:
     page = open_page(breaking(httpx2.ConnectError))
 
-    asked = {element.key for element in [*page.radio, *page.text_input]}
-    others = [*page.number_input, *page.selectbox, *page.date_input, *page.text_area]
+    asked = {element.key for element in page.text_input}
+    others = [*page.radio, *page.number_input, *page.selectbox, *page.date_input, *page.text_area]
     others += [*page.checkbox, *page.multiselect]
 
-    assert asked == {"contract_type", *NUMBERS, "reference", "access_code"}
+    assert asked == {*NUMBERS, "reference", "access_code"}
     assert others == []
 
 

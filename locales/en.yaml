@@ -2,16 +2,16 @@
 
 page:
   title: Glassbox Credit
-  intro: Apply for a loan here, or see the status of an application you have already sent.
+  intro: Ask for a new limit for your credit card here, or see the status of an application you have already sent.
   language: Language / Sprache
   language_name: English
-  demo_banner: Demo, synthetic data. Nothing here is a real loan, so please enter invented details only.
+  demo_banner: Demo, synthetic data. Nothing here is a real credit card, so please enter invented details only.
 
 apply:
   tab: Apply
-  heading: Apply for a loan
+  heading: Ask for a new credit limit
   intro: >-
-    Please answer from your own documents. All amounts must be in the same currency.
+    Please answer from your last three card bills. All amounts must be in the same currency.
     We will never decline your application without a person looking at it.
   submit: Send application
   retry: Send the same application again
@@ -25,27 +25,33 @@ apply:
     Please keep this page open and send the same application again. It will not be saved twice.
 
 fields:
-  contract_type:
-    label: What kind of loan do you need?
-    cash: One fixed amount
-    cash_hint: You receive the whole amount at once and repay it in regular parts.
-    revolving: A credit line
-    revolving_hint: You take out money when you need it, up to a limit.
-  requested_amount:
-    label: How much would you like to borrow?
-    hint: "Total amount. Example: 12,000"
-  goods_price:
-    label: Price of what you want to buy (optional)
-    hint: "Leave this empty if the loan is not for a purchase. Example: 11,500"
-  annuity:
-    label: How much would you repay per year?
-    hint: "Amount per year, so 12 times a monthly payment. Example: 2,400"
-  income:
-    label: What is your income per year?
-    hint: "Amount per year, so 12 times a monthly income. Example: 36,000"
-  years_employed:
-    label: How long have you had your current job? (optional)
-    hint: "Number of years. Leave this empty if you have no job at the moment. Example: 2.5"
+  requested_limit:
+    label: What credit limit would you like?
+    hint: "The new limit in total, not only the increase. Example: 60,000"
+  current_limit:
+    label: What is your credit limit now?
+    hint: "Example: 50,000"
+  latest_bill:
+    label: How much was your latest monthly bill?
+    hint: "The whole amount of the bill. Enter 0 if there was none, and a minus if you had credit left. Example: 12,000"
+  previous_bill:
+    label: How much was the bill one month earlier?
+    hint: "Example: 11,500"
+  earlier_bill:
+    label: How much was the bill two months earlier?
+    hint: "Example: 10,800"
+  latest_payment:
+    label: How much did you pay in the month of your latest bill?
+    hint: "Enter 0 if you paid nothing. Example: 3,000"
+  previous_payment:
+    label: How much did you pay in the month before that?
+    hint: "Enter 0 if you paid nothing. Example: 2,500"
+  months_late:
+    label: How many months are you behind with your payments now?
+    hint: "Whole months. Enter 0 if you are not behind, and 9 for nine months or more. Example: 0"
+  months_late_before:
+    label: How many months were you behind one month ago?
+    hint: "Whole months, as above. Example: 0"
   reference:
     label: Reference
     hint: "Example: GBX-7K2M-9QPD"
@@ -56,10 +62,11 @@ fields:
 # The names are the codes that the service sends for a field.
 problems:
   missing: Please answer this.
-  enum: Please choose one of the options.
   float_type: Please enter a number, such as 12,000 or 12000.50.
   greater_than: Please enter a number above zero.
   greater_than_equal: Please enter zero or a number above it.
+  less_than_equal: This number is too high. Please check for typing mistakes.
+  multiple_of: Please enter a whole number.
   out_of_range: >-
     This does not seem to fit together with your other answers, or is unusually high.
     Please check for typing mistakes.

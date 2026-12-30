@@ -74,7 +74,7 @@ class CreditModel:
     registry: FeatureRegistry
 
     def predict(self, features: pd.DataFrame) -> npt.NDArray[np.float64]:
-        """Return the calibrated probability of payment difficulties for each row."""
+        """Return the calibrated probability of default for each row."""
         # LightGBM goes by position, so a table in another order must be refused.
         log_odds = self.booster.predict(features, raw_score=True, validate_features=True)
         return self.calibrator.apply(np.asarray(log_odds, dtype="float64"))

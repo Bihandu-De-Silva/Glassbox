@@ -12,7 +12,8 @@ from typer.testing import CliRunner
 
 from glassbox.cli import app
 from glassbox.config import ConfigError, load_feature_registry, load_model_settings
-from glassbox.data.synthetic import generate_applications, write_applications
+from glassbox.data.columns import LABEL
+from glassbox.data.synthetic import generate_customers, write_customers
 from glassbox.features import build_features
 from glassbox.modeling import train as training
 from glassbox.modeling.bundle import load_bundle
@@ -21,12 +22,12 @@ ROOT = Path(__file__).parents[2]
 CONFIGS = ROOT / "configs"
 REGISTRY = load_feature_registry(CONFIGS / "features.yaml")
 SETTINGS = load_model_settings(CONFIGS / "model.yaml")
-APPLICATIONS = generate_applications(rows=10_000, seed=0)
+CUSTOMERS = generate_customers(rows=10_000, seed=0)
 
 
 @pytest.fixture(scope="module")
 def result() -> training.TrainingResult:
-    return training.train(APPLICATIONS, REGISTRY, SETTINGS)
+    return training.train(CUSTOMERS, REGISTRY, SETTINGS)
 
 
 def run(*arguments: str | Path) -> tuple[int, str]:
@@ -45,15 +46,15 @@ def test_model_beats_the_constant_prediction(result: training.TrainingResult) ->
 def test_same_seed_gives_the_same_metrics_and_another_seed_does_not(
     result: training.TrainingResult,
 ) -> None:
-    again = training.train(APPLICATIONS, REGISTRY, SETTINGS)
-    other = training.train(APPLICATIONS, REGISTRY, SETTINGS.model_copy(update={"seed": 1}))
+    again = training.train(CUSTOMERS, REGISTRY, SETTINGS)
+    other = training.train(CUSTOMERS, REGISTRY, SETTINGS.model_copy(update={"seed": 1}))
 
     assert again.metrics == pytest.approx(result.metrics, abs=5e-5)
     assert other.metrics["roc_auc"] != result.metrics["roc_auc"]
 
 
 def test_each_row_has_one_purpose_and_each_part_the_same_base_rate() -> None:
-    target = APPLICATIONS["TARGET"]
+    target = CUSTOMERS[LABEL]
 
     parts = training._split(target, SETTINGS)
 
@@ -66,11 +67,11 @@ def test_each_row_has_one_purpose_and_each_part_the_same_base_rate() -> None:
 def test_rows_outside_the_fitting_part_reach_the_calibrator_but_not_the_booster(
     result: training.TrainingResult,
 ) -> None:
-    _, calibration, evaluation = training._split(APPLICATIONS["TARGET"], SETTINGS)
-    changed = APPLICATIONS.copy()
+    _, calibration, evaluation = training._split(CUSTOMERS[LABEL], SETTINGS)
+    changed = CUSTOMERS.copy()
     # The split depends on the labels only, so changed amounts leave every row in its part.
     for part in (calibration, evaluation):
-        changed.loc[part, "AMT_CREDIT"] = changed.loc[part, "AMT_CREDIT"].to_numpy()[::-1]
+        changed.loc[part, "BILL_AMT1"] = changed.loc[part, "BILL_AMT1"].to_numpy()[::-1]
 
     other = training.train(changed, REGISTRY, SETTINGS)
 
@@ -79,28 +80,25 @@ def test_rows_outside_the_fitting_part_reach_the_calibrator_but_not_the_booster(
 
 
 def test_calibrated_probabilities_match_the_observed_rate(result: training.TrainingResult) -> None:
-    unseen = generate_applications(rows=20_000, seed=1)
+    unseen = generate_customers(rows=20_000, seed=1)
     features = build_features(unseen[list(REGISTRY.allowed_columns)], REGISTRY)
 
     probability = result.model.predict(features)
 
     assert ((probability > 0) & (probability < 1)).all()
-    assert probability.mean() == pytest.approx(unseen["TARGET"].mean(), abs=0.01)
+    assert probability.mean() == pytest.approx(unseen[LABEL].mean(), abs=0.01)
 
 
 def test_risk_never_moves_against_the_registered_direction(
     result: training.TrainingResult,
 ) -> None:
-    middle = {"annuity_to_income": 0.15, "credit_to_goods_price": 1.2, "years_employed": 5.0}
-    base = {"credit_to_income": 3.0, **middle, "contract_type": "Cash loans"}
+    base = {"months_late": 0.0, "months_late_before": 0.0, "limit_use": 0.4}
+    base |= {"bill_change": 0.0, "paid_share": 0.3}
     for feature in REGISTRY.features:
         if feature.monotone == 0:
             continue
         grid = pd.DataFrame([base] * 200)
         grid[feature.name] = np.linspace(*feature.valid_range, 200)  # type: ignore[call-overload]
-        grid["contract_type"] = pd.Categorical(
-            grid["contract_type"], categories=["Cash loans", "Revolving loans"]
-        )
 
         steps = np.diff(result.model.predict(grid[[f.name for f in REGISTRY.features]]))
 
@@ -111,27 +109,26 @@ def test_reference_stats_describe_every_feature(result: training.TrainingResult)
     stats = result.reference_stats
 
     assert list(stats) == [feature.name for feature in REGISTRY.features]
-    assert stats["credit_to_income"]["p01"] < stats["credit_to_income"]["p99"]
-    assert sum(stats["contract_type"]["shares"].values()) == pytest.approx(1)
+    assert stats["limit_use"]["p01"] < stats["limit_use"]["p99"]
 
 
 def test_target_without_an_answer_is_refused() -> None:
-    applications = APPLICATIONS.assign(TARGET=APPLICATIONS["TARGET"].where(lambda t: t == 1))
+    customers = CUSTOMERS.assign(**{LABEL: CUSTOMERS[LABEL].where(lambda label: label == 1)})
 
-    with pytest.raises(ValueError, match="TARGET"):
-        training.train(applications, REGISTRY, SETTINGS)
+    with pytest.raises(ValueError, match=LABEL):
+        training.train(customers, REGISTRY, SETTINGS)
 
 
 def test_model_that_ranks_backwards_is_refused() -> None:
     # Calibration rows with the opposite labels
-    applications = APPLICATIONS.copy()
-    calibration = training._split(applications["TARGET"], SETTINGS)[1]
-    features = build_features(applications[list(REGISTRY.allowed_columns)], REGISTRY)
-    booster = training.train(applications, REGISTRY, SETTINGS).model.booster
+    customers = CUSTOMERS.copy()
+    calibration = training._split(customers[LABEL], SETTINGS)[1]
+    features = build_features(customers[list(REGISTRY.allowed_columns)], REGISTRY)
+    booster = training.train(customers, REGISTRY, SETTINGS).model.booster
 
     with pytest.raises(ValueError, match="better than chance"):
         training._calibrate(
-            booster, features.loc[calibration], 1 - applications["TARGET"].loc[calibration]
+            booster, features.loc[calibration], 1 - customers[LABEL].loc[calibration]
         )
 
 
@@ -147,8 +144,8 @@ def test_shares_that_leave_no_training_rows_are_refused(tmp_path: Path) -> None:
 def test_command_writes_a_bundle_with_its_origin(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    data = tmp_path / "applications.csv"
-    write_applications(generate_applications(rows=2_000, seed=0), data)
+    data = tmp_path / "customers.csv"
+    write_customers(generate_customers(rows=2_000, seed=0), data)
     monkeypatch.chdir(ROOT)
 
     code, output = run("--data", data, "--out", tmp_path / "bundles")
@@ -161,19 +158,19 @@ def test_command_writes_a_bundle_with_its_origin(
     assert manifest.git_sha == head.stdout.strip()
     assert folder.name == f"{manifest.created_at:%Y-%m-%d}_{manifest.git_sha[:7]}"
     assert set(manifest.versions) == {"python", "lightgbm", "numpy", "pandas", "scikit-learn"}
-    assert "CODE_GENDER" not in (folder / "model.txt").read_text(encoding="utf-8")
+    assert "SEX" not in (folder / "model.txt").read_text(encoding="utf-8")
     assert json.loads((folder / "metrics.json").read_bytes())["evaluation_rows"] == 400
 
 
 def test_protected_columns_are_not_even_read(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    data = tmp_path / "applications.csv"
-    write_applications(generate_applications(rows=2_000, seed=0), data)
+    data = tmp_path / "customers.csv"
+    write_customers(generate_customers(rows=2_000, seed=0), data)
     seen: list[str] = []
 
-    def spy(applications: pd.DataFrame, *_: object) -> None:
-        seen.extend(applications.columns)
+    def spy(customers: pd.DataFrame, *_: object) -> None:
+        seen.extend(customers.columns)
         raise ValueError("stop here")
 
     monkeypatch.setattr(training, "train", spy)
@@ -182,7 +179,7 @@ def test_protected_columns_are_not_even_read(
     code, _ = run("--data", data, "--out", tmp_path)
 
     assert code == 1
-    assert set(seen) == {"TARGET", *REGISTRY.allowed_columns}
+    assert set(seen) == {LABEL, *REGISTRY.allowed_columns}
 
 
 def test_missing_data_file_gives_a_short_error(
@@ -199,7 +196,7 @@ def test_missing_data_file_gives_a_short_error(
 def test_training_outside_a_clone_is_refused(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    data = tmp_path / "applications.csv"
+    data = tmp_path / "customers.csv"
     data.touch()
     shutil.copytree(CONFIGS, tmp_path / "configs")
     monkeypatch.setenv("GIT_CEILING_DIRECTORIES", str(tmp_path.parent))

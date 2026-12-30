@@ -17,6 +17,7 @@ policies = st.builds(
     loss_given_default=st.just(0.45),
     t_low=st.floats(0, BREAK_EVEN, exclude_min=True),
     t_high=st.floats(BREAK_EVEN, 1, exclude_max=True),
+    max_auto_raise=st.floats(0, 10),
 )
 probabilities = st.floats(0, 1)
 flag_sets = st.frozensets(st.sampled_from(ScoreFlag))

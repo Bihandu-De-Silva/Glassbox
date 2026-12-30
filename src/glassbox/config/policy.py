@@ -24,6 +24,7 @@ class PolicySettings(BaseModel):
     loss_given_default: Share
     t_low: Share
     t_high: Share
+    max_auto_raise: float = Field(ge=0)
 
     @property
     def break_even(self) -> float:

@@ -12,12 +12,15 @@ from glassbox.features.builder import FIELD_OF_COLUMN
 
 REGISTRY = load_feature_registry(Path(__file__).parents[2] / "configs" / "features.yaml")
 USUAL = {
-    "contract_type": "cash",
-    "requested_amount": 1_000,
-    "annuity": 100,
-    "income": 1_000,
-    "goods_price": 1_000,
-    "years_employed": 5,
+    "requested_limit": 1_000,
+    "current_limit": 1_000,
+    "latest_bill": 100,
+    "previous_bill": 100,
+    "earlier_bill": 100,
+    "latest_payment": 100,
+    "previous_payment": 100,
+    "months_late": 0,
+    "months_late_before": 0,
 }
 
 
@@ -30,12 +33,11 @@ def find(**changes: Any) -> list[OutOfRange]:
     "changes",
     [
         {},
-        {"goods_price": None, "years_employed": None},
-        {"years_employed": 0},
-        {"years_employed": 60},
-        {"annuity": 5_000},
-        {"requested_amount": 10_000},
-        {"contract_type": "revolving"},
+        {"previous_bill": 0, "earlier_bill": -100},
+        {"months_late": 9, "months_late_before": 9},
+        {"latest_bill": 20_000, "earlier_bill": 0},
+        {"latest_bill": -10_000},
+        {"latest_payment": 1e12},
     ],
 )
 def test_values_up_to_the_limits_are_allowed(changes: dict[str, Any]) -> None:
@@ -45,11 +47,13 @@ def test_values_up_to_the_limits_are_allowed(changes: dict[str, Any]) -> None:
 @pytest.mark.parametrize(
     ("changes", "expected"),
     [
-        ({"years_employed": 60.1}, OutOfRange("years_employed", ("years_employed",), 0, 60)),
-        ({"annuity": 5_001}, OutOfRange("annuity_to_income", ("annuity", "income"), 0, 5)),
         (
-            {"requested_amount": 10_001},
-            OutOfRange("credit_to_goods_price", ("requested_amount", "goods_price"), 0, 10),
+            {"latest_bill": 20_001, "earlier_bill": 20_001},
+            OutOfRange("limit_use", ("latest_bill", "current_limit"), -10, 20),
+        ),
+        (
+            {"earlier_bill": 20_101},
+            OutOfRange("bill_change", ("latest_bill", "earlier_bill", "current_limit"), -20, 20),
         ),
     ],
 )
@@ -60,13 +64,13 @@ def test_value_past_a_limit_is_found_with_its_fields(
 
 
 def test_ratio_too_large_for_a_number_is_not_taken_for_a_missing_one() -> None:
-    found = find(annuity=1e300, income=1e-300, requested_amount=1e-300, goods_price=1e-300)
+    found = find(latest_bill=1e12, earlier_bill=1e12, current_limit=1e-300)
 
-    assert [problem.feature for problem in found] == ["annuity_to_income"]
+    assert [problem.feature for problem in found] == ["limit_use"]
 
 
-def test_every_raw_column_has_its_field() -> None:
+def test_the_model_sees_every_field_except_the_request() -> None:
     raw = to_raw_columns([Application.model_validate(USUAL)])
 
     assert set(raw.columns) == set(FIELD_OF_COLUMN)
-    assert set(FIELD_OF_COLUMN.values()) == set(Application.model_fields)
+    assert set(FIELD_OF_COLUMN.values()) == set(Application.model_fields) - {"requested_limit"}
