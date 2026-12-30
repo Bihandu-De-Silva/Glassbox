@@ -1,6 +1,10 @@
 # Progress
 
-**Milestone:** M1, Walking skeleton, is built. M2, Data, has started: the dataset is chosen and downloaded, and the code uses its columns. Next: M2-02, validate the raw file.
+**Milestone:** M1, Walking skeleton, is built. M2, Data, has started: the dataset is chosen and downloaded, and the code uses its columns. Next: M2-03, clean the known quirks.
+
+**Done in M2**
+
+- `glassbox data prepare`, which checks the raw file against a schema for all 25 columns and records its SHA-256 in `lineage.json`
 
 **Done in M1**
 
@@ -31,6 +35,12 @@
 **Decisions since the last update**
 
 - The project uses Default of Credit Card Clients from UCI instead of Home Credit (ADR-017). Its licence, CC BY 4.0, allows publishing results and a model with credit to the source. The Home Credit data was never downloaded.
+- `configs/data.yaml` holds the hash of the file of 27 December 2026. A file with another hash is refused, because every later result would change with it.
+- Real and synthetic data go through the same code into separate folders, `data/` and `data/synthetic/`.
+- An error names the column, the rule and the number of rows. A column that is not known is named by its position only, because in a file without a header the first row takes the place of the names.
+- The schema accepts the codes that the source does not explain, and counts each one.
+- **Not verified:** the schema has only been run on synthetic data. The first `glassbox data prepare` on the real file shows whether it fits.
+- `glassbox.validation` is a file beside the packages, because `data` and `features` both need it and may not import each other.
 - An existing card customer asks for a credit limit (ADR-018, which answers Q7). The model scores how the account was used, and the limit asked for is not an input. The policy sends a request of more than 50% above the present limit to a person. The policy version is now `provisional-2`.
 - The whole code moved to the new columns. The applicant types in the last three bills and two payments until M3-01 settles where the service gets them, and the service cannot check them.
 - Every field of an application is required. LightGBM reads a missing value as 0 when no training row lacked one, so a missing delay would count as no delay.

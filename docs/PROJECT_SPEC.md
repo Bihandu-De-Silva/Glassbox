@@ -225,6 +225,8 @@ One person maintains it, one model runs at a time, and traffic is a demo. Separa
 | `monitoring` | Drift and fairness-over-time reports | `data`, `store`, `fairness` |
 | `ui` | Streamlit pages | HTTP client only, never internal modules |
 
+`glassbox.validation`, a single file beside these packages, checks a table against a schema and keeps values out of the error. `data` and `features` share it.
+
 Two rules are enforced by import-linter: `domain` imports nothing internal, and neither `modeling.train`, `features` nor `api` may import `data.audit_vault`, which is the only door to protected attributes. `replay` is wired up in `api` and the CLI, because it needs both the log and the model.
 
 ### 4.4 What happens on one request

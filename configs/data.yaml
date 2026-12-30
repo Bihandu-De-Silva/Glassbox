@@ -1,0 +1,14 @@
+# Data sources: spec sections 5.1 and 5.7.
+# `glassbox data prepare` reads one source and writes everything into its folder, so real and
+# synthetic data never mix. Git ignores both folders.
+sources:
+  real:
+    file: data/raw/credit_card_clients.csv
+    folder: data
+    # The file of 27 December 2026. With another one, every later result changes, so it stops.
+    sha256: 45bcf4df62ff2e237a74eb155cabfb4bbbc171219a0637daef44fdad07503dd0
+    how_to_get: data/README.md shows how to download it
+  synthetic:
+    file: data/synthetic/credit_card_clients.csv
+    folder: data/synthetic
+    how_to_get: "`uv run glassbox data synth` creates it"

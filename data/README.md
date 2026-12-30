@@ -51,6 +51,14 @@ Another hash means that UCI changed the file. Find out what changed before using
 
 This is UCI's CSV export, with the column names `X1` to `X23` and `Y`. It holds the same values as the original Excel workbook, so nothing here needs to read Excel files.
 
+### Check it
+
+```bash
+uv run glassbox data prepare
+```
+
+This compares the hash, checks every column against its rules and writes `interim/lineage.json`. It prints counts and never a row. `--source synthetic` does the same with the file from `glassbox data synth`, in `synthetic/`.
+
 ### Keep it out of Git
 
 The licence would allow sharing the file, but it describes real people, so no row enters the repository. Git ignores this folder, and the commit hook refuses CSV and Parquet files even after `git add -f`. The hook works only in a clone where `make setup` or `uv run pre-commit install` has run.
