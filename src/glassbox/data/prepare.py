@@ -1,4 +1,4 @@
-"""Turn a raw file into checked data, and record where it came from: `glassbox data prepare`."""
+"""Turn a raw file into working data without gender and age: `glassbox data prepare`."""
 
 import hashlib
 import json
@@ -7,6 +7,7 @@ from pathlib import Path
 from typing import Any
 
 from glassbox.config import DataSource
+from glassbox.data.audit_vault import move_to_vault
 from glassbox.data.clean import clean
 from glassbox.data.raw import count_undocumented, read_checked
 from glassbox.validation import TableError
@@ -25,7 +26,7 @@ class Prepared:
 
 
 def prepare(source: DataSource) -> Prepared:
-    """Check and clean the raw file, and write the result with its lineage."""
+    """Check and clean the raw file, put gender and age aside, and write the rest."""
     try:
         content = source.file.read_bytes()
     except FileNotFoundError:
@@ -51,7 +52,8 @@ def prepare(source: DataSource) -> Prepared:
     }
     interim = source.folder / "interim"
     interim.mkdir(parents=True, exist_ok=True)
-    cleaned.to_parquet(interim / CUSTOMERS, index=False)
+    working = move_to_vault(cleaned, source.folder / "vault")
+    working.to_parquet(interim / CUSTOMERS, index=False)
     _write_json(interim / CLEANING, cleaning)
     _write_json(interim / LINEAGE, lineage)
     return Prepared(lineage, cleaning)

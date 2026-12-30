@@ -45,6 +45,7 @@ def test_current_code_respects_every_boundary(project: Path) -> None:
         ("features", "import glassbox.data.audit_vault", "never reach the protected"),
         ("modeling/train", "import glassbox.data.audit_vault", "never reach the protected"),
         ("api", "import glassbox.data.audit_vault", "never reach the protected"),
+        ("modeling/train", "import glassbox.data.prepare", "never reach the protected"),
         ("ui", "import glassbox.store", "ui talks to the API over HTTP"),
         ("policy", "import glassbox.modeling", "policy imports only config, domain"),
     ],
@@ -63,10 +64,11 @@ def test_forbidden_import_is_rejected(
     assert any(broken_rule in line for line in broken), result.stdout
 
 
-def test_protected_attributes_are_rejected_through_a_detour(project: Path) -> None:
+@pytest.mark.parametrize("module", ["features/builder", "modeling/train", "api/applications"])
+def test_protected_attributes_are_rejected_through_a_detour(project: Path, module: str) -> None:
     package = project / "src/glassbox"
     (package / "modeling/detour.py").write_text("import glassbox.data.audit_vault\n")
-    (package / "modeling/train.py").write_text("import glassbox.modeling.detour\n")
+    (package / f"{module}.py").write_text("import glassbox.modeling.detour\n")
 
     result = lint_imports(project)
 

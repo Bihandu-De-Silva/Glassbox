@@ -7,6 +7,9 @@ original workbook, which say what a column means.
 ID = "ID"
 LABEL = "default payment next month"
 
+# Needed to measure fairness and nothing else. They live in the vault only.
+PROTECTED = ("SEX", "AGE")
+
 # From September back to April 2005. The source has no `PAY_1`.
 STATUS = ("PAY_0", "PAY_2", "PAY_3", "PAY_4", "PAY_5", "PAY_6")
 BILLS = tuple(f"BILL_AMT{month}" for month in range(1, 7))

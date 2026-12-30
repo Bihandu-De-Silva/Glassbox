@@ -2,7 +2,6 @@
 
 import hashlib
 import platform
-import subprocess
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from importlib.metadata import version
@@ -25,6 +24,7 @@ from glassbox.config import (
 )
 from glassbox.data.columns import LABEL
 from glassbox.data.raw import read_columns
+from glassbox.data.records import git_state
 from glassbox.features import build_features
 from glassbox.modeling.bundle import Calibrator, CreditModel, Provenance, write_bundle
 
@@ -47,7 +47,7 @@ def train_bundle(
     registry = parse_yaml(registry_yaml, FeatureRegistry, str(registry_file))
     parse_yaml(policy_yaml, PolicySettings, str(policy_file))
     content = data.read_bytes()
-    git_sha, uncommitted_changes = _git_state()
+    git_sha, uncommitted_changes = git_state()
 
     # Only these columns are read, so gender and age never enter this process.
     customers = read_columns(content, [LABEL, *registry.allowed_columns])
@@ -167,23 +167,3 @@ def _reference_stats(features: pd.DataFrame, registry: FeatureRegistry) -> dict[
                 "p99": float(values.quantile(0.99)),
             }
     return stats
-
-
-def _git_state() -> tuple[str, bool]:
-    """Return the current commit, and whether the working copy differs from it."""
-    return _git("rev-parse", "HEAD").strip(), bool(_git("status", "--porcelain"))
-
-
-def _git(*arguments: str) -> str:
-    try:
-        result = subprocess.run(  # noqa: S603
-            ["git", *arguments],  # noqa: S607
-            capture_output=True,
-            text=True,
-            check=True,
-        )
-    except (OSError, subprocess.CalledProcessError):
-        raise ValueError(
-            "a bundle records its Git commit, so train inside a clone with Git installed"
-        ) from None
-    return result.stdout

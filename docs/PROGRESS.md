@@ -1,11 +1,12 @@
 # Progress
 
-**Milestone:** M1, Walking skeleton, is built. M2, Data, has started: the dataset is chosen and downloaded, and the code uses its columns. Next: M2-04, separate gender and age.
+**Milestone:** M1, Walking skeleton, is built. M2, Data, has started: the dataset is chosen and downloaded, and the code uses its columns. Next: M2-05, the fixed splits.
 
 **Done in M2**
 
 - `glassbox data prepare`, which checks the raw file against a schema for all 25 columns and records its SHA-256 in `lineage.json`
 - Cleaning, which counts each quirk of spec section 5.3, marks rows that repeat another one and writes `data/interim/customers.parquet`
+- The vault: `data/vault/` holds gender and age, and `glassbox.data.audit_vault` is the only code that opens it. Each opening needs a reason and is logged with the date, the commit and the number of rows
 
 **Done in M1**
 
@@ -41,6 +42,7 @@
 - An error names the column, the rule and the number of rows. A column that is not known is named by its position only, because in a file without a header the first row takes the place of the names.
 - The schema accepts the codes that the source does not explain, and counts each one.
 - Cleaning changes no value, because no quirk is certainly an error. It adds the column `SAME_AS`, the lowest ID among rows that are equal in everything else.
+- Marital status and education stay in the working data, because the benchmark of the price of restraint needs them in M3. The builder refuses them.
 - **Not verified:** the schema has only been run on synthetic data. The first `glassbox data prepare` on the real file shows whether it fits.
 - `glassbox.validation` is a file beside the packages, because `data` and `features` both need it and may not import each other.
 - An existing card customer asks for a credit limit (ADR-018, which answers Q7). The model scores how the account was used, and the limit asked for is not an input. The policy sends a request of more than 50% above the present limit to a person. The policy version is now `provisional-2`.
