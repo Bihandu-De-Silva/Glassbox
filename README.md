@@ -74,7 +74,7 @@ When something fails, it fails **towards a person, never towards an automatic ou
 | Linting, type checks, tests, secret and dependency scans in one command | ✅ Works |
 | Git hooks that block data files and secrets | ✅ Works |
 | Domain types that refuse a decline without a reviewer, and typed settings | ✅ Works |
-| Feature registry that denies by default, and one builder for training and service | ✅ Works, with five features |
+| Feature registry that denies by default, and one builder for training and service | ✅ Works, with eight features |
 | Synthetic card customers from the command line | ✅ Works |
 | Small calibrated model, in a bundle that is refused after any change | ✅ Works, on synthetic data only |
 | Policy that can approve or propose a decline, but never decline | ✅ Works, with placeholder thresholds |

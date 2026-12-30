@@ -89,6 +89,7 @@ columns:
 # The model sees the features in this order. None of them is an amount of money, so the currency
 # of an application does not matter.
 # monotone: 1 means a higher value never lowers the predicted risk, -1 never raises it, 0 is free.
+# winsorise: extreme values are cut to limits that training learns from its own rows.
 # actionable: derived moves only when its raw inputs move, fixed never moves in a counterfactual.
 features:
   - name: months_late
@@ -113,15 +114,27 @@ features:
     source: [BILL_AMT1, LIMIT_BAL]
     dtype: float
     valid_range: [-10, 20]
+    winsorise: true
     monotone: 1
     reason_group: credit_use
     actionable: derived
     rationale: Share of the present credit limit in use
 
+  - name: limit_use_before
+    source: [BILL_AMT2, LIMIT_BAL]
+    dtype: float
+    valid_range: [-10, 20]
+    winsorise: true
+    monotone: 1
+    reason_group: credit_use
+    actionable: derived
+    rationale: Share of the present credit limit that was in use one month earlier
+
   - name: bill_change
     source: [BILL_AMT1, BILL_AMT3, LIMIT_BAL]
     dtype: float
     valid_range: [-20, 20]
+    winsorise: true
     monotone: 0
     reason_group: credit_use
     actionable: derived
@@ -135,3 +148,22 @@ features:
     reason_group: payment_amount
     actionable: derived
     rationale: Share of the last two bills that was paid
+
+  - name: latest_paid_share
+    source: [PAY_AMT1, BILL_AMT2]
+    dtype: float
+    valid_range: [0, 1]
+    monotone: -1
+    reason_group: payment_amount
+    actionable: derived
+    rationale: Share of the bill before the latest one that was paid
+
+  - name: payment_to_limit
+    source: [PAY_AMT1, PAY_AMT2, LIMIT_BAL]
+    dtype: float
+    valid_range: [0, 50]
+    winsorise: true
+    monotone: -1
+    reason_group: payment_amount
+    actionable: derived
+    rationale: How large the last two payments were compared with the present limit

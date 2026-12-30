@@ -69,9 +69,9 @@ def test_rows_outside_the_fitting_part_reach_the_calibrator_but_not_the_booster(
 ) -> None:
     _, calibration, evaluation = training._split(CUSTOMERS[LABEL], SETTINGS)
     changed = CUSTOMERS.copy()
-    # The split depends on the labels only, so changed amounts leave every row in its part.
+    # The split depends on the labels only, so changed histories leave every row in its part.
     for part in (calibration, evaluation):
-        changed.loc[part, "BILL_AMT1"] = changed.loc[part, "BILL_AMT1"].to_numpy()[::-1]
+        changed.loc[part, "PAY_0"] = changed.loc[part, "PAY_0"].to_numpy()[::-1]
 
     other = training.train(changed, REGISTRY, SETTINGS)
 
@@ -79,11 +79,38 @@ def test_rows_outside_the_fitting_part_reach_the_calibrator_but_not_the_booster(
     assert other.model.calibrator != result.model.calibrator
 
 
+def test_limits_for_extreme_values_come_from_the_fitting_part_alone(
+    result: training.TrainingResult,
+) -> None:
+    fitting, calibration, evaluation = training._split(CUSTOMERS[LABEL], SETTINGS)
+
+    def limits_after_changing(part: pd.Index) -> object:
+        changed = CUSTOMERS.copy()
+        changed.loc[part, "BILL_AMT1"] = 3 * changed.loc[part, "LIMIT_BAL"]
+        return training.train(changed, REGISTRY, SETTINGS).model.limits
+
+    assert limits_after_changing(calibration.union(evaluation)) == result.model.limits
+    assert limits_after_changing(fitting[:300]) != result.model.limits
+
+
+def test_an_extreme_value_scores_like_the_limit(result: training.TrainingResult) -> None:
+    usual = CUSTOMERS[list(REGISTRY.allowed_columns)].head(1)
+    highest = result.model.limits["limit_use"][1]
+    at_once = [usual.assign(BILL_AMT1=usual["LIMIT_BAL"] * use) for use in (highest + 1, 15)]
+
+    assert result.model.score(at_once[0]) == result.model.score(at_once[1])
+
+
+def test_data_outside_the_registered_ranges_is_not_trained_on() -> None:
+    customers = CUSTOMERS.assign(BILL_AMT1=CUSTOMERS["BILL_AMT1"].where(CUSTOMERS.index > 2, 10**8))
+
+    with pytest.raises(ValueError, match=r"features: limit_use: must be from -10 to 20 \(3 rows\)"):
+        training.train(customers, REGISTRY, SETTINGS)
+
+
 def test_calibrated_probabilities_match_the_observed_rate(result: training.TrainingResult) -> None:
     unseen = generate_customers(rows=20_000, seed=1)
-    features = build_features(unseen[list(REGISTRY.allowed_columns)], REGISTRY)
-
-    probability = result.model.predict(features)
+    probability = result.model.score(unseen[list(REGISTRY.allowed_columns)])
 
     assert ((probability > 0) & (probability < 1)).all()
     assert probability.mean() == pytest.approx(unseen[LABEL].mean(), abs=0.01)
@@ -92,8 +119,10 @@ def test_calibrated_probabilities_match_the_observed_rate(result: training.Train
 def test_risk_never_moves_against_the_registered_direction(
     result: training.TrainingResult,
 ) -> None:
-    base = {"months_late": 0.0, "months_late_before": 0.0, "limit_use": 0.4}
-    base |= {"bill_change": 0.0, "paid_share": 0.3}
+    late = {"months_late": 0.0, "months_late_before": 0.0}
+    use = {"limit_use": 0.4, "limit_use_before": 0.4, "bill_change": 0.0}
+    paid = {"paid_share": 0.3, "latest_paid_share": 0.3, "payment_to_limit": 0.1}
+    base = {**late, **use, **paid}
     for feature in REGISTRY.features:
         if feature.monotone == 0:
             continue

@@ -25,7 +25,7 @@ from glassbox.config import (
 from glassbox.data.columns import LABEL
 from glassbox.data.raw import read_columns
 from glassbox.data.records import git_state
-from glassbox.features import build_features
+from glassbox.features import build_features, check_features, learn_limits, winsorise
 from glassbox.modeling.bundle import Calibrator, CreditModel, Provenance, write_bundle
 
 PACKAGES = ("lightgbm", "numpy", "pandas", "scikit-learn")
@@ -81,7 +81,11 @@ def train(
     if not target.isin([0, 1]).all():
         raise ValueError(f"{LABEL}: every row needs 0 or 1")
     fitting, calibration, evaluation = _split(target, settings)
-    features = build_features(customers[list(registry.allowed_columns)], registry)
+    extreme = build_features(customers[list(registry.allowed_columns)], registry)
+    check_features(extreme, registry, "features")
+    # From the fitting rows alone, so that nothing about the others reaches the model
+    limits = learn_limits(extreme.loc[fitting], registry)
+    features = winsorise(extreme, registry, limits)
 
     booster = lgb.train(
         {
@@ -104,11 +108,12 @@ def train(
         booster,
         _calibrate(booster, features.loc[calibration], target.loc[calibration]),
         registry,
+        limits,
     )
     return TrainingResult(
         model,
         _measure(target.loc[evaluation], model.predict(features.loc[evaluation])),
-        _reference_stats(features.loc[fitting], registry),
+        _reference_stats(extreme.loc[fitting], registry),
     )
 
 

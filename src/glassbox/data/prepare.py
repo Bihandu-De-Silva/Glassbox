@@ -22,6 +22,7 @@ CUSTOMERS = "customers.parquet"
 class Prepared:
     """What was done. Holds counts and hashes only."""
 
+    customers: Path  # The working data, without gender and age
     lineage: dict[str, Any]
     cleaning: dict[str, int]
     splits: dict[str, dict[str, Any]]
@@ -66,7 +67,7 @@ def prepare(settings: DataSettings, source_name: str) -> Prepared:
     _write_json(interim / CLEANING, cleaning)
     _write_json(interim / LINEAGE, lineage)
     write_splits(source.folder / "splits", splits)
-    return Prepared(lineage, cleaning, json.loads(splits[MANIFEST])["splits"])
+    return Prepared(interim / CUSTOMERS, lineage, cleaning, json.loads(splits[MANIFEST])["splits"])
 
 
 def _write_json(path: Path, values: dict[str, Any]) -> None:

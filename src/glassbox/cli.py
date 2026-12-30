@@ -9,7 +9,12 @@ from typing import Annotated
 import typer
 
 from glassbox.audit import Anchor, Verification, verify
-from glassbox.config import load_data_settings, load_model_settings, load_service_settings
+from glassbox.config import (
+    load_data_settings,
+    load_feature_registry,
+    load_model_settings,
+    load_service_settings,
+)
 from glassbox.data.synthetic import generate_customers, write_customers
 
 # Local variables stay out of error output, because they can hold applicant data.
@@ -109,10 +114,16 @@ def prepare_data(
 ) -> None:
     """Check, clean and split a raw file. Prints counts only, never a row."""
     # Imported here because pandera takes a second to load and the other commands do not need it.
+    import pandas as pd
+
     from glassbox.data.prepare import prepare
+    from glassbox.features import build_features, check_features
 
     try:
         prepared = prepare(load_data_settings(configs / "data.yaml"), source)
+        registry = load_feature_registry(configs / "features.yaml")
+        allowed = pd.read_parquet(prepared.customers, columns=list(registry.allowed_columns))
+        check_features(build_features(allowed, registry), registry, "features")
     except OSError as error:
         typer.echo(f"{error.filename}: cannot be read or written ({error.strerror})", err=True)
         raise typer.Exit(1) from None
@@ -131,6 +142,7 @@ def prepare_data(
     for name, split in prepared.splits.items():
         share = split["defaults"] / split["rows"]
         typer.echo(f"  {name}: {split['rows']} rows, {share:.2%} defaults")
+    typer.echo(f"All {len(registry.features)} features are within the ranges of the registry.")
 
 
 @model.command()

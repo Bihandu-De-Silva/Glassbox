@@ -1,6 +1,6 @@
 # Progress
 
-**Milestone:** M1, Walking skeleton, is built. M2, Data, has started: the dataset is chosen and downloaded, and the code uses its columns. Next: M2-07, the full feature builder.
+**Milestone:** M1, Walking skeleton, is built. M2, Data, has started: the dataset is chosen and downloaded, and the code uses its columns. Next: M2-08, the data card and `make data`.
 
 **Done in M2**
 
@@ -9,12 +9,13 @@
 - The vault: `data/vault/` holds gender and age, and `glassbox.data.audit_vault` is the only code that opens it. Each opening needs a reason and is logged with the date, the commit and the number of rows
 - The five splits in `data/splits/`, as lists of IDs with their hashes. Opening `test` needs a reason and is logged
 - A status and a reason for each of the 25 raw columns in `configs/features.yaml`
+- Eight features from the latest three months, limits for extreme values that come from the training rows and travel with the bundle, and a second schema for the built features
 
 **Done in M1**
 
 - Domain types. A decision that is declined without a reviewer, or approved automatically despite a flag, cannot be built
 - Policy settings from `configs/policy.yaml`, and service settings from `configs/service.yaml` and the environment. Mistakes are reported with the file and the key
-- Feature registry with five features in `configs/features.yaml`, and the one feature builder for training and the service
+- Feature registry in `configs/features.yaml`, at first with five features, and the one feature builder for training and the service
 - `glassbox data synth`, which writes invented card customers in the format of the real file
 - `glassbox model train`, which trains a small calibrated LightGBM model and writes it as a bundle, and a loader that checks the file list and every hash before LightGBM opens the model
 - `glassbox.policy.decide`, which turns a probability and its flags into a lane. It can approve or propose a decline, never decline
@@ -49,6 +50,10 @@
 - Each split has the same share of defaults, up to the rounding of a few rows. The 35 rows that repeat another one stay in the split of that row.
 - Of the 25 columns, 19 are allowed, gender and age are audit only, and four are denied: the ID, education, marital status and the outcome. No ADR argues for education, so it stays out. The list needs the owner's approval.
 - The bills, payments and repayment status of the older months are allowed and wait for the features of M3-01.
+- Winsorising cuts four ratios at the 0.5% and 99.5% quantiles of the rows that fit the model. The limits are in `limits.json` in the bundle. Bundles without that file no longer load.
+- The ranges of the registry are checked before winsorising: training stops, and the service answers 422. Afterwards nothing could be out of range any more.
+- `CreditModel.score` takes raw rows and applies the limits itself, so that no caller can forget them.
+- The features use only the months that an applicant can state today. The six months of history follow in M3-01.
 - **Not verified:** the schema has only been run on synthetic data. The first `glassbox data prepare` on the real file shows whether it fits.
 - `glassbox.validation` is a file beside the packages, because `data` and `features` both need it and may not import each other.
 - An existing card customer asks for a credit limit (ADR-018, which answers Q7). The model scores how the account was used, and the limit asked for is not an input. The policy sends a request of more than 50% above the present limit to a person. The policy version is now `provisional-2`.

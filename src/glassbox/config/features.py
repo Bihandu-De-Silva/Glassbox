@@ -48,6 +48,7 @@ class Feature(_Entry):
     dtype: Literal["float", "category"]
     # Lowest and highest value of a float, or every value of a category
     valid_range: tuple[float, float] | tuple[Text, ...]
+    winsorise: bool = False  # Whether extreme values are cut to limits learned in training
     monotone: Literal[-1, 0, 1]
     reason_group: ReasonGroup
     actionable: Actionability
@@ -65,6 +66,8 @@ class Feature(_Entry):
             raise ValueError("a category needs a valid_range that lists each value once")
         if self.monotone != 0:
             raise ValueError("a category has no order, so monotone must be 0")
+        if self.winsorise:
+            raise ValueError("a category has no extreme values, so winsorise must be false")
         return self
 
 
@@ -83,6 +86,11 @@ class FeatureRegistry(_Entry):
         return tuple(
             name for name, column in self.columns.items() if column.status is ColumnStatus.ALLOWED
         )
+
+    @property
+    def winsorised(self) -> tuple[str, ...]:
+        """The features whose extreme values are cut."""
+        return tuple(feature.name for feature in self.features if feature.winsorise)
 
     @model_validator(mode="after")
     def _names_are_unique(self) -> Self:

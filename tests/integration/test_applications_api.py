@@ -148,7 +148,7 @@ def test_a_reference_that_is_taken_is_replaced(
 
 # Invalid input
 
-OF_THE_LATEST_BILL = {"latest_bill", "earlier_bill", "current_limit"}
+COMPARED_WITH_THE_LIMIT = {name for name in LOW_RISK if "bill" in name or "payment" in name}
 
 
 @pytest.fixture
@@ -174,7 +174,11 @@ def scoring_fails_the_test(monkeypatch: pytest.MonkeyPatch) -> None:
         ({"\ud800": 1}, "string_unicode", {"body"}),  # Text that UTF-8 cannot express
         ({"latest_bill": -50_000 * 10.01}, "out_of_range", {"latest_bill", "current_limit"}),
         # Too large for a number, which must not pass as a value that is missing
-        ({"current_limit": 1e-308}, "out_of_range", OF_THE_LATEST_BILL),
+        (
+            {"current_limit": 1e-308},
+            "out_of_range",
+            {"current_limit", *COMPARED_WITH_THE_LIMIT},
+        ),
     ],
 )
 def test_invalid_field_is_named_and_nothing_is_scored_or_stored(

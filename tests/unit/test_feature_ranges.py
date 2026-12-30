@@ -37,7 +37,7 @@ def find(**changes: Any) -> list[OutOfRange]:
         {"months_late": 9, "months_late_before": 9},
         {"latest_bill": 20_000, "earlier_bill": 0},
         {"latest_bill": -10_000},
-        {"latest_payment": 1e12},
+        {"latest_payment": 49_900},
     ],
 )
 def test_values_up_to_the_limits_are_allowed(changes: dict[str, Any]) -> None:
@@ -66,7 +66,11 @@ def test_value_past_a_limit_is_found_with_its_fields(
 def test_ratio_too_large_for_a_number_is_not_taken_for_a_missing_one() -> None:
     found = find(latest_bill=1e12, earlier_bill=1e12, current_limit=1e-300)
 
-    assert [problem.feature for problem in found] == ["limit_use"]
+    assert [problem.feature for problem in found] == [
+        "limit_use",
+        "limit_use_before",
+        "payment_to_limit",
+    ]
 
 
 def test_the_model_sees_every_field_except_the_request() -> None:

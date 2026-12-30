@@ -71,16 +71,14 @@ def rewrite_manifest(folder: Path, change: Callable[[dict[str, Any]], object]) -
 
 
 def test_loaded_bundle_gives_the_same_probabilities(trained: TrainingResult, folder: Path) -> None:
-    features = build_features(CUSTOMERS[list(REGISTRY.allowed_columns)], REGISTRY)
+    raw = CUSTOMERS[list(REGISTRY.allowed_columns)]
 
     loaded = load_bundle(folder)
 
     assert folder.name == loaded.manifest.bundle_id == "2027-02-14_a1b2c3d"
-    np.testing.assert_array_equal(loaded.model.predict(features), trained.model.predict(features))
+    np.testing.assert_array_equal(loaded.model.score(raw), trained.model.score(raw))
     # One applicant at a time, as in the service
-    np.testing.assert_array_equal(
-        loaded.model.predict(features.iloc[[7]]), trained.model.predict(features)[[7]]
-    )
+    np.testing.assert_array_equal(loaded.model.score(raw.iloc[[7]]), trained.model.score(raw)[[7]])
     assert loaded.policy.version
 
 
@@ -178,6 +176,16 @@ def test_model_and_registry_that_do_not_belong_together_are_refused(folder: Path
     rewrite_manifest(folder, lambda values: values["files"].update({"features.yaml": digest}))
 
     with pytest.raises(BundleError, match="list different features"):
+        load_bundle(folder)
+
+
+def test_limits_of_other_features_are_refused(folder: Path) -> None:
+    path = folder / "limits.json"
+    path.write_bytes(path.read_bytes().replace(b'"limit_use"', b'"other"'))
+    digest = bundles._sha256(path.read_bytes())
+    rewrite_manifest(folder, lambda values: values["files"].update({"limits.json": digest}))
+
+    with pytest.raises(BundleError, match=r"limits\.json and features\.yaml list different"):
         load_bundle(folder)
 
 

@@ -1,5 +1,6 @@
 """The registry denies by default, and the builder gives every caller the same numbers."""
 
+import math
 from pathlib import Path
 from typing import Any
 
@@ -11,12 +12,30 @@ from glassbox.config import ConfigError, load_feature_registry
 from glassbox.data.columns import BILLS, LABEL, PAYMENTS, STATUS
 from glassbox.data.columns import NAMES as RAW_NAMES
 from glassbox.domain import Application
-from glassbox.features import build_features, builder, to_raw_columns
+from glassbox.features import (
+    build_features,
+    builder,
+    check_features,
+    learn_limits,
+    to_raw_columns,
+    winsorise,
+)
+from glassbox.validation import TableError
 
 REGISTRY_FILE = Path(__file__).parents[2] / "configs/features.yaml"
 REGISTRY = load_feature_registry(REGISTRY_FILE)
 NOT_ALLOWED = ["ID", "SEX", "EDUCATION", "MARRIAGE", "AGE", LABEL]
-NAMES = ["months_late", "months_late_before", "limit_use", "bill_change", "paid_share"]
+NAMES = [
+    "months_late",
+    "months_late_before",
+    "limit_use",
+    "limit_use_before",
+    "bill_change",
+    "paid_share",
+    "latest_paid_share",
+    "payment_to_limit",
+]
+OF_THE_LIMIT = ["limit_use", "limit_use_before", "bill_change", "payment_to_limit"]
 ROW: dict[str, Any] = {
     "LIMIT_BAL": 50_000,
     "PAY_0": 2,
@@ -46,7 +65,7 @@ def test_features_have_the_expected_values_and_order() -> None:
     features = build(ROW)
 
     assert list(features.columns) == NAMES
-    assert features.iloc[0].tolist() == pytest.approx([2, 0, 0.4, 0.1, 0.1])
+    assert features.iloc[0].tolist() == pytest.approx([2, 0, 0.4, 0.36, 0.1, 0.1, 0, 0.066])
 
 
 def test_gender_and_age_are_recorded_as_audit_only() -> None:
@@ -84,6 +103,10 @@ def test_registry_refuses_a_feature_from_a_column_that_is_not_allowed(
         ({"dtype": "category"}, "a category needs a valid_range"),
         ({"dtype": "category", "valid_range": ["a", "a"]}, "a category needs a valid_range"),
         ({"dtype": "category", "valid_range": ["a", "b"]}, "monotone must be 0"),
+        (
+            {"dtype": "category", "valid_range": ["a", "b"], "monotone": 0, "winsorise": True},
+            "winsorise must be false",
+        ),
     ],
 )
 def test_registry_mistake_is_rejected(tmp_path: Path, change: dict[str, Any], message: str) -> None:
@@ -106,15 +129,16 @@ def test_builder_names_an_absent_column() -> None:
 @pytest.mark.parametrize(
     ("column", "value", "missing"),
     [
-        ("LIMIT_BAL", None, ["limit_use", "bill_change"]),
-        ("LIMIT_BAL", 0, ["limit_use", "bill_change"]),
+        ("LIMIT_BAL", None, OF_THE_LIMIT),
+        ("LIMIT_BAL", 0, OF_THE_LIMIT),
         ("PAY_0", None, ["months_late"]),
         ("PAY_2", None, ["months_late_before"]),
         ("BILL_AMT1", None, ["limit_use", "bill_change"]),
-        ("BILL_AMT2", None, ["paid_share"]),
+        ("BILL_AMT2", None, ["limit_use_before", "paid_share", "latest_paid_share"]),
+        ("BILL_AMT2", 0, ["latest_paid_share"]),
         ("BILL_AMT3", None, ["bill_change", "paid_share"]),
-        ("PAY_AMT1", None, ["paid_share"]),
-        ("PAY_AMT2", None, ["paid_share"]),
+        ("PAY_AMT1", None, ["paid_share", "latest_paid_share", "payment_to_limit"]),
+        ("PAY_AMT2", None, ["paid_share", "payment_to_limit"]),
     ],
 )
 def test_missing_input_gives_exactly_the_missing_features(
@@ -212,3 +236,62 @@ def test_the_limit_is_only_a_yardstick() -> None:
     # A higher limit goes with fewer defaults, because the bank gave it to people it trusted.
     for feature in REGISTRY.features:
         assert feature.source != ("LIMIT_BAL",), feature.name
+
+
+# Extreme values
+
+
+def test_values_beyond_a_limit_are_cut_and_missing_ones_stay() -> None:
+    limits = {name: (-0.5, 0.5) for name in REGISTRY.winsorised}
+    rows = [ROW | {"BILL_AMT1": bill} for bill in (-90_000, 20_000, 90_000, None)]
+
+    features = build_features(pd.DataFrame(rows), REGISTRY, limits)
+
+    assert features["limit_use"].tolist() == pytest.approx([-0.5, 0.4, 0.5, math.nan], nan_ok=True)
+    assert features["months_late"].tolist() == [2, 2, 2, 2]  # Not winsorised
+
+
+def test_limits_are_learned_for_the_registered_features_only() -> None:
+    rows = [ROW | {"BILL_AMT1": 100 * n} for n in range(1_001)]
+
+    limits = learn_limits(build(*rows), REGISTRY)
+
+    assert set(limits) == set(REGISTRY.winsorised) == set(OF_THE_LIMIT)
+    assert limits["limit_use"] == pytest.approx((0.01, 1.99))
+
+
+def test_limits_of_another_registry_are_refused() -> None:
+    limits = {name: (0.0, 1.0) for name in [*REGISTRY.winsorised, "shoe_size"]}
+    del limits["limit_use"]
+
+    with pytest.raises(ValueError, match="disagree about: limit_use, shoe_size"):
+        winsorise(build(ROW), REGISTRY, limits)
+
+
+def test_limits_cannot_be_learned_from_nothing() -> None:
+    with pytest.raises(ValueError, match="limit_use: every training row is missing"):
+        learn_limits(build(ROW | {"BILL_AMT1": None}), REGISTRY)
+
+
+# The second schema
+
+
+def test_output_outside_its_range_is_reported_without_the_value() -> None:
+    features = build(ROW, *[ROW | {"BILL_AMT1": 4_711_471}] * 2)
+
+    with pytest.raises(TableError) as error:
+        check_features(features, REGISTRY, "features")
+
+    assert error.value.problems == [
+        "limit_use: must be from -10 to 20 (2 rows)",
+        "bill_change: must be from -20 to 20 (2 rows)",
+    ]
+    assert "94.2" not in str(error.value)
+
+
+def test_missing_features_pass_and_another_order_does_not() -> None:
+    features = build(ROW | {"LIMIT_BAL": None})
+    check_features(features, REGISTRY, "features")
+
+    with pytest.raises(TableError):
+        check_features(features[NAMES[::-1]], REGISTRY, "features")

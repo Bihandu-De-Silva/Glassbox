@@ -22,7 +22,7 @@ from glassbox.api.problems import FieldProblem, Problem, ProblemError, invalid_r
 from glassbox.api.service import CurrentService, Service
 from glassbox.audit import append
 from glassbox.domain import Application, CaseState, Decision, Lane, Score
-from glassbox.features import OutOfRange, build_features, find_out_of_range, to_raw_columns
+from glassbox.features import OutOfRange, find_out_of_range, to_raw_columns
 from glassbox.policy import decide, flag_request
 from glassbox.store import (
     SqlAuditLog,
@@ -169,7 +169,7 @@ def _score(service: Service, application: Application) -> Score:
     raw = to_raw_columns([application])
     if problems := find_out_of_range(raw, model.registry):
         raise invalid_request([entry for problem in problems for entry in _describe(problem)])
-    probability = float(model.predict(build_features(raw, model.registry))[0])
+    probability = float(model.score(raw)[0])
     return Score(
         probability=probability,
         bundle_id=service.bundle.manifest.bundle_id,

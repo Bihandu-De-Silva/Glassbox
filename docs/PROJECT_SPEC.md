@@ -316,7 +316,7 @@ Counted on the whole file.
 | `BILL_AMT*` is negative in 1,930 rows | Keep. A credit balance is the likely reason, but the source does not say so |
 | The bill exceeds the limit in 3,931 rows | Keep. A use of the limit above 100% is possible |
 | 35 rows repeat another row in everything but the ID | Keep, and put equal rows into the same split |
-| Extreme amounts, up to about 1.7 million | Keep in the raw data; winsorise in the builder at limits learned from the training split only |
+| Extreme amounts, up to about 1.7 million | Keep in the raw data; winsorise in the builder at the 0.5% and 99.5% quantiles of the training split only |
 | No value is missing | The builder still handles missing values, because an application can lack one |
 
 ### 5.4 Feature policy
@@ -339,6 +339,7 @@ Aim for **at most 40 model features**. A registry entry looks like this:
   source: [BILL_AMT1, LIMIT_BAL]
   dtype: float
   valid_range: [-10, 20]
+  winsorise: true          # extreme values are cut to limits learned in training
   monotone: 1              # higher value never lowers predicted risk
   reason_group: credit_use
   actionable: derived      # moves only when its raw inputs move
@@ -422,6 +423,7 @@ bundles/2027-02-14_a1b2c3d/
   model.txt            LightGBM native text format
   calibrator.json      Sigmoid coefficients
   features.yaml        Exact registry used
+  limits.json          Lowest and highest value of each winsorised feature, from the training rows
   policy.yaml          Thresholds and their derivation
   reference_stats.json Ranges for out-of-distribution checks
   metrics.json         Performance with intervals

@@ -20,11 +20,13 @@ import pandas as pd
 from pydantic import AwareDatetime, BaseModel, ConfigDict, Field
 
 from glassbox.config import FeatureRegistry, PolicySettings, parse_yaml
+from glassbox.features import Limits, build_features
 
 MANIFEST = "manifest.json"
 CONTENT = (
     "calibrator.json",
     "features.yaml",
+    "limits.json",
     "metrics.json",
     "model.txt",
     "policy.yaml",
@@ -52,6 +54,12 @@ class Calibrator(_Entry):
         return 1 / (1 + np.exp(-(self.slope * log_odds + self.intercept)))
 
 
+class LimitTable(_Entry):
+    """The lowest and highest value of each feature whose extreme values are cut."""
+
+    limits: dict[str, tuple[float, float]]
+
+
 class Provenance(_Entry):
     """Where a bundle comes from."""
 
@@ -72,9 +80,14 @@ class CreditModel:
     booster: lgb.Booster
     calibrator: Calibrator
     registry: FeatureRegistry
+    limits: Limits
+
+    def score(self, raw: pd.DataFrame) -> npt.NDArray[np.float64]:
+        """Build the features of raw rows as in training, and return their probabilities."""
+        return self.predict(build_features(raw, self.registry, self.limits))
 
     def predict(self, features: pd.DataFrame) -> npt.NDArray[np.float64]:
-        """Return the calibrated probability of default for each row."""
+        """Return the calibrated probability of default for each row of winsorised features."""
         # LightGBM goes by position, so a table in another order must be refused.
         log_odds = self.booster.predict(features, raw_score=True, validate_features=True)
         return self.calibrator.apply(np.asarray(log_odds, dtype="float64"))
@@ -101,6 +114,7 @@ def write_bundle(
     content = {
         "calibrator.json": _json(model.calibrator.model_dump()),
         "features.yaml": registry_yaml,
+        "limits.json": _json(LimitTable(limits=dict(model.limits)).model_dump()),
         "metrics.json": _json(metrics),
         "model.txt": model.booster.model_to_string().encode(),
         "policy.yaml": policy_yaml,
@@ -131,7 +145,10 @@ def load_bundle(folder: Path) -> Bundle:
     booster = lgb.Booster(model_str=content["model.txt"].decode())
     if booster.feature_name() != [feature.name for feature in registry.features]:
         raise BundleError(f"{folder}: model.txt and features.yaml list different features")
-    return Bundle(manifest, CreditModel(booster, calibrator, registry), policy)
+    limits = LimitTable.model_validate_json(content["limits.json"]).limits
+    if set(limits) != set(registry.winsorised):
+        raise BundleError(f"{folder}: limits.json and features.yaml list different features")
+    return Bundle(manifest, CreditModel(booster, calibrator, registry, limits), policy)
 
 
 def _read_verified(folder: Path) -> tuple[Manifest, dict[str, bytes]]:
