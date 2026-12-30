@@ -34,12 +34,15 @@ format: ## Fix formatting and simple lint errors
 	uv run ruff check --fix
 	uv run ruff format
 
+# Which source of configs/data.yaml `make data` reads
+SOURCE ?= real
+
 # Commands from section 16.3 of the spec. Each works from its milestone on.
 demo: ## (M1) Synthetic data, small model, API and UI
 	uv run glassbox demo
 
-data: ## (M2) Validate, clean and split the real data
-	@echo "make data arrives with milestone M2."; exit 1
+data: ## (M2) Validate, clean and split the real data; SOURCE=synthetic for invented data
+	uv run glassbox data prepare --source $(SOURCE)
 
 train: ## (M3) Train, calibrate, evaluate and log
 	@echo "make train arrives with milestone M3."; exit 1

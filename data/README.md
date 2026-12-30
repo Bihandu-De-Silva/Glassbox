@@ -57,7 +57,9 @@ This is UCI's CSV export, with the column names `X1` to `X23` and `Y`. It holds 
 uv run glassbox data prepare
 ```
 
-This compares the hash, checks every column against its rules and writes `interim/lineage.json`. It prints counts and never a row. `--source synthetic` does the same with the file from `glassbox data synth`, in `synthetic/`.
+`make data` does the same. This compares the hash, checks every column against its rules, counts the quirks, moves gender and age to `vault/`, writes the rest to `interim/`, and creates the splits. It prints counts and never a row. `--source synthetic` does it with the file from `glassbox data synth`, in `synthetic/`.
+
+Existing splits are never replaced. If the command stops because of them, the file or the settings have changed, and results on new splits cannot be compared with earlier ones. The [data card](../docs/data_card.md) describes the result.
 
 ### Keep it out of Git
 

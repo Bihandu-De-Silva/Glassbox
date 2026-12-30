@@ -8,7 +8,7 @@
 
 Glassbox Credit estimates the probability that a card customer who asks for a new limit will default, turns it into a recommendation through an explicit policy, sends uncertain and negative cases to a person, and explains the outcome in English or German. It is designed around the EU AI Act's requirements for high-risk systems.
 
-> **Status: walking skeleton built (milestone M1).** One command starts a thin version of the whole system on synthetic data: apply in the browser, get a decision, and have it recorded in the audit log. There are no explanations, no review by an officer and no result on real data yet. [What exists today](#what-exists-today) separates what is built from what is planned.
+> **Status: walking skeleton and data preparation built (milestones M1 and M2).** One command starts a thin version of the whole system on synthetic data: apply in the browser, get a decision, and have it recorded in the audit log. There are no explanations, no review by an officer and no result on real data yet. [What exists today](#what-exists-today) separates what is built from what is planned.
 
 ## The problem
 
@@ -76,6 +76,7 @@ When something fails, it fails **towards a person, never towards an automatic ou
 | Domain types that refuse a decline without a reviewer, and typed settings | ✅ Works |
 | Feature registry that denies by default, and one builder for training and service | ✅ Works, with eight features |
 | Synthetic card customers from the command line | ✅ Works |
+| `make data`: check, clean, put gender and age aside, and split | ✅ Works on the real file |
 | Small calibrated model, in a bundle that is refused after any change | ✅ Works, on synthetic data only |
 | Policy that can approve or propose a decline, but never decline | ✅ Works, with placeholder thresholds |
 | Database that refuses a decline without a reviewer and a change to an audit event | ✅ Works |
@@ -96,7 +97,7 @@ Work goes one milestone at a time, starting with a thin version of the whole sys
 |---|---|---|
 | **M0** Foundation | Professional repository with automated checks | ✅ Built |
 | **M1** Walking skeleton | Apply, score, decide and record, on synthetic data | ✅ Built |
-| **M2** Data | Real data validated, split and documented | Planned |
+| **M2** Data | Real data validated, split and documented | ✅ Built |
 | **M3** Model | Calibrated model, bundle and model card | Planned |
 | **M4** Explanations | Reason codes and counterfactuals | Planned |
 | **M5** Fairness | Audit, mitigation study and working gate | Planned |
@@ -175,6 +176,14 @@ To generate synthetic card customers in `data/synthetic/`, which Git ignores:
 uv run glassbox data synth --rows 10000 --seed 0
 ```
 
+To check, clean and split them, as `make data` does with the real file:
+
+```bash
+uv run glassbox data prepare --source synthetic
+```
+
+[data/README.md](data/README.md) shows how to do this with the real file.
+
 To train a small model on them and write it as a bundle in `bundles/`, which Git ignores as well:
 
 ```bash
@@ -212,7 +221,7 @@ uv run glassbox audit anchor
 
 Keep the printed anchor somewhere else and pass it to `verify --anchor` later. Without one, the check cannot notice that the newest entries were removed, or that somebody with both the key and the database file rebuilt the whole chain.
 
-`make` on its own lists every command. `make data`, `make train`, `make audit` and `make up` are reserved for later milestones, and say so when run.
+`make` on its own lists every command. `make train`, `make audit` and `make up` are reserved for later milestones, and say so when run.
 
 ## Repository layout
 
@@ -220,6 +229,7 @@ Keep the printed anchor somewhere else and pass it to `verify --anchor` later. W
 src/glassbox/     One package per module, the command line in cli.py and the demo in demo.py; allowed imports are set in pyproject.toml
 tests/            Unit, property, security and integration tests, with a folder ready for end to end
 configs/          Data, features, model, policy, fairness and letters (from M1)
+notebooks/        Exploration of the training data, stored without outputs
 locales/          English and German interface text
 .streamlit/       Settings of the web page
 migrations/       Database migrations, run by Alembic
@@ -251,7 +261,7 @@ These are locked and installable now. Apart from the quality tools, they come in
 
 The project uses [Default of Credit Card Clients](https://archive.ics.uci.edu/dataset/350/default+of+credit+card+clients) from the UCI Machine Learning Repository: 30,000 credit card customers of a bank in Taiwan in 2005, of whom 22.1% defaulted in the following month. Its licence allows publishing results and a trained model with credit to the source. It replaced the Home Credit competition data, whose rules did not appear to cover this project ([ADR-017](docs/adr/017-default-of-credit-card-clients.md)).
 
-**What this means today:** no model has been trained on this data yet. The code uses its columns, on synthetic data.
+**What this means today:** no model has been trained on this data yet. The real file has been checked, cleaned and split. The demo, its model and the tests use synthetic data.
 
 The data is **not** in this repository, because it describes real people, and hooks stop it from being added by accident. [data/README.md](data/README.md) shows how to download it without an account. Tests, CI and the default demo use synthetic data.
 
@@ -277,6 +287,7 @@ The limits of this dataset shape what the project can claim:
 
 - [Project specification](docs/PROJECT_SPEC.md): the source of truth
 - [Architecture decision records](docs/adr/README.md): what was decided, and what it costs
+- [Data card](docs/data_card.md): where the data comes from, how it is prepared and what it cannot show
 - [Accessibility](docs/accessibility.md): what is still missing on the pages
 - [Progress](docs/PROGRESS.md): where the work stands
 

@@ -972,6 +972,7 @@ Glassbox/
   Makefile  pyproject.toml  uv.lock  compose.yaml  Dockerfile
   .github/workflows/ci.yml
   configs/                  data, features, model, policy, fairness, letters (YAML)
+  notebooks/                Exploration, stored without outputs
   locales/                  en.yaml, de.yaml, reason_codes.yaml
   .streamlit/               Settings of the web page
   src/glassbox/             Modules from 4.3, plus cli.py and demo.py
@@ -1022,7 +1023,7 @@ Use dependency groups so that the service image does not contain training tools:
 | `make setup` | Install and enable hooks |
 | `make check` | Everything CI checks except Docker |
 | `make demo` | Synthetic data, small model, API and UI |
-| `make data` | Validate, clean and split the real data |
+| `make data` | Validate, clean and split the real data; `SOURCE=synthetic` for invented data |
 | `make train` | Train, calibrate, evaluate, log |
 | `make audit` | Fairness report |
 | `make up` | Run with Docker Compose |

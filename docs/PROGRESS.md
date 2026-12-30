@@ -1,6 +1,6 @@
 # Progress
 
-**Milestone:** M1, Walking skeleton, is built. M2, Data, has started: the dataset is chosen and downloaded, and the code uses its columns. Next: M2-08, the data card and `make data`.
+**Milestone:** M2, Data, is built, and `make data` passes on the real file. Next: M3-01, features from the six months of history.
 
 **Done in M2**
 
@@ -10,6 +10,8 @@
 - The five splits in `data/splits/`, as lists of IDs with their hashes. Opening `test` needs a reason and is logged
 - A status and a reason for each of the 25 raw columns in `configs/features.yaml`
 - Eight features from the latest three months, limits for extreme values that come from the training rows and travel with the bundle, and a second schema for the built features
+- `make data`, or `uv run glassbox data prepare` without `make`, which runs all of this. `make data SOURCE=synthetic` does it with invented customers, and the tests do the same in CI
+- The data card, `docs/data_card.md`, and `notebooks/explore_data.ipynb`, which shows aggregates of the training split only
 
 **Done in M1**
 
@@ -54,7 +56,9 @@
 - The ranges of the registry are checked before winsorising: training stops, and the service answers 422. Afterwards nothing could be out of range any more.
 - `CreditModel.score` takes raw rows and applies the limits itself, so that no caller can forget them.
 - The features use only the months that an applicant can state today. The six months of history follow in M3-01.
-- **Not verified:** the schema has only been run on synthetic data. The first `glassbox data prepare` on the real file shows whether it fits.
+- The notebook reads the training split only, leaves out small groups and is stored without outputs. A test runs it on synthetic data. Jupyter is not a dependency: `uv run --with jupyterlab` brings it for one run.
+- On 30 December 2026 `glassbox data prepare` passed on the real file. Its counts match spec section 5.3, each split has 22.1% defaults, and all eight features are within their ranges.
+- **For M3:** customers who use the least of their limit default more often than the next fifth, 21.8% against 15.0% of the training split. `limit_use` may only raise the risk (`monotone: 1`), so the model cannot follow this. Compare it with a free direction before tuning. `limit_use_before` behaves the same way.
 - `glassbox.validation` is a file beside the packages, because `data` and `features` both need it and may not import each other.
 - An existing card customer asks for a credit limit (ADR-018, which answers Q7). The model scores how the account was used, and the limit asked for is not an input. The policy sends a request of more than 50% above the present limit to a person. The policy version is now `provisional-2`.
 - The whole code moved to the new columns. The applicant types in the last three bills and two payments until M3-01 settles where the service gets them, and the service cannot check them.
