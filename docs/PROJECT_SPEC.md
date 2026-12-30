@@ -329,6 +329,7 @@ Each raw column has a status in `configs/features.yaml`. **A column not listed t
 | **Denied: direct proxy** | `MARRIAGE` | Reveals the family situation |
 | **Denied unless argued in an ADR** | `EDUCATION` | Some financial signal, strong social proxy |
 | **Denied: no financial meaning** | `ID` | Only identifies a row |
+| **Denied: the outcome** | `default payment next month` | Unknown when a decision is made |
 | **Allowed** | `LIMIT_BAL`, `PAY_*`, `BILL_AMT*`, `PAY_AMT*` | Financially relevant and explainable. `LIMIT_BAL` is only the yardstick for bills and payments, never a feature by itself (ADR-018) |
 
 Aim for **at most 40 model features**. A registry entry looks like this:

@@ -8,11 +8,14 @@ import pytest
 import yaml
 
 from glassbox.config import ConfigError, load_feature_registry
+from glassbox.data.columns import BILLS, LABEL, PAYMENTS, STATUS
+from glassbox.data.columns import NAMES as RAW_NAMES
 from glassbox.domain import Application
 from glassbox.features import build_features, builder, to_raw_columns
 
 REGISTRY_FILE = Path(__file__).parents[2] / "configs/features.yaml"
 REGISTRY = load_feature_registry(REGISTRY_FILE)
+NOT_ALLOWED = ["ID", "SEX", "EDUCATION", "MARRIAGE", "AGE", LABEL]
 NAMES = ["months_late", "months_late_before", "limit_use", "bill_change", "paid_share"]
 ROW: dict[str, Any] = {
     "LIMIT_BAL": 50_000,
@@ -52,13 +55,13 @@ def test_gender_and_age_are_recorded_as_audit_only() -> None:
     assert audit_only == ["SEX", "AGE"]
 
 
-@pytest.mark.parametrize("column", ["SEX", "AGE", "MARRIAGE"])
+@pytest.mark.parametrize("column", [*NOT_ALLOWED, "SHOE_SIZE"])
 def test_builder_refuses_a_column_that_is_not_allowed(column: str) -> None:
     with pytest.raises(ValueError, match=f"not allowed by the registry: {column}$"):
         build(ROW | {column: 1})
 
 
-@pytest.mark.parametrize("column", ["SEX", "AGE", "MARRIAGE"])
+@pytest.mark.parametrize("column", [*NOT_ALLOWED, "SHOE_SIZE"])
 def test_registry_refuses_a_feature_from_a_column_that_is_not_allowed(
     tmp_path: Path, column: str
 ) -> None:
@@ -187,8 +190,22 @@ def test_application_gives_the_same_features_as_the_raw_row() -> None:
     pd.testing.assert_frame_equal(build_features(raw, REGISTRY), build(ROW))
 
 
-def test_every_allowed_column_is_used() -> None:
-    assert set(REGISTRY.allowed_columns) == {c for f in REGISTRY.features for c in f.source}
+def test_every_column_of_the_raw_file_has_one_status() -> None:
+    # In the same order, so that the two lists are easy to compare
+    assert list(REGISTRY.columns) == list(RAW_NAMES.values())
+    assert [
+        name for name in REGISTRY.columns if name not in REGISTRY.allowed_columns
+    ] == NOT_ALLOWED
+
+
+def test_only_older_months_are_allowed_but_not_used_yet() -> None:
+    used = {column for feature in REGISTRY.features for column in feature.source}
+
+    assert set(REGISTRY.allowed_columns) - used == {*STATUS[2:], *BILLS[3:], *PAYMENTS[2:]}
+
+
+def test_the_model_stays_small_enough_to_explain() -> None:
+    assert len(REGISTRY.features) <= 40
 
 
 def test_the_limit_is_only_a_yardstick() -> None:

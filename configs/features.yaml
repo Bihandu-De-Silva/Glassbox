@@ -1,22 +1,51 @@
 # Feature registry: spec section 5.4. A raw column that is not listed here cannot be used.
-# The first five features. M2 gives every raw column a status and checks the ranges on real data;
-# until then the ranges are generous assumptions.
+# Every column of the raw file appears once, and a test compares the two lists. Each rationale is
+# written so that it could be said to an applicant. The ranges are generous and are checked on the
+# data by `glassbox data prepare`.
 #
-# In the data, 1 stands for September 2005, the latest month, 2 for August and 3 for July. For
-# the repayment status, September is PAY_0, and PAY_1 does not exist.
+# In the data, 1 stands for September 2005, the latest month, and 6 for April. For the repayment
+# status, September is PAY_0, and PAY_1 does not exist.
 
 columns:
+  ID:
+    status: denied
+    rationale: Only the number of a row; it says nothing about anybody
   LIMIT_BAL:
     status: allowed
     rationale: >-
       Present credit limit, used only as the yardstick for bills and payments. It is an earlier
       decision of the bank, so it is never a feature by itself (ADR-018)
+  SEX:
+    status: audit_only
+    rationale: Needed to measure fairness; never a model input
+  EDUCATION:
+    status: denied
+    rationale: >-
+      Says more about somebody's background than about how they repay. Only an ADR could change this
+  MARRIAGE:
+    status: denied
+    rationale: Reveals the family situation, which is no reason to give or refuse credit
+  AGE:
+    status: audit_only
+    rationale: Needed to measure fairness; never a model input
   PAY_0:
     status: allowed
     rationale: How many months behind the account is now
   PAY_2:
     status: allowed
     rationale: How many months behind the account was one month earlier
+  PAY_3:
+    status: allowed
+    rationale: How many months behind the account was two months earlier
+  PAY_4:
+    status: allowed
+    rationale: How many months behind the account was three months earlier
+  PAY_5:
+    status: allowed
+    rationale: How many months behind the account was four months earlier
+  PAY_6:
+    status: allowed
+    rationale: How many months behind the account was five months earlier
   BILL_AMT1:
     status: allowed
     rationale: Latest bill
@@ -26,18 +55,36 @@ columns:
   BILL_AMT3:
     status: allowed
     rationale: Bill of two months earlier
+  BILL_AMT4:
+    status: allowed
+    rationale: Bill of three months earlier
+  BILL_AMT5:
+    status: allowed
+    rationale: Bill of four months earlier
+  BILL_AMT6:
+    status: allowed
+    rationale: Bill of five months earlier
   PAY_AMT1:
     status: allowed
     rationale: Payment in the latest month, which answers the bill before
   PAY_AMT2:
     status: allowed
     rationale: Payment of one month earlier
-  SEX:
-    status: audit_only
-    rationale: Needed to measure fairness; never a model input
-  AGE:
-    status: audit_only
-    rationale: Needed to measure fairness; never a model input
+  PAY_AMT3:
+    status: allowed
+    rationale: Payment of two months earlier
+  PAY_AMT4:
+    status: allowed
+    rationale: Payment of three months earlier
+  PAY_AMT5:
+    status: allowed
+    rationale: Payment of four months earlier
+  PAY_AMT6:
+    status: allowed
+    rationale: Payment of five months earlier
+  default payment next month:
+    status: denied
+    rationale: The outcome itself, which nobody knows when a decision is made
 
 # The model sees the features in this order. None of them is an amount of money, so the currency
 # of an application does not matter.

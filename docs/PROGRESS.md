@@ -1,6 +1,6 @@
 # Progress
 
-**Milestone:** M1, Walking skeleton, is built. M2, Data, has started: the dataset is chosen and downloaded, and the code uses its columns. Next: M2-06, a status for every column.
+**Milestone:** M1, Walking skeleton, is built. M2, Data, has started: the dataset is chosen and downloaded, and the code uses its columns. Next: M2-07, the full feature builder.
 
 **Done in M2**
 
@@ -8,6 +8,7 @@
 - Cleaning, which counts each quirk of spec section 5.3, marks rows that repeat another one and writes `data/interim/customers.parquet`
 - The vault: `data/vault/` holds gender and age, and `glassbox.data.audit_vault` is the only code that opens it. Each opening needs a reason and is logged with the date, the commit and the number of rows
 - The five splits in `data/splits/`, as lists of IDs with their hashes. Opening `test` needs a reason and is logged
+- A status and a reason for each of the 25 raw columns in `configs/features.yaml`
 
 **Done in M1**
 
@@ -46,6 +47,8 @@
 - Marital status and education stay in the working data, because the benchmark of the price of restraint needs them in M3. The builder refuses them.
 - Existing splits are never replaced. The same data and settings leave them alone, and anything else stops before a file is written.
 - Each split has the same share of defaults, up to the rounding of a few rows. The 35 rows that repeat another one stay in the split of that row.
+- Of the 25 columns, 19 are allowed, gender and age are audit only, and four are denied: the ID, education, marital status and the outcome. No ADR argues for education, so it stays out. The list needs the owner's approval.
+- The bills, payments and repayment status of the older months are allowed and wait for the features of M3-01.
 - **Not verified:** the schema has only been run on synthetic data. The first `glassbox data prepare` on the real file shows whether it fits.
 - `glassbox.validation` is a file beside the packages, because `data` and `features` both need it and may not import each other.
 - An existing card customer asks for a credit limit (ADR-018, which answers Q7). The model scores how the account was used, and the limit asked for is not an input. The policy sends a request of more than 50% above the present limit to a person. The policy version is now `provisional-2`.
