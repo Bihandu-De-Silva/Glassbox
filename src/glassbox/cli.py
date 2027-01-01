@@ -18,7 +18,7 @@ from glassbox.config import (
     load_reason_texts,
     load_service_settings,
 )
-from glassbox.data.synthetic import generate_customers, write_customers
+from glassbox.data.synthetic import PLANTED, generate_customers, write_customers
 
 if TYPE_CHECKING:
     from glassbox.modeling.bundle import Gate
@@ -96,17 +96,38 @@ def demo(
 def synth(
     rows: Annotated[int, typer.Option(min=1, help="Number of customers.")] = 10_000,
     seed: Annotated[int, typer.Option(min=0, help="The same seed gives the same file.")] = 0,
+    bias_strength: Annotated[
+        float,
+        typer.Option(
+            min=0,
+            max=1,
+            help="Plant a disparity between two groups, to test the fairness gate. 0 plants none.",
+        ),
+    ] = 0,
     out: Annotated[
-        Path, typer.Option(dir_okay=False, help="CSV file to write. An existing one is replaced.")
-    ] = Path("data/synthetic/credit_card_clients.csv"),
+        Path | None,
+        typer.Option(
+            dir_okay=False,
+            help="CSV file to write. An existing one is replaced. By default it goes into "
+            "data/synthetic, or into data/planted_bias with a planted disparity.",
+        ),
+    ] = None,
 ) -> None:
     """Generate synthetic card customers: invented people, not fitted to real data."""
+    if out is None:
+        folder = PLANTED if bias_strength else "synthetic"
+        out = Path("data") / folder / "credit_card_clients.csv"
+    if bias_strength and PLANTED not in str(out):
+        typer.echo(f"{out}: the path of a file with planted bias must contain {PLANTED}", err=True)
+        raise typer.Exit(1)
     try:
-        write_customers(generate_customers(rows, seed), out)
+        write_customers(generate_customers(rows, seed, bias_strength), out)
     except OSError as error:
         typer.echo(f"{out}: cannot be written ({error.strerror})", err=True)
         raise typer.Exit(1) from None
     typer.echo(f"Wrote {rows} SYNTHETIC customers to {out}. They describe no real people.")
+    if bias_strength:
+        typer.echo("The file holds a PLANTED BIAS. Use it only to test the fairness gate.")
 
 
 @data.command("prepare")

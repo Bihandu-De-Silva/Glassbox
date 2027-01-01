@@ -382,6 +382,8 @@ Each of the small splits has about 3,000 rows, so intervals are wide and small g
 - **The default demo,** so that G6 holds
 - **The fairness-gate test,** through a `--bias-strength` option that plants a known disparity
 
+**How the disparity is planted.** The option is a share from 0 to 1. That share of the women who repaid gets the account history of a man who defaulted, with the present limit. Gender itself is in no feature, and no row shows that its history was moved. The group was picked at random and stands for nobody. With 50,000 customers to measure on, creditworthy women are approved less often than creditworthy men by about 0.4 times the strength: 0.04 at 0.1, 0.09 at 0.2 and 0.16 at 0.4. Such a file goes into `data/planted_bias/`, and the command refuses a path without that name.
+
 ---
 
 ## 6. Model

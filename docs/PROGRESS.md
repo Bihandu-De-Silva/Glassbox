@@ -1,6 +1,10 @@
 # Progress
 
-**Milestone:** M4, Explanations, is built. Next: M5, Fairness, which starts with M5-01, a known bias in synthetic data.
+**Milestone:** M5, Fairness. Next: M5-02, the group metrics.
+
+**Done in M5**
+
+- `glassbox data synth --bias-strength`, which plants a known disparity in invented customers without touching gender or age, and the test that the gate must pass
 
 **Done in M4**
 

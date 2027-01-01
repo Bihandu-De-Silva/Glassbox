@@ -9,6 +9,7 @@ Nothing in this folder is committed apart from this file. A Git hook also blocks
 | `vault/` | Gender and age, for fairness audits only |
 | `splits/` | Fixed lists of IDs per split |
 | `synthetic/` | Invented customers from `glassbox data synth` |
+| `planted_bias/` | Invented customers with a disparity planted on purpose, to test the fairness gate |
 | `demo/` | Key, model and database of `glassbox demo`; safe to delete |
 
 `uv run glassbox data synth` writes 10,000 invented card customers to `synthetic/credit_card_clients.csv`, in the format of the real file below. They are not fitted to any real data, so results on them say nothing about real performance.

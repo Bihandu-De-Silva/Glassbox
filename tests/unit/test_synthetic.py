@@ -11,7 +11,7 @@ from glassbox.cli import app
 from glassbox.config import load_feature_registry
 from glassbox.data.columns import BILLS, ID, LABEL, NAMES, PAYMENTS, STATUS
 from glassbox.data.raw import read_columns
-from glassbox.data.synthetic import generate_customers
+from glassbox.data.synthetic import PLANTED_AGAINST, generate_customers
 from glassbox.features import build_features
 
 ROOT = Path(__file__).parents[2]
@@ -129,3 +129,44 @@ def test_unwritable_output_gives_a_short_error(tmp_path: Path) -> None:
 
     assert code == 1
     assert "cannot be written" in output
+
+
+# A disparity on purpose, for the test of the fairness gate
+
+
+def test_a_planted_bias_changes_only_histories_of_one_group_that_repaid() -> None:
+    fair, biased = generate_customers(5_000, 0), generate_customers(5_000, 0, 0.5)
+
+    pd.testing.assert_frame_equal(biased, generate_customers(5_000, 0, 0.5))
+    history = [*STATUS, *BILLS, *PAYMENTS, "LIMIT_BAL"]
+    others = [name for name in fair.columns if name not in history]
+    pd.testing.assert_frame_equal(fair[others], biased[others])
+    changed = (fair[history] != biased[history]).any(axis=1)
+    assert 0.4 < changed[(fair["SEX"] == PLANTED_AGAINST) & (fair[LABEL] == 0)].mean() < 0.6
+    assert set(fair.loc[changed, "SEX"]) == {PLANTED_AGAINST}
+    assert set(fair.loc[changed, LABEL]) == {0}
+
+
+def test_without_strength_nothing_is_planted() -> None:
+    pd.testing.assert_frame_equal(generate_customers(2_000, 3), generate_customers(2_000, 3, 0))
+
+
+@pytest.mark.parametrize("strength", [-0.1, 1.1, float("nan")])
+def test_an_impossible_strength_is_refused(strength: float) -> None:
+    with pytest.raises(ValueError, match="from 0 to 1"):
+        generate_customers(100, 0, strength)
+
+
+def test_a_file_with_planted_bias_is_labelled(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.chdir(tmp_path)
+    options = ("--rows", "500", "--bias-strength", "0.4")
+
+    code, output = synth(*options)
+    refused, reason = synth(*options, "--out", "customers.csv")
+
+    assert code == 0, output
+    assert "PLANTED BIAS" in output
+    assert (refused, "must contain planted_bias" in reason) == (1, True)
+    assert [path.parent.name for path in tmp_path.rglob("*.csv")] == ["planted_bias"]

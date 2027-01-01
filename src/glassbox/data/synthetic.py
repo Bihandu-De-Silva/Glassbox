@@ -12,13 +12,21 @@ import pandas as pd
 from glassbox.data.columns import BILLS, ID, LABEL, NAMES, PAYMENTS, STATUS
 
 MONTHS = 6
+PLANTED = "planted_bias"  # Has to be in the path of every file that holds a planted disparity
+PLANTED_AGAINST = 2  # The code of `SEX`. The choice is arbitrary and says nothing about anybody.
 
 # Set by hand so that about 22% of the customers default
 _INTERCEPT = -2.2
 
 
-def generate_customers(rows: int, seed: int) -> pd.DataFrame:
-    """Return `rows` invented customers. The same arguments give the same table."""
+def generate_customers(rows: int, seed: int, bias_strength: float = 0) -> pd.DataFrame:
+    """Return `rows` invented customers. The same arguments give the same table.
+
+    `bias_strength` is the share of the people who repaid, in one group, whose history looks worse
+    than it is. Zero plants nothing.
+    """
+    if not 0 <= bias_strength <= 1:
+        raise ValueError("bias_strength must be from 0 to 1")
     rng = np.random.default_rng(seed)
 
     # Nobody's gender, age, education or marital status affects any other column, so the data
@@ -85,11 +93,32 @@ def generate_customers(rows: int, seed: int) -> pd.DataFrame:
             LABEL: label,
         }
     ).astype("int64")
+    if bias_strength > 0:
+        _plant_bias(customers, bias_strength, seed)
     # A few rows repeat an earlier one in everything but the ID.
     repeated = rows // 1_000
     customers.iloc[rows - repeated :] = customers.iloc[:repeated].to_numpy()
     customers.insert(0, ID, np.arange(1, rows + 1))
     return customers
+
+
+def _plant_bias(customers: pd.DataFrame, strength: float, seed: int) -> None:
+    """Give some people of one group who repaid the account history of somebody who did not.
+
+    The outcome stays, so the group repays as well as before and only looks worse. Each history
+    is a real one of the table, so nothing in a row shows that it was moved. A model learns to
+    refuse such histories and never sees whose they are.
+    """
+    # Numbers of its own, so that everything else stays as it is without a planted bias
+    rng = np.random.default_rng([seed, 1])
+    group, defaulted = customers["SEX"] == PLANTED_AGAINST, customers[LABEL] == 1
+    chosen = group & ~defaulted & (rng.random(len(customers)) < strength)
+    givers = np.flatnonzero(~group & defaulted)
+    if len(givers) == 0:
+        raise ValueError("a planted bias needs more customers")
+    history = ["LIMIT_BAL", *STATUS, *BILLS, *PAYMENTS]
+    taken = customers[history].iloc[rng.choice(givers, int(chosen.sum()))]
+    customers.loc[chosen, history] = taken.to_numpy()
 
 
 def write_customers(customers: pd.DataFrame, path: Path) -> None:
