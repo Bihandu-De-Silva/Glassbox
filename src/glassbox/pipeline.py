@@ -4,7 +4,7 @@ The packages may not all import each other, so the command line and the demo mee
 """
 
 import platform
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from dataclasses import asdict, dataclass
 from datetime import UTC, datetime
 from importlib.metadata import version
@@ -21,8 +21,17 @@ from glassbox.config import (
 from glassbox.data.records import git_state
 from glassbox.modeling.baselines import LOGISTIC, predict_baselines
 from glassbox.modeling.bundle import Provenance, write_bundle
+from glassbox.modeling.calibration import Method, compare_methods
 from glassbox.modeling.dataset import Dataset, load_dataset
-from glassbox.modeling.metrics import Economics, Estimate, Floats, compare, measure
+from glassbox.modeling.metrics import (
+    Bin,
+    Economics,
+    Estimate,
+    Floats,
+    compare,
+    measure,
+    reliability,
+)
 from glassbox.modeling.train import TrainingResult, train
 
 CANDIDATE = "lightgbm"
@@ -57,6 +66,8 @@ class Candidate:
     result: TrainingResult
     ladder: Mapping[str, Mapping[str, Estimate]]  # From the constant prediction upwards
     gain: Mapping[str, Estimate]  # Of LightGBM over the logistic regression
+    calibration: Mapping[str, Method]
+    reliability: Sequence[Bin]
 
     @property
     def metrics(self) -> dict[str, Any]:
@@ -69,6 +80,8 @@ class Candidate:
             "base_rate": float(target.mean()),
             "ladder": {name: _plain(metrics) for name, metrics in self.ladder.items()},
             "gain_over_logistic_regression": _plain(self.gain),
+            "calibration": {name: asdict(method) for name, method in self.calibration.items()},
+            "reliability": [asdict(one) for one in self.reliability],
             "tuning": dict(self.result.tuned.parameters),
         }
 
@@ -106,6 +119,8 @@ def train_candidate(source: str, folder: Path, configuration: Configuration) -> 
             for name, probability in predictions.items()
         },
         gain=compare(target, predictions[CANDIDATE], predictions[LOGISTIC], economics, seed=seed),
+        calibration=compare_methods(result.model, data, MEASURED_ON, economics, seed=seed),
+        reliability=reliability(target, predictions[CANDIDATE]),
     )
 
 

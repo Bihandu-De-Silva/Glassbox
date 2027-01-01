@@ -108,11 +108,50 @@ class _Scores:
 
 def _calibration_error(rows: Floats, bad: Floats, values: Floats) -> float:
     """Expected calibration error with bins of equal count. Equal scores share a bin."""
-    total = rows.sum()
-    middle = (np.cumsum(rows) - rows / 2) / total
-    place = np.minimum((middle * BINS).astype(int), BINS - 1)
-    gap = np.bincount(place, rows * values - bad, minlength=BINS)
-    return float(np.abs(gap).sum() / total)
+    gap = np.bincount(_bin_of(rows), rows * values - bad, minlength=BINS)
+    return float(np.abs(gap).sum() / rows.sum())
+
+
+def _bin_of(rows: Floats) -> npt.NDArray[np.int64]:
+    middle = (np.cumsum(rows) - rows / 2) / rows.sum()
+    return np.minimum((middle * BINS).astype("int64"), BINS - 1)
+
+
+@dataclass(frozen=True)
+class Bin:
+    """Customers with a similar probability: what was predicted, and what happened."""
+
+    rows: int
+    predicted: float
+    observed: Estimate
+
+
+def reliability(target: npt.ArrayLike, probability: npt.ArrayLike) -> list[Bin]:
+    """Return the bins of the calibration error, from the lowest probability to the highest."""
+    values, group = np.unique(np.asarray(probability, dtype="float64"), return_inverse=True)
+    rows = np.bincount(group).astype("float64")
+    bad = np.bincount(group, np.asarray(target, dtype="float64"))
+    place = _bin_of(rows)
+    bins = []
+    for number in np.unique(place):
+        here = place == number
+        count, defaults = rows[here].sum(), bad[here].sum()
+        bins.append(
+            Bin(
+                rows=int(count),
+                predicted=float((rows * values)[here].sum() / count),
+                observed=_share(float(defaults), float(count)),
+            )
+        )
+    return bins
+
+
+def _share(part: float, whole: float) -> Estimate:
+    """Return a share with its 95% Wilson interval, which also works close to 0 and 1."""
+    z, share = 1.96, part / whole
+    middle = (share + z**2 / (2 * whole)) / (1 + z**2 / whole)
+    half = z / (1 + z**2 / whole) * np.sqrt(share * (1 - share) / whole + z**2 / (4 * whole**2))
+    return Estimate(share, max(0.0, float(middle - half)), min(1.0, float(middle + half)))
 
 
 def measure(

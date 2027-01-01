@@ -1,12 +1,13 @@
 # Progress
 
-**Milestone:** M3, Model, is in progress. Next: M3-04, the comparison of calibration methods.
+**Milestone:** M3, Model, is in progress. Next: M3-06, the thresholds.
 
 **Done in M3**
 
 - Fifteen features from all six months of an account. The service looks the history up in `configs/sample_accounts.yaml` and stores it with the application (ADR-019)
 - Metrics with 95% bootstrap intervals, a paired comparison of two models, and `glassbox model baselines`, which measures a constant prediction and a logistic regression and logs both to MLflow
 - `glassbox model train`, or `make train`: LightGBM with a direction for each feature, tuned with 50 random combinations on `valid`, calibrated on `calib`, measured on `policy` beside both baselines, logged and written as a bundle. `--source synthetic` does it with invented customers
+- A comparison of four calibration methods, and `glassbox model report`, which copies the metrics of a bundle to `docs/model_metrics.json` and draws `docs/reliability.svg`
 
 **Done in M2**
 
@@ -47,6 +48,8 @@
 
 **Decisions since the last update**
 
+- **The calibration error is 0.016 and misses the target of 0.01.** A perfectly calibrated model would exceed 0.024 in 5% of samples of 3,000 rows, so this error can be chance alone. ADR-006 is confirmed: the sigmoid keeps 2,627 distinct scores, isotonic calibration 51, and neither is clearly better calibrated.
+- The sigmoid on log-odds and the one that scikit-learn fits on probabilities give the same results to four decimals. The bundle keeps the log-odds, because a perfect model then needs no correction.
 - **LightGBM beats the logistic regression in ranking, but not in profit.** On `policy` of the real data its ROC-AUC is 0.767 (0.745 to 0.786), which is 0.011 more (0.002 to 0.020). That is just above the 0.01 of spec section 6.1. Its log loss is lower by 0.012. Its profit at break-even is lower by 0.0014 (0.0034 lower to 0.0005 higher), so the profit target of section 6.3 is missed, or at least not shown. The model card says so.
 - LightGBM stays the candidate because it also brings the directions and handles missing values. The simpler model is a fair alternative, and the owner may prefer it.
 - Tuning keeps the combination with the lowest log loss, not the highest ROC-AUC, because the policy acts on probabilities.
@@ -142,7 +145,6 @@
 - A threshold may now be equal to break-even. It was rejected before.
 - The manifest carries a hash of its own content, because no other file can vouch for it. Every byte of a bundle is therefore checked. Anybody who can write to the folder can still build a consistent bundle.
 - The loader refuses any extra file, also harmless ones that an operating system adds.
-- The sigmoid is fitted on the log-odds, not on the probabilities that scikit-learn's `FrozenEstimator` pattern would use for LightGBM. M3 compares it with scikit-learn and isotonic calibration.
 - `glassbox model train` writes the bundle directly. From M3 on, only `glassbox model promote` does, and it marks bundles for demo use. A bundle of today does not say that its data was synthetic; its data hash is the only trace.
 - A bundle folder is named after the day and the commit, and is never replaced. To train again on the same day and commit, use another `--out` or delete the folder. The manifest says when there were uncommitted changes.
 - No fairness file sits beside `metrics.json` yet. It arrives with M5.

@@ -241,6 +241,25 @@ def train(
     typer.echo(f"\nWrote {bundle}")
 
 
+@model.command()
+def report(
+    bundle: Annotated[Path, typer.Argument(file_okay=False, help="Folder of the bundle.")],
+    docs: Annotated[
+        Path, typer.Option(file_okay=False, help="Folder that receives the published results.")
+    ] = Path("docs"),
+) -> None:
+    """Write the published results from the metrics of a bundle."""
+    from glassbox.report import write_report
+
+    try:
+        files = write_report(bundle, docs)
+    except (OSError, ValueError, KeyError) as error:
+        typer.echo(f"{bundle}: no complete metrics ({error})", err=True)
+        raise typer.Exit(1) from None
+    for file in files:
+        typer.echo(f"Wrote {file}")
+
+
 ServiceConfigs = Annotated[
     Path, typer.Option("--configs", file_okay=False, help="Folder with the configuration files.")
 ]

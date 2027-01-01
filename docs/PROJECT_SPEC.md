@@ -412,7 +412,7 @@ If LightGBM beats logistic regression by less than 0.01 ROC-AUC, discuss deployi
 | ROC-AUC | Ranking | At least 0.70 on allowed features; investigate leakage above 0.82 |
 | PR-AUC | Ranking for a rare class | Reported next to the 22% base rate |
 | Brier score and log loss | Probability quality | Better than the constant model |
-| Expected calibration error, 10 equal-count bins | Trustworthiness of probabilities | At most 0.01 |
+| Expected calibration error, 10 equal-count bins | Trustworthiness of probabilities | At most 0.01, or no more than a perfectly calibrated model shows by chance |
 | Expected profit at the policy threshold | Business meaning | Better than logistic regression |
 | Approval rate and default rate among approved | Plain-language result | Reported |
 
@@ -1302,7 +1302,7 @@ Checked on 27 December 2026 with Python 3.12 on Linux, using small synthetic dat
 | DiCE random method | About 6.5 s per case in a separate small run | Do not use |
 | Isotonic calibration | 3,978 distinct scores became 34 | Prefer Platt scaling |
 | Pandera | Works through `import pandera.pandas as pa` | Use this import |
-| scikit-learn 1.10 calibration of a fitted model | Works with `FrozenEstimator` | For LightGBM it fits the sigmoid on probabilities. The bundle fits it on the log-odds; M3 compares both |
+| scikit-learn 1.10 calibration of a fitted model | Works with `FrozenEstimator` | For LightGBM it fits the sigmoid on probabilities. The bundle fits it on the log-odds. Both give the same results to four decimals |
 
 Adapter pattern. It rescales the probability so that the policy threshold sits at 0.5, which is where DiCE expects the boundary:
 

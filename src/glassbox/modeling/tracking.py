@@ -28,6 +28,7 @@ def log_run(
     """Record one model and return the ID of the run. `role` says what it may be used for."""
     # MLflow would otherwise report its use to its makers. It reads this when it is imported.
     os.environ["MLFLOW_DISABLE_TELEMETRY"] = "true"
+    os.environ["MLFLOW_DISABLE_AGENT_HINT"] = "1"
     import mlflow  # Here because it takes seconds to load
 
     logging.getLogger("mlflow").setLevel(logging.WARNING)
