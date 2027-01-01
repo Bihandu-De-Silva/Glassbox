@@ -46,6 +46,8 @@ def test_current_code_respects_every_boundary(project: Path) -> None:
         ("modeling/train", "import glassbox.data.audit_vault", "never reach the protected"),
         ("api", "import glassbox.data.audit_vault", "never reach the protected"),
         ("modeling/train", "import glassbox.data.prepare", "never reach the protected"),
+        ("modeling/train", "import glassbox.modeling.benchmark", "never reach the benchmark"),
+        ("modeling/bundle", "import glassbox.modeling.benchmark", "never reach the benchmark"),
         ("ui", "import glassbox.store", "ui talks to the API over HTTP"),
         ("policy", "import glassbox.modeling", "policy imports only config, domain"),
     ],

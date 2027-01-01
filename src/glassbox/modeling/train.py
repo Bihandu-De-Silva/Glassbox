@@ -35,7 +35,7 @@ def train(data: Dataset, settings: ModelSettings) -> TrainingResult:
     directions = [feature.monotone for feature in data.registry.features]
     tuned = search(data.rows("train"), data.rows("valid"), directions, settings)
     model = CreditModel(
-        tuned.booster, _calibrate(tuned.booster, *data.rows("calib")), data.registry, data.limits
+        tuned.booster, calibrate(tuned.booster, *data.rows("calib")), data.registry, data.limits
     )
     reference = describe_training(data.unlimited.loc[data.parts["train"]], data.registry)
     return TrainingResult(model, tuned, reference)
@@ -89,7 +89,7 @@ def search(
     return Tuned(chosen, best.parameters, best.valid_log_loss)
 
 
-def _calibrate(booster: lgb.Booster, features: pd.DataFrame, target: pd.Series) -> Calibrator:
+def calibrate(booster: lgb.Booster, features: pd.DataFrame, target: pd.Series) -> Calibrator:
     """Platt scaling (ADR-006) on the log-odds, where a perfect model needs no correction."""
     log_odds = np.asarray(booster.predict(features, raw_score=True)).reshape(-1, 1)
     fit = LogisticRegression(alpha=0).fit(log_odds, target)  # Two coefficients, no penalty

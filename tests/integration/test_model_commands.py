@@ -6,17 +6,21 @@ import sqlite3
 import subprocess
 from collections.abc import Iterator
 from contextlib import closing
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
 from api_helpers import ROOT
+from training import quick_settings, small_candidate
 from typer.testing import CliRunner
 
 from glassbox.cli import app
 from glassbox.config import load_feature_registry
 from glassbox.data import splits
-from glassbox.modeling.bundle import load_bundle
+from glassbox.modeling.bundle import BundleError, load_bundle
 from glassbox.modeling.dataset import PARTS, load_dataset
+from glassbox.modeling.train import search
+from glassbox.pipeline import write_candidate
 
 
 @pytest.fixture(scope="module")
@@ -114,3 +118,50 @@ def test_training_outside_a_clone_is_refused(
 
     assert "Git commit" in output
     assert not (workplace / "elsewhere").exists()
+
+
+def openings(folder: Path) -> list[dict[str, object]]:
+    log = folder / "vault/openings.jsonl"
+    return [json.loads(line) for line in log.read_text().splitlines()] if log.exists() else []
+
+
+def test_the_price_of_restraint_is_published_and_the_vault_logs_its_opening(
+    workplace: Path,
+) -> None:
+    run("model", "train", "--source", "synthetic", "--out", "for_benchmark")
+    [folder] = (workplace / "for_benchmark").iterdir()
+    before = len(openings(workplace / "data/synthetic"))
+
+    output = run("model", "benchmark", str(folder), "--source", "synthetic", "--docs", ".")
+
+    assert "unrestricted minus the candidate" in output
+    prices = json.loads((workplace / "price_of_restraint.json").read_bytes())
+    assert prices["candidate_model_sha256"] == load_bundle(folder).manifest.files["model.txt"]
+    for benchmark in prices["benchmarks"].values():
+        for metric in ("roc_auc", "pr_auc", "expected_profit"):
+            found = benchmark["minus_candidate"][metric]
+            assert found["low"] <= found["value"] <= found["high"]
+    opened = openings(workplace / "data/synthetic")[before:]
+    # Everybody except the people of the `test` split
+    assert [(one["reason"], one["rows"]) for one in opened] == [
+        ("benchmark of the price of restraint", 4_500)
+    ]
+    with closing(sqlite3.connect(workplace / "mlflow.db")) as database:
+        roles = database.execute("SELECT value FROM tags WHERE key = 'role'").fetchall()
+    assert roles.count(("benchmark",)) == 3
+
+
+def test_a_model_with_protected_attributes_cannot_become_a_bundle(
+    workplace: Path, tmp_path: Path
+) -> None:
+    candidate = small_candidate()
+    data, rows = candidate.data, candidate.data.features.index
+    everything = data.features.assign(SEX=1.0, AGE=30.0).loc[rows]
+    tuned = search((everything, data.target), (everything, data.target), [0] * 17, quick_settings())
+    model = replace(candidate.result.model, booster=tuned.booster)
+    forbidden = replace(candidate, result=replace(candidate.result, model=model))
+
+    with pytest.raises(BundleError, match="other features than the registry allows"):
+        write_candidate(forbidden, tmp_path)
+
+    assert list(tmp_path.iterdir()) == []

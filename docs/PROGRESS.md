@@ -1,6 +1,6 @@
 # Progress
 
-**Milestone:** M3, Model, is in progress. Next: M3-05, the price of restraint.
+**Milestone:** M3, Model, is in progress. Next: M3-08, the promotion gate.
 
 **Done in M3**
 
@@ -10,6 +10,7 @@
 - A comparison of four calibration methods, and `glassbox model report`, which copies the metrics of a bundle to `docs/model_metrics.json` and draws `docs/reliability.svg`
 - Thresholds derived from the assumptions in `configs/policy.yaml` and the scores of the `policy` split, the share and default rate of each lane, and a table for other margins and losses
 - Flags for applications that are unlike the training data or lack too much of it. They go to a person at any probability
+- `glassbox model benchmark`, which measures the price of restraint and writes `docs/price_of_restraint.json`
 
 **Done in M2**
 
@@ -50,6 +51,11 @@
 
 **Decisions since the last update**
 
+- **The price of restraint is 0.011 ROC-AUC (0.002 to 0.020).** That is what a LightGBM with every column and no fixed directions gains on `policy`, with the same rows and the same search. Its profit is 0.0013 higher, with an interval from 0.0014 lower to 0.0038 higher, so a gain in profit is not shown.
+- The number does not say what gender or age alone are worth. The unrestricted model also sees marital status, education, the present limit and every raw amount, and follows no directions.
+- **The directions cost little.** The same features without any fixed direction gain 0.002 ROC-AUC (0.003 lower to 0.009 higher). With a free direction for the three features of limit use alone, the gain is also 0.002 (0.002 lower to 0.007 higher). `limit_use` therefore keeps its direction, although customers who use the least of their limit default more often than the next fifth.
+- The benchmark code returns numbers and never a model. A bundle is refused when its model has other features than the registry allows. The import rules keep the benchmark away from the service and from training.
+- Each run of the benchmark opens the vault, which its log records. Rows of the `test` split are not among them.
 - A case is unusual when one of its features lies beyond what about one in a thousand training customers had in that direction. This flags 0.8% of the `policy` split and sends 8 more of its 3,000 cases to a person. It looks at one feature at a time, so it does not notice a strange combination of ordinary values.
 - At least ten customers lie at or beyond every limit in `reference_stats.json`, and a group with fewer than ten is left out. Nobody can be recognised in the file.
 - A case lacks too much when more than a quarter of its features are missing. An account without a bill lacks 3 of 15, which is normal. The real file has no missing value, so this flag never fired on it.
@@ -92,7 +98,7 @@
 - `CreditModel.score` takes raw rows and applies the limits itself, so that no caller can forget them.
 - The notebook reads the training split only, leaves out small groups and is stored without outputs. A test runs it on synthetic data. Jupyter is not a dependency: `uv run --with jupyterlab` brings it for one run.
 - On 30 December 2026 `glassbox data prepare` passed on the real file. Its counts match spec section 5.3, each split has 22.1% defaults, and all eight features are within their ranges.
-- **For M3:** customers who use the least of their limit default more often than the next fifth, 21.8% against 15.0% of the training split. `limit_use` may only raise the risk (`monotone: 1`), so the model cannot follow this. Compare it with a free direction before tuning. `limit_use_before` behaves the same way.
+- **For M3:** customers who use the least of their limit default more often than the next fifth, 21.8% against 15.0% of the training split. `limit_use` may only raise the risk (`monotone: 1`), so the model cannot follow this. `limit_use_before` behaves the same way. M3-05 measured what this costs.
 - `glassbox.validation` is a file beside the packages, because `data` and `features` both need it and may not import each other.
 - An existing card customer asks for a credit limit (ADR-018, which answers Q7). The model scores how the account was used, and the limit asked for is not an input. The policy sends a request of more than 50% above the present limit to a person.
 - Every field of an application is required. LightGBM reads a missing value as 0 when no training row lacked one, so a missing delay would count as no delay.

@@ -178,4 +178,4 @@ def test_model_that_ranks_backwards_is_refused(
     features, target = data.rows("calib")
 
     with pytest.raises(ValueError, match="better than chance"):
-        training._calibrate(result.model.booster, features, 1 - target)
+        training.calibrate(result.model.booster, features, 1 - target)

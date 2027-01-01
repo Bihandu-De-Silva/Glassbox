@@ -181,6 +181,15 @@ source_modules = ["glassbox.features", "glassbox.modeling.train", "glassbox.api"
 forbidden_modules = ["glassbox.data.audit_vault"]
 
 [[tool.importlinter.contracts]]
+id = "benchmark-stays-outside"
+name = "service and training never reach the benchmark"
+type = "forbidden"
+source_modules = [
+  "glassbox.api", "glassbox.features", "glassbox.modeling.bundle", "glassbox.modeling.train",
+]
+forbidden_modules = ["glassbox.modeling.benchmark"]
+
+[[tool.importlinter.contracts]]
 id = "ui-uses-http"
 name = "ui talks to the API over HTTP and imports no internal module"
 type = "forbidden"

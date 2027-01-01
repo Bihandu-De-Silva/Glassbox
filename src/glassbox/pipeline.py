@@ -24,7 +24,8 @@ from glassbox.config import (
 from glassbox.data.records import git_state
 from glassbox.domain import Lane, ScoreFlag
 from glassbox.modeling.baselines import LOGISTIC, predict_baselines
-from glassbox.modeling.bundle import Provenance, write_bundle
+from glassbox.modeling.benchmark import run_benchmarks
+from glassbox.modeling.bundle import Bundle, Provenance, write_bundle
 from glassbox.modeling.calibration import Method, compare_methods
 from glassbox.modeling.dataset import Dataset, load_dataset
 from glassbox.modeling.metrics import (
@@ -38,10 +39,12 @@ from glassbox.modeling.metrics import (
     share,
 )
 from glassbox.modeling.reference import Flags, flag_unusual
+from glassbox.modeling.tracking import log_run
 from glassbox.modeling.train import TrainingResult, train
 from glassbox.policy import decide, derive_policy
 
 CANDIDATE = "lightgbm"
+BENCHMARK_ROLE = "benchmark"  # Never deployable: promotion refuses this role
 MEASURED_ON = "policy"  # The only split besides `test` that nothing is fitted or tuned on
 MARGINS = (0.05, 0.10, 0.15)
 LOSSES = (0.30, 0.45, 0.60)
@@ -154,6 +157,39 @@ def train_candidate(source: str, folder: Path, configuration: Configuration) -> 
         lanes=_lanes(scores, flags, target, policy),
         sensitivity=_sensitivity(scores, flags, target, configuration.assumptions),
     )
+
+
+def price_restraint(
+    source: str, folder: Path, bundle: Bundle, configuration: Configuration
+) -> dict[str, Any]:
+    """Compare a finished model with models that ignore the rules it follows. Aggregates only."""
+    data = load_dataset(folder, bundle.model.registry)
+    if bundle.manifest.data_sha256 != data.data_sha256:
+        raise ValueError("the bundle was trained on other data")
+    features, target = data.rows(MEASURED_ON)
+    candidate = bundle.model.predict(features)
+    economics, seed = _economics(bundle.policy), configuration.model.seed
+    benchmarks = run_benchmarks(data, folder, configuration.model, MEASURED_ON)
+    results: dict[str, Any] = {}
+    for name, benchmark in benchmarks.items():
+        metrics = measure(target, benchmark.probability, economics, seed=seed)
+        log_run(
+            name,
+            data=data,
+            source=source,
+            role=BENCHMARK_ROLE,
+            metrics=metrics,
+            parameters={"seed": seed, **benchmark.parameters},
+        )
+        difference = compare(target, benchmark.probability, candidate, economics, seed=seed)
+        results[name] = {"metrics": _plain(metrics), "minus_candidate": _plain(difference)}
+    return {
+        "source": source,
+        "measured_on": MEASURED_ON,
+        "rows": len(target),
+        "candidate_model_sha256": bundle.manifest.files["model.txt"],
+        "benchmarks": results,
+    }
 
 
 def write_candidate(candidate: Candidate, out: Path) -> Path:

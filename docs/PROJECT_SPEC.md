@@ -85,7 +85,7 @@ These are out of scope for v1. Do not build them, even if they look easy.
 
 Many public notebooks fit a model to this dataset. The parts that are uncommon are:
 
-1. **The price of restraint.** The project measures how much accuracy is lost by refusing gender, age, marital status and education, and publishes that number.
+1. **The price of restraint.** The project measures how much accuracy is lost by refusing gender, age, marital status and education, and publishes that number: 0.011 ROC-AUC (0.002 to 0.020).
 2. **Counterfactuals that respect policy.** They target the actual approval threshold, only change things an applicant can change, and are benchmarked against a standard library.
 3. **No automated declines**, enforced in the database as well as the interface.
 4. **An LLM that cannot invent facts,** because it never writes numbers or legal text.

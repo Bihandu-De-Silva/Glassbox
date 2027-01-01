@@ -114,6 +114,9 @@ def write_bundle(
     provenance: Provenance,
 ) -> Path:
     """Write a new bundle folder inside `out` and return its path. Bundles are never replaced."""
+    names = [feature.name for feature in model.registry.features]
+    if model.booster.feature_name() != names:
+        raise BundleError("the model uses other features than the registry allows")
     content = {
         "calibrator.json": _json(model.calibrator.model_dump()),
         "features.yaml": registry_yaml,

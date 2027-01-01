@@ -242,6 +242,42 @@ def train(
 
 
 @model.command()
+def benchmark(
+    bundle: Annotated[Path, typer.Argument(file_okay=False, help="Folder of the bundle.")],
+    source: Annotated[
+        str, typer.Option(help="Which source of configs/data.yaml to use: real or synthetic.")
+    ] = "real",
+    configs: Annotated[
+        Path, typer.Option(file_okay=False, help="Folder with the configuration files.")
+    ] = Path("configs"),
+    docs: Annotated[
+        Path, typer.Option(file_okay=False, help="Folder that receives the published results.")
+    ] = Path("docs"),
+) -> None:
+    """Measure the price of restraint. This opens the vault with gender and age."""
+    from glassbox.modeling.bundle import load_bundle
+    from glassbox.modeling.metrics import Estimate
+    from glassbox.pipeline import price_restraint, read_configuration
+    from glassbox.report import write_price
+
+    try:
+        folder = load_data_settings(configs / "data.yaml").source(source).folder
+        prices = price_restraint(source, folder, load_bundle(bundle), read_configuration(configs))
+        file = write_price(prices, docs)
+    except OSError as error:
+        typer.echo(f"{error.filename}: cannot be read or written ({error.strerror})", err=True)
+        raise typer.Exit(1) from None
+    except ValueError as error:
+        typer.echo(str(error), err=True)
+        raise typer.Exit(1) from None
+    for name, result in prices["benchmarks"].items():
+        typer.echo(f"\n{name} minus the candidate, on the same rows")
+        for metric, found in result["minus_candidate"].items():
+            typer.echo(f"  {metric}: {Estimate(**found)}")
+    typer.echo(f"\nWrote {file}")
+
+
+@model.command()
 def report(
     bundle: Annotated[Path, typer.Argument(file_okay=False, help="Folder of the bundle.")],
     docs: Annotated[
