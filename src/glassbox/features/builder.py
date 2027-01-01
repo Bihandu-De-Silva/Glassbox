@@ -3,6 +3,7 @@
 from collections.abc import Callable, Iterable, Mapping
 
 import numpy as np
+import numpy.typing as npt
 import pandas as pd
 
 from glassbox.config import Feature, FeatureRegistry
@@ -10,6 +11,7 @@ from glassbox.domain import AccountHistory
 
 # The lowest and highest value of each feature that is winsorised
 type Limits = Mapping[str, tuple[float, float]]
+type Floats = npt.NDArray[np.float64]
 
 _LARGEST = float(np.finfo("float64").max)
 # The columns of the training data, from the latest month back
@@ -168,3 +170,31 @@ def to_raw_columns(histories: Iterable[AccountHistory]) -> pd.DataFrame:
             row[payment] = month.payment
         rows.append(row)
     return pd.DataFrame(rows)
+
+
+def read_latest(raw: pd.DataFrame) -> tuple[float, float, float, float]:
+    """Return the latest payment, the latest bill, the bill before it, and the months behind."""
+    if len(raw) != 1:
+        raise ValueError("this reads one account at a time")
+    row = raw.iloc[0]
+    status = max(float(row[_STATUS[0]]), 0.0)
+    return float(row[_PAYMENTS[0]]), float(row[_BILLS[0]]), float(row[_BILLS[1]]), status
+
+
+def with_other_latest_month(
+    raw: pd.DataFrame, payments: Floats, months_late: Floats
+) -> pd.DataFrame:
+    """Repeat one account with other latest payments and other months behind, one row for each.
+
+    Money that is paid is no longer owed, so a larger payment lowers the latest bill by as much.
+    The features are not touched here. The builder computes them from the changed columns.
+    """
+    payment, bill, _, _ = read_latest(raw)
+    changed = raw.loc[raw.index.repeat(len(payments))].reset_index(drop=True)
+    changed[_PAYMENTS[0]] = payments
+    changed[_BILLS[0]] = bill - (payments - payment)
+    status = pd.Series(months_late).where(months_late > 0, ON_TIME)
+    # Whoever is not behind keeps the code of the source, which has several for that.
+    now = float(raw[_STATUS[0]].iloc[0])
+    changed[_STATUS[0]] = status.where(months_late != max(now, 0), now)
+    return changed

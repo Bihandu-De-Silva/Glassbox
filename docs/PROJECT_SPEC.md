@@ -539,7 +539,8 @@ A counterfactual must be **valid** (changes the lane), **actionable** (the appli
 
 - **Target the policy, not 0.5.** Success means p < `t_low`.
 - **Vary raw inputs, not derived features.** A changed bill must also update the share of the limit in use. The search therefore runs through the real feature builder.
-- **Allowed changes:** recent repayment, so a larger latest payment or fewer months behind. Never a limit: a lower limit goes with *more* default in the data, so "ask for less" is not supported by the evidence (ADR-018).
+- **Allowed changes:** a larger latest payment, fewer months behind, or both. Never a limit: a lower limit goes with *more* default in the data, so "ask for less" is not supported by the evidence (ADR-018).
+- **What moves with a payment:** the latest bill falls by the same amount, because money that is paid is no longer owed. Nobody is told to pay more than the bill before, or more than is still owed.
 - **Never:** gender, age or anything the applicant cannot influence.
 - **Re-score each candidate** with the deployed bundle and discard any that fail. A library's own success flag is not enough (8.4).
 - **If none is found, say so.** Do not relax the rules to produce something.
@@ -560,8 +561,9 @@ We compared both methods on 60 synthetic cases above the threshold:
 
 A missed solution means telling an applicant that nothing would have helped when something would. So **the grid is the production engine.**
 
-- Try values from the current one in the direction that lowers risk, in steps an applicant would recognise, such as 100 units or one month.
-- Among valid results, show the smallest change in each input, and the best balance. Remove near-duplicates.
+- Try values from the current one in the direction that lowers risk, in steps of 100 units and one month.
+- Among valid results, show the smallest change in each input, and the best balance. For each number of months only the smallest payment counts, so near-duplicates cannot occur, and equal results are shown once.
+- Stop after 3 seconds. "None found in time" is then a different result from "none found".
 - "None found" then has an exact meaning: no combination on the grid leads to approval.
 
 **DiCE stays as an offline benchmark.** M4 repeats this comparison on the real model and publishes it. DiCE becomes useful if more actionable inputs are added, because a grid grows too quickly beyond about four. It needs the adapter in Appendix B, since it rejects missing values and breaks LightGBM's categorical handling. It also raises an exception when it finds nothing, so callers must catch that.

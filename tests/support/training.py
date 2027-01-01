@@ -10,6 +10,7 @@ from glassbox.config import ModelSettings, load_data_settings, load_model_settin
 from glassbox.config.data import DataSettings, DataSource
 from glassbox.data.prepare import prepare
 from glassbox.data.synthetic import generate_customers, write_customers
+from glassbox.modeling.bundle import Bundle, load_bundle
 from glassbox.modeling.dataset import Dataset, load_dataset
 from glassbox.pipeline import (
     Candidate,
@@ -29,6 +30,13 @@ def promote_candidate(candidate: Candidate, folder: Path) -> Path:
     write_candidate(candidate, folder / "run")
     limits = candidate.configuration.model.gates
     return promote(folder / "run", candidate.data, folder / "bundles", limits, lambda _: "a test")
+
+
+@cache
+def small_bundle() -> Bundle:
+    """Return what the service would load. No test may change it."""
+    with TemporaryDirectory() as folder:
+        return load_bundle(promote_candidate(small_candidate(), Path(folder)))
 
 
 def quick_settings() -> ModelSettings:

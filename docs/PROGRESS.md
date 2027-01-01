@@ -1,10 +1,11 @@
 # Progress
 
-**Milestone:** M4, Explanations, is in progress. Next: M4-02, what would have changed the result.
+**Milestone:** M4, Explanations, is in progress. Next: M4-04, how much the latest repayment status decides.
 
 **Done in M4**
 
 - Reasons for a result: the contributions of the model, grouped, with sentences in English and German from `locales/reason_codes.yaml`
+- A search for changes that would have led to automatic approval: a larger latest payment, fewer months behind, or both
 
 **Done in M3**
 
@@ -57,6 +58,11 @@
 
 **Decisions since the last update**
 
+- **Most proposed declines have no alternative.** On a first sample of 100 proposed declines from `policy`, a change in the latest month would have been enough for 20. The five months before count as well, and nobody can change those any more. "None found" is therefore the usual answer, and the page must say it plainly. M4-07 measures this on more cases.
+- A larger latest payment also lowers the latest bill by the same amount, because money that is paid is no longer owed. The largest one tried is the bill before, or what is still owed if that is less.
+- Both values that an alternative may change belong to the latest month. Nothing earlier, no limit and no bill as such can change.
+- A request that is itself flagged, such as one for a much higher limit, has no alternative. A person looks at it whatever the payments are. Asking for less is not suggested, because the data does not support it (ADR-018).
+- One search takes about 0.04 seconds. After 3 seconds it stops, and "none found in time" is kept apart from "none found".
 - **A reason states a fact only when the fact is true.** The specification had one sentence per reason, such as "A large part of the credit limit is already in use". On the `policy` split, 205 of the 461 proposed declines with this reason use less than 30% of their limit, many of them nothing at all: the model compares each case with the average customer. Each reason now has a specific sentence and a general one, and the code checks which is true.
 - "Large part" means at least half of the limit, and "small compared with the amounts billed" means less than half of the last two bills. Both are choices of this project. The owner should confirm them.
 - There are three groups of features, so there can never be more than three reasons at present. The limit of four stays for later groups.
