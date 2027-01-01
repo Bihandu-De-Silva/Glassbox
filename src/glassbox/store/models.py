@@ -16,13 +16,17 @@ from sqlalchemy import (
     Dialect,
     Enum,
     ForeignKey,
+    Index,
     MetaData,
     String,
+    Text,
     TypeDecorator,
+    UniqueConstraint,
+    text,
 )
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
-from glassbox.domain import CaseState, Lane, Outcome
+from glassbox.domain import ActionKind, CaseState, Category, Lane, Outcome, Stage, Verdict
 
 
 class UtcDateTime(TypeDecorator[datetime]):
@@ -139,6 +143,42 @@ class ExplanationRow(Base):
     outcome: Mapped[Outcome] = mapped_column(_one_of(Outcome, "outcome"))
     alternatives: Mapped[list[dict[str, Any]]] = mapped_column(JSON)
     latest_status_decides: Mapped[bool]
+    created_at: Mapped[datetime] = mapped_column(UtcDateTime)
+
+
+class ReviewActionRow(Base):
+    """What an officer thought before seeing the score, or decided. The database refuses changes.
+
+    Two people cannot both decide the same case, and nobody can give a second preliminary view.
+    """
+
+    __tablename__ = "review_actions"
+    __table_args__ = (
+        CheckConstraint(
+            "kind <> 'decision' OR (category IS NOT NULL AND rationale IS NOT NULL"
+            " AND trim(rationale) <> '')",
+            name="decision_is_justified",
+        ),
+        UniqueConstraint("decision_id", "stage", "kind", "officer"),
+        Index(
+            "one_decision_per_stage",
+            "decision_id",
+            "stage",
+            unique=True,
+            sqlite_where=text("kind = 'decision'"),
+            postgresql_where=text("kind = 'decision'"),
+        ),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    decision_id: Mapped[UUID] = mapped_column(ForeignKey("decisions.id"))
+    stage: Mapped[Stage] = mapped_column(_one_of(Stage, "stage"))
+    kind: Mapped[ActionKind] = mapped_column(_one_of(ActionKind, "kind"))
+    officer: Mapped[str] = mapped_column(String(32))
+    verdict: Mapped[Verdict] = mapped_column(_one_of(Verdict, "verdict"))
+    category: Mapped[Category | None] = mapped_column(_one_of(Category, "category"))
+    rationale: Mapped[str | None] = mapped_column(Text)
+    seconds: Mapped[float]
     created_at: Mapped[datetime] = mapped_column(UtcDateTime)
 
 

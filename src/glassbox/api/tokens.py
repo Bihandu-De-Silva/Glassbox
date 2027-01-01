@@ -46,9 +46,9 @@ def read_token(secret: SecretStr, token: str) -> Claims:
         raise not_signed_in() from None
 
 
-def signing_key(secret: SecretStr) -> bytes:
-    """Derive a key for tokens only, so that no signature is also valid in the audit chain."""
-    return hmac.digest(secret.get_secret_value().encode(), b"token-signing-key", "sha256")
+def signing_key(secret: SecretStr, purpose: bytes = b"token-signing-key") -> bytes:
+    """Derive a key for one purpose, so that no signature is also valid in the audit chain."""
+    return hmac.digest(secret.get_secret_value().encode(), purpose, "sha256")
 
 
 def not_signed_in() -> ProblemError:

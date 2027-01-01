@@ -48,6 +48,7 @@ class ProblemError(Exception):
         detail: str,
         errors: Sequence[FieldProblem] = (),
         headers: Mapping[str, str] | None = None,
+        extra: Mapping[str, object] | None = None,
     ) -> None:
         super().__init__(code)
         self.status = status
@@ -55,6 +56,7 @@ class ProblemError(Exception):
         self.detail = detail
         self.errors = errors
         self.headers = headers
+        self.extra = extra or {}  # Further members, which RFC 9457 allows
 
 
 def invalid_request(errors: Sequence[FieldProblem]) -> ProblemError:
@@ -111,7 +113,7 @@ def _respond(error: ProblemError, headers: Mapping[str, str] | None = None) -> R
         detail=error.detail,
         errors=list(error.errors),
     )
-    return JSONResponse(content.model_dump(), error.status, headers, MEDIA_TYPE)
+    return JSONResponse(content.model_dump() | dict(error.extra), error.status, headers, MEDIA_TYPE)
 
 
 def _field_problem(entry: Mapping[str, object]) -> FieldProblem:

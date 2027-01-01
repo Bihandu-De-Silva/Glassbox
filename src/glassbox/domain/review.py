@@ -1,0 +1,66 @@
+"""What a person does with a case. Their view of it is kept apart from that of the model."""
+
+from enum import StrEnum
+from typing import Annotated, Self
+from uuid import UUID
+
+from pydantic import AwareDatetime, Field, StringConstraints, model_validator
+
+from glassbox.domain.base import DomainModel
+from glassbox.domain.staff import Username
+
+
+class Verdict(StrEnum):
+    APPROVE = "approve"
+    DECLINE = "decline"
+
+
+class Stage(StrEnum):
+    """Which look at the case this is. The second one needs a different person."""
+
+    FIRST = "first"
+    CONTEST = "contest"
+
+
+class ActionKind(StrEnum):
+    PRELIMINARY = "preliminary"  # Before seeing the score
+    DECISION = "decision"
+
+
+class Category(StrEnum):
+    """What decided the case for the officer. An applicant who is declined can read it."""
+
+    REPAYMENT_HISTORY = "repayment_history"
+    CREDIT_USE = "credit_use"
+    PAYMENT_AMOUNT = "payment_amount"
+    REQUESTED_LIMIT = "requested_limit"
+    UNCLEAR_DATA = "unclear_data"
+    OTHER_CIRCUMSTANCES = "other_circumstances"  # Something that the score does not consider
+
+
+Rationale = Annotated[
+    str, StringConstraints(strip_whitespace=True, min_length=10, max_length=2_000)
+]
+
+
+class ReviewAction(DomainModel):
+    """One entry about what an officer thought or decided. It is never changed."""
+
+    decision_id: UUID
+    stage: Stage
+    kind: ActionKind
+    officer: Username
+    verdict: Verdict
+    category: Category | None = None
+    rationale: Rationale | None = Field(default=None, repr=False)
+    seconds: float = Field(ge=0, description="Since the officer last opened the case")
+    created_at: AwareDatetime
+
+    @model_validator(mode="after")
+    def _a_decision_is_justified(self) -> Self:
+        justified = self.category is not None and self.rationale is not None
+        if self.kind is ActionKind.DECISION and not justified:
+            raise ValueError("a decision needs a category and a rationale")
+        if self.kind is ActionKind.PRELIMINARY and (self.category or self.rationale):
+            raise ValueError("a preliminary view is only a view")
+        return self

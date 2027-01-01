@@ -1,11 +1,12 @@
 # Progress
 
-**Milestone:** M6, Oversight. Next: M6-03, the review API.
+**Milestone:** M6, Oversight. Next: M6-05, contesting a decision.
 
 **Done in M6**
 
 - The state machine: one table of steps in `policy/states.py`, the same table as a trigger in the database, and an audit event for each step. Of two people who decide at once, only one succeeds
 - Staff accounts for officers, auditors and administrators: `POST /v1/auth/staff`, endpoints for the administrator, `glassbox staff`, and demo accounts that work in the demo only. One table says which roles may call which endpoint, and a test tries every role on every endpoint
+- The review API: a queue that is sorted by age and never by risk, a view before the score for borderline cases, and a decision with a category and a written reason. The decision, the step of the case and the audit events are one transaction. When a colleague was faster, the answer shows what they decided
 
 **Done in M5**
 

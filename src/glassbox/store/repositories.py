@@ -13,13 +13,21 @@ from sqlalchemy.orm import Session
 from glassbox.domain import (
     AccountHistory,
     Application,
+    CaseState,
     Decision,
     Explanation,
+    ReviewAction,
     Score,
     ScoreFlag,
     StaffAccount,
 )
-from glassbox.store.models import ApplicationRow, DecisionRow, ExplanationRow, UserRow
+from glassbox.store.models import (
+    ApplicationRow,
+    DecisionRow,
+    ExplanationRow,
+    ReviewActionRow,
+    UserRow,
+)
 
 
 def add_decision(session: Session, decision: Decision) -> None:
@@ -191,3 +199,31 @@ def _staff_account(row: UserRow) -> StaffAccount:
 
 
 _STAFF_FIELDS = tuple(StaffAccount.model_fields)
+
+
+def add_review_action(session: Session, action: ReviewAction) -> None:
+    session.add(ReviewActionRow(**dict(action)))
+    session.flush()
+
+
+def get_review_actions(session: Session, decision_id: UUID) -> list[ReviewAction]:
+    """Return what people thought and decided about a case, in order."""
+    rows = session.scalars(
+        select(ReviewActionRow)
+        .where(ReviewActionRow.decision_id == decision_id)
+        .order_by(ReviewActionRow.id)
+    )
+    names = ReviewAction.model_fields
+    return [
+        ReviewAction.model_validate({name: getattr(row, name) for name in names}) for row in rows
+    ]
+
+
+def list_waiting(session: Session) -> list[Decision]:
+    """Return every case that waits for a person, the oldest first."""
+    rows = session.scalars(
+        select(DecisionRow)
+        .where(DecisionRow.state.in_([CaseState.IN_REVIEW, CaseState.CONTESTED]))
+        .order_by(DecisionRow.created_at, DecisionRow.reference)
+    )
+    return [_decision(row) for row in rows]

@@ -30,15 +30,18 @@ from glassbox.domain.fairness import (
     GroupMetric,
     Interval,
 )
+from glassbox.domain.review import ActionKind, Category, Rationale, ReviewAction, Stage, Verdict
 from glassbox.domain.staff import STAFF_ROLES, Role, StaffAccount, Username
 
 __all__ = [
     "STAFF_ROLES",
     "AccountHistory",
+    "ActionKind",
     "Application",
     "Attribute",
     "AuditEvent",
     "CaseState",
+    "Category",
     "Check",
     "Comparison",
     "Contributions",
@@ -58,11 +61,15 @@ __all__ = [
     "Month",
     "Outcome",
     "PaymentIncrease",
+    "Rationale",
     "Reason",
     "ReasonCode",
+    "ReviewAction",
     "Role",
     "Score",
     "ScoreFlag",
     "StaffAccount",
+    "Stage",
     "Username",
+    "Verdict",
 ]

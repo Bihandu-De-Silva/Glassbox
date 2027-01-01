@@ -377,7 +377,7 @@
             }
           },
           "409": {
-            "description": "A person still has to decide",
+            "description": "A person has to decide or give a view first",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -449,6 +449,450 @@
               "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/reviews": {
+      "get": {
+        "summary": "See the cases that wait for a person",
+        "description": "Return them by age, the oldest first. The order never depends on the risk.",
+        "operationId": "list_reviews_v1_reviews_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "lane",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/Lane"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Only cases of this lane",
+              "title": "Lane"
+            },
+            "description": "Only cases of this lane"
+          },
+          {
+            "name": "stage",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/Stage"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Only first or contested cases",
+              "title": "Stage"
+            },
+            "description": "Only first or contested cases"
+          },
+          {
+            "name": "flag",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/ScoreFlag"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Only cases with this flag",
+              "title": "Flag"
+            },
+            "description": "Only cases with this flag"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/WaitingCase"
+                  },
+                  "title": "Response List Reviews V1 Reviews Get"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The token is missing, wrong or expired",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Only an officer may do this",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Fields are missing or wrong",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The database is unavailable; nothing was stored",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/reviews/{decision_id}": {
+      "get": {
+        "summary": "Open a case",
+        "description": "Show the facts. The score of a borderline case follows after the view of the officer.",
+        "operationId": "open_review_v1_reviews__decision_id__get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "decision_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Decision Id"
+            }
+          },
+          {
+            "name": "lang",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/Language",
+              "description": "Language of the reasons",
+              "default": "en"
+            },
+            "description": "Language of the reasons"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CaseView"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The token is missing, wrong or expired",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Only an officer may do this",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Fields are missing or wrong",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The database is unavailable; nothing was stored",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No person has to look at such a case",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/reviews/{decision_id}/preliminary": {
+      "post": {
+        "summary": "Say what you think before you see the score",
+        "description": "Keep a first view of a borderline case. It cannot be changed afterwards.",
+        "operationId": "record_preliminary_v1_reviews__decision_id__preliminary_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "decision_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Decision Id"
+            }
+          },
+          {
+            "name": "lang",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/Language",
+              "description": "Language of the reasons",
+              "default": "en"
+            },
+            "description": "Language of the reasons"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PreliminaryView"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CaseView"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The token is missing, wrong or expired",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Only an officer may do this",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Fields are missing or wrong",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The database is unavailable; nothing was stored",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No person has to look at such a case",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The case is not waiting for this any more",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CaseDecidedProblem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/reviews/{decision_id}/decision": {
+      "post": {
+        "summary": "Decide a case",
+        "description": "Approve or decline, with a category and a reason in the officer's own words.",
+        "operationId": "decide_review_v1_reviews__decision_id__decision_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "decision_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Decision Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReviewDecision"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReviewResult"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The token is missing, wrong or expired",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Only an officer may do this",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Fields are missing or wrong",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The database is unavailable; nothing was stored",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No person has to look at such a case",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The case is not waiting for this any more",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CaseDecidedProblem"
                 }
               }
             }
@@ -972,6 +1416,63 @@
         ],
         "title": "ApplicationView"
       },
+      "CaseDecidedProblem": {
+        "properties": {
+          "type": {
+            "type": "string",
+            "title": "Type",
+            "description": "Always `about:blank`; `code` says what happened"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "status": {
+            "type": "integer",
+            "title": "Status"
+          },
+          "code": {
+            "type": "string",
+            "title": "Code",
+            "description": "Stable name of the problem"
+          },
+          "detail": {
+            "type": "string",
+            "title": "Detail",
+            "description": "What happened, for a person to read"
+          },
+          "errors": {
+            "items": {
+              "$ref": "#/components/schemas/FieldProblem"
+            },
+            "type": "array",
+            "title": "Errors",
+            "description": "Empty unless single fields are wrong"
+          },
+          "result": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReviewResult"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "With `case_decided`: what a colleague has decided"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "type",
+          "title",
+          "status",
+          "code",
+          "detail",
+          "errors"
+        ],
+        "title": "CaseDecidedProblem"
+      },
       "CaseState": {
         "type": "string",
         "enum": [
@@ -984,6 +1485,146 @@
         ],
         "title": "CaseState",
         "description": "Where a case stands. The allowed transitions belong to `glassbox.policy`."
+      },
+      "CaseView": {
+        "properties": {
+          "decision_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Decision Id"
+          },
+          "reference": {
+            "type": "string",
+            "title": "Reference"
+          },
+          "stage": {
+            "$ref": "#/components/schemas/Stage"
+          },
+          "state": {
+            "$ref": "#/components/schemas/CaseState"
+          },
+          "lane": {
+            "$ref": "#/components/schemas/Lane"
+          },
+          "flags": {
+            "items": {
+              "$ref": "#/components/schemas/ScoreFlag"
+            },
+            "type": "array",
+            "title": "Flags"
+          },
+          "waiting_since": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Waiting Since"
+          },
+          "application": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Application"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Missing once it has been erased"
+          },
+          "history": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AccountHistory"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "preliminary_needed": {
+            "type": "boolean",
+            "title": "Preliminary Needed",
+            "description": "The officer has to give a view first. Until then nothing below is filled in"
+          },
+          "preliminary": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Verdict"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The view of this officer"
+          },
+          "probability": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Probability"
+          },
+          "assessment": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/StaffExplanation"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Also missing when the details are no longer kept"
+          },
+          "results": {
+            "items": {
+              "$ref": "#/components/schemas/ReviewResult"
+            },
+            "type": "array",
+            "title": "Results",
+            "description": "What people have decided so far"
+          },
+          "opened": {
+            "type": "string",
+            "title": "Opened",
+            "description": "Send it back with a view or a decision, to measure the time"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "decision_id",
+          "reference",
+          "stage",
+          "state",
+          "lane",
+          "flags",
+          "waiting_since",
+          "application",
+          "history",
+          "preliminary_needed",
+          "preliminary",
+          "probability",
+          "assessment",
+          "results",
+          "opened"
+        ],
+        "title": "CaseView",
+        "description": "Everything about one case that this officer may see now."
+      },
+      "Category": {
+        "type": "string",
+        "enum": [
+          "repayment_history",
+          "credit_use",
+          "payment_amount",
+          "requested_limit",
+          "unclear_data",
+          "other_circumstances"
+        ],
+        "title": "Category",
+        "description": "What decided the case for the officer. An applicant who is declined can read it."
       },
       "ContributionView": {
         "properties": {
@@ -1226,6 +1867,25 @@
         "title": "PaymentIncrease",
         "description": "A larger payment. Suggesting a smaller one is not allowed."
       },
+      "PreliminaryView": {
+        "properties": {
+          "verdict": {
+            "$ref": "#/components/schemas/Verdict"
+          },
+          "opened": {
+            "type": "string",
+            "maxLength": 1000,
+            "title": "Opened"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "verdict",
+          "opened"
+        ],
+        "title": "PreliminaryView"
+      },
       "Problem": {
         "properties": {
           "type": {
@@ -1322,6 +1982,74 @@
           "text"
         ],
         "title": "ReasonView"
+      },
+      "ReviewDecision": {
+        "properties": {
+          "verdict": {
+            "$ref": "#/components/schemas/Verdict"
+          },
+          "category": {
+            "$ref": "#/components/schemas/Category"
+          },
+          "rationale": {
+            "type": "string",
+            "maxLength": 2000,
+            "minLength": 10,
+            "title": "Rationale"
+          },
+          "opened": {
+            "type": "string",
+            "maxLength": 1000,
+            "title": "Opened"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "verdict",
+          "category",
+          "rationale",
+          "opened"
+        ],
+        "title": "ReviewDecision"
+      },
+      "ReviewResult": {
+        "properties": {
+          "stage": {
+            "$ref": "#/components/schemas/Stage"
+          },
+          "verdict": {
+            "$ref": "#/components/schemas/Verdict"
+          },
+          "decided_by": {
+            "type": "string",
+            "title": "Decided By"
+          },
+          "decided_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Decided At"
+          },
+          "category": {
+            "$ref": "#/components/schemas/Category"
+          },
+          "rationale": {
+            "type": "string",
+            "title": "Rationale"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "stage",
+          "verdict",
+          "decided_by",
+          "decided_at",
+          "category",
+          "rationale"
+        ],
+        "title": "ReviewResult",
+        "description": "What somebody has decided."
       },
       "Role": {
         "type": "string",
@@ -1530,6 +2258,15 @@
         ],
         "title": "StaffView"
       },
+      "Stage": {
+        "type": "string",
+        "enum": [
+          "first",
+          "contest"
+        ],
+        "title": "Stage",
+        "description": "Which look at the case this is. The second one needs a different person."
+      },
       "Submission": {
         "properties": {
           "reference": {
@@ -1565,6 +2302,57 @@
         ],
         "title": "SubmissionStatus",
         "description": "What an applicant learns at once. There is no \"declined\": only a person can do that."
+      },
+      "Verdict": {
+        "type": "string",
+        "enum": [
+          "approve",
+          "decline"
+        ],
+        "title": "Verdict"
+      },
+      "WaitingCase": {
+        "properties": {
+          "decision_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Decision Id"
+          },
+          "reference": {
+            "type": "string",
+            "title": "Reference"
+          },
+          "stage": {
+            "$ref": "#/components/schemas/Stage"
+          },
+          "lane": {
+            "$ref": "#/components/schemas/Lane"
+          },
+          "flags": {
+            "items": {
+              "$ref": "#/components/schemas/ScoreFlag"
+            },
+            "type": "array",
+            "title": "Flags"
+          },
+          "waiting_since": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Waiting Since"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "decision_id",
+          "reference",
+          "stage",
+          "lane",
+          "flags",
+          "waiting_since"
+        ],
+        "title": "WaitingCase",
+        "description": "One line of the queue. It says nothing about how high the risk is within the lane."
       }
     },
     "securitySchemes": {

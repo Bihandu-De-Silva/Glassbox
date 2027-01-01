@@ -12,7 +12,8 @@ from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from glassbox.api.permissions import Applicant, CurrentReader
+from glassbox.api.cases import must_give_view, view_needed
+from glassbox.api.permissions import Applicant, CurrentReader, Staff
 from glassbox.api.problems import Problem, ProblemError
 from glassbox.api.service import CurrentService, Service
 from glassbox.api.status import PublicStatus, public_status
@@ -27,6 +28,7 @@ from glassbox.domain import (
     Lane,
     Outcome,
     ReasonCode,
+    Role,
     ScoreFlag,
 )
 from glassbox.explain import explain_case
@@ -37,6 +39,7 @@ from glassbox.store import (
     get_account_history,
     get_decision_by_id,
     get_explanation,
+    get_review_actions,
 )
 
 logger = logging.getLogger(__name__)
@@ -115,7 +118,10 @@ class StaffExplanation(BaseModel):
         401: {"model": Problem, "description": "The token is missing, wrong or expired"},
         403: {"model": Problem, "description": "The token is for another kind of work"},
         404: {"model": Problem, "description": "The token does not open such a decision"},
-        409: {"model": Problem, "description": "A person still has to decide"},
+        409: {
+            "model": Problem,
+            "description": "A person has to decide or give a view first",
+        },
         422: {"model": Problem, "description": "The id or the language is not a valid one"},
         503: {"model": Problem, "description": "The database is unavailable"},
     },
@@ -141,6 +147,11 @@ def show_explanation(
     if applicant and public_status(decision.state) is PublicStatus.IN_REVIEW:
         detail = "A person is looking at this application. The reasons follow with the decision."
         raise ProblemError(HTTPStatus.CONFLICT, "decision_not_final", detail)
+    if isinstance(reader, Staff) and reader.role is Role.OFFICER:
+        with Session(service.engine) as session:
+            actions = get_review_actions(session, decision.id)
+        if must_give_view(decision, actions, reader.name):
+            raise view_needed()
     explanation = _find(service, decision)
     if explanation is None:
         detail = "The details of this decision are no longer kept."
@@ -148,6 +159,14 @@ def show_explanation(
     if applicant:
         return _for_applicant(service, decision, explanation, lang)
     return _for_staff(service, decision, explanation, lang)
+
+
+def explain_to_staff(
+    service: Service, decision: Decision, language: Language
+) -> StaffExplanation | None:
+    """Return all details, or None when they are no longer kept."""
+    explanation = _find(service, decision)
+    return _for_staff(service, decision, explanation, language) if explanation else None
 
 
 def record_explanation(service: Service, decision: Decision, history: AccountHistory) -> None:

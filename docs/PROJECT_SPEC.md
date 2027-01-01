@@ -487,6 +487,8 @@ The system may approve by itself. It may only *propose* a decline. This is the m
 - EU consumer credit law gives applicants a right to human intervention when automated processing is used (section 14).
 - Errors are not symmetrical for the applicant: a wrong decline is invisible unless somebody looks.
 
+Until an officer has given a view on a borderline case, no answer that this officer can get shows the score, the reasons or what a colleague decided. The view cannot be changed. A proposed decline needs no view, because the lane already says what the model thinks. The seconds are measured by the service, from the last time the officer opened the case. When two officers decide the same case, the first one wins and the other sees the result.
+
 A human click is not enough by itself. If officers confirm everything, oversight is only nominal, so the system tracks the override rate, time per case and agreement with the preliminary view, and shows a warning when an officer confirms 50 cases in a row.
 
 ### 7.3 Case states
@@ -742,7 +744,8 @@ At least 60 cases, half in each language: 30 normal, 15 edge cases (one reason, 
 | `GET /v1/decisions/{id}/letter?lang=de` | that applicant, staff | Released letter |
 | `GET /v1/users`, `POST /v1/users` | admin | See and create staff accounts |
 | `POST /v1/users/{username}/disable`, `.../password` | admin | Lock an account, or set a new password |
-| `GET /v1/reviews` | officer | Queue |
+| `GET /v1/reviews` | officer | Queue, the oldest first, with filters for lane, stage and flag |
+| `GET /v1/reviews/{id}` | officer | One case: the facts, and the score once this officer may see it |
 | `POST /v1/reviews/{id}/preliminary` | officer | Record a view before seeing the score |
 | `POST /v1/reviews/{id}/decision` | officer | Approve or decline with rationale |
 | `GET /v1/audit/decisions/{id}` | auditor | Timeline |
@@ -793,7 +796,7 @@ SQLite in WAL mode, through SQLAlchemy and Alembic. Only the API process writes.
 | `applications` | Reference, submitted fields, account history used for the decision, access-code hash, idempotency-key hash, timestamps | Erasable; points at the decision, so erasing it leaves the decision intact |
 | `decisions` | Reference, probability, flags, lane, state, bundle ID, policy version, reviewer | `CHECK`: declined, contested or upheld requires reviewer, and so does approving outside `AUTO_APPROVE`; `AUTO_APPROVE` allows no flag |
 | `explanations` | Contributions, reasons, counterfactuals, what became of the search, whether the latest status decides | Erasable; goes with its application |
-| `review_actions` | Preliminary view, decision, category, rationale, seconds taken | Insert only |
+| `review_actions` | Preliminary view, decision, category, rationale, seconds taken | Insert only; one decision for each look at a case, one view for each officer |
 | `contests` | Applicant statement, state, second officer | |
 | `letters` | Language, final text, writer, prompt version, check results | |
 | `audit_events` | Sequence, time, type, decision ID, payload HMAC, previous hash, hash | Insert only |
