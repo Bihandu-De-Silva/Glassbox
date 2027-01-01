@@ -1,10 +1,11 @@
 # Progress
 
-**Milestone:** M5, Fairness. Next: M5-02, the group metrics.
+**Milestone:** M5, Fairness. Next: M5-03, the gate.
 
 **Done in M5**
 
 - `glassbox data synth --bias-strength`, which plants a known disparity in invented customers without touching gender or age, and the test that the gate must pass
+- Group metrics by gender, by age and by both together: five metrics with 95% intervals, the largest difference of each, and the ratio of approval rates. Groups with fewer than 200 people or 50 defaults are named and not measured. The results agree with Fairlearn
 
 **Done in M4**
 

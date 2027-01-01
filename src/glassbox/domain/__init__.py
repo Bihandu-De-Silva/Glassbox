@@ -17,17 +17,33 @@ from glassbox.domain.explanation import (
     Reason,
     ReasonCode,
 )
+from glassbox.domain.fairness import (
+    Attribute,
+    Comparison,
+    Difference,
+    Group,
+    GroupMeasurement,
+    GroupMetric,
+    Interval,
+)
 
 __all__ = [
     "AccountHistory",
     "Application",
+    "Attribute",
     "AuditEvent",
     "CaseState",
+    "Comparison",
     "Contributions",
     "Counterfactual",
     "Decision",
     "DelayReduction",
+    "Difference",
     "Explanation",
+    "Group",
+    "GroupMeasurement",
+    "GroupMetric",
+    "Interval",
     "Lane",
     "Month",
     "Outcome",

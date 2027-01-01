@@ -592,7 +592,7 @@ In all tables, "approved" means p < `break_even`, so the model is judged apart f
 | Metric | Question it answers | Role |
 |---|---|---|
 | **Approval rate among people who repaid** (equal opportunity) | Do creditworthy people in each group get the same chance? | **Primary** |
-| Calibration by group | Does "10% risk" mean 10% in every group? | Guardrail |
+| Calibration by group: average prediction minus the share that defaulted | Does "10% risk" mean 10% in every group? | Guardrail |
 | Approval-rate ratio | How different are overall outcomes? | Reported, with a warning below 0.80 |
 | Default rate among approved | Is one group approved at higher risk? | Reported |
 | Share sent to review | Does one group wait longer? | Reported |
@@ -604,10 +604,11 @@ The 0.80 ratio is a rule of thumb from US employment practice, not an EU legal t
 ### 9.2 Groups
 
 - Gender: female and male, as recorded (`SEX`). Every row has one of the two
-- Age: under 30, 30–44, 45–59, 60 and over. The whole file has 339 people of 60 and over, so a split of 10% has about 34 and the rule below suppresses them. M5 decides whether to report 45 and over instead
+- Age: under 30, 30–44, 45 and over. The whole file has 339 people of 60 and over, and the `policy` split has 34. Alone they would always be suppressed and nobody would see how they are treated, so they belong to the last band, and the report gives their number
 - Intersection: gender by age band
 - Suppress any group with fewer than 200 rows or 50 defaults, and say that it was suppressed
-- Report a 95% bootstrap interval for every difference
+- Report a 95% bootstrap interval for every difference. It compares the group with the highest value and the one with the lowest, and keeps these two in every resample
+- Groups are suppressed because their numbers would mostly be chance. The number of rows is still given
 
 ### 9.3 Mitigation study
 
