@@ -3,11 +3,13 @@
 import json
 import signal
 import time
-from collections.abc import Sequence
+from collections.abc import Iterator, Sequence
+from contextlib import contextmanager
 from pathlib import Path
 from typing import TYPE_CHECKING, Annotated
 
 import typer
+from pydantic import ValidationError
 
 from glassbox.audit import Anchor, Verification, verify
 from glassbox.config import (
@@ -19,9 +21,13 @@ from glassbox.config import (
     load_reason_texts,
     load_service_settings,
 )
+from glassbox.config.files import describe
 from glassbox.data.synthetic import PLANTED, generate_customers, write_customers
 
 if TYPE_CHECKING:
+    from sqlalchemy import Engine
+
+    from glassbox.config import ServiceSettings
     from glassbox.modeling.bundle import Gate
 
 # Local variables stay out of error output, because they can hold applicant data.
@@ -31,6 +37,8 @@ app.add_typer(data, name="data", help="Prepare the data that models are trained 
 model = typer.Typer(no_args_is_help=True)
 app.add_typer(model, name="model", help="Train models and write them as bundles.")
 
+staff = typer.Typer(no_args_is_help=True)
+app.add_typer(staff, name="staff", help="Manage the accounts of officers, auditors and admins.")
 audit = typer.Typer(no_args_is_help=True)
 app.add_typer(audit, name="audit", help="Check that nobody rewrote the audit log.")
 
@@ -68,6 +76,7 @@ def demo(
 ) -> None:
     """Run the service and the page on synthetic data, until Ctrl+C."""
     # Imported here because it needs the packages of every environment.
+    from glassbox.api.staff import DEMO_ACCOUNTS, DEMO_PASSWORD
     from glassbox.demo import prepare, running
 
     # A request to end the demo stops its processes in the same way as Ctrl+C.
@@ -79,6 +88,8 @@ def demo(
         with running(settings) as demo:
             typer.echo(f"\n  Open in the browser:  {demo.page_url}")
             typer.echo(f"  API:                  {demo.api_url}/docs")
+            typer.echo(f"  Staff accounts:       {', '.join(DEMO_ACCOUNTS)}")
+            typer.echo(f"  Password for each:    {DEMO_PASSWORD}")
             typer.echo("\nAll data is synthetic. Press Ctrl+C to stop.")
             while True:
                 demo.check()
@@ -521,11 +532,28 @@ def print_anchor(configs: ServiceConfigs = Path("configs")) -> None:
 
 def _verified(configs: Path, anchor: Anchor | None = None) -> Verification:
     """Check the chain in the database of the service, and stop the command if it is broken."""
-    # Imported here because the training environment has the command but not SQLAlchemy.
-    from sqlalchemy.exc import DatabaseError
     from sqlalchemy.orm import Session
 
-    from glassbox.store import SqlAuditLog, create_database_engine
+    from glassbox.store import SqlAuditLog
+
+    with _database(configs) as (engine, settings), Session(engine) as session:
+        result = verify(SqlAuditLog(session), settings.audit_key, anchor)
+    if result.broken:
+        typer.echo(
+            f"The audit chain is broken at entry {result.broken.sequence}: {result.broken.reason}.",
+            err=True,
+        )
+        raise typer.Exit(1)
+    return result
+
+
+@contextmanager
+def _database(configs: Path) -> "Iterator[tuple[Engine, ServiceSettings]]":
+    """Open the database of the service, and end the command with a message if that fails."""
+    # Imported here because the training environment has the command but not SQLAlchemy.
+    from sqlalchemy.exc import DatabaseError
+
+    from glassbox.store import create_database_engine
 
     try:
         settings = load_service_settings(configs / "service.yaml")
@@ -537,18 +565,80 @@ def _verified(configs: Path, anchor: Anchor | None = None) -> Verification:
         # SQLite would create a missing file, and an empty log would then pass.
         if engine.url.database and not Path(engine.url.database).is_file():
             raise FileNotFoundError
-        with Session(engine) as session:
-            result = verify(SqlAuditLog(session), settings.audit_key, anchor)
+        yield engine, settings
     except (FileNotFoundError, DatabaseError):
         message = "The database is missing or cannot be read. `alembic upgrade head` creates it."
         typer.echo(message, err=True)
         raise typer.Exit(1) from None
+    except ValidationError as error:  # Its own text would repeat the password.
+        typer.echo(describe(error, "account"), err=True)
+        raise typer.Exit(1) from None
+    except ValueError as error:
+        typer.echo(str(error), err=True)
+        raise typer.Exit(1) from None
     finally:
         engine.dispose()
-    if result.broken:
-        typer.echo(
-            f"The audit chain is broken at entry {result.broken.sequence}: {result.broken.reason}.",
-            err=True,
+
+
+COMMAND_LINE = "command line"  # Who acts, in the audit log. There is no sign-in here.
+StaffName = Annotated[str, typer.Argument(help="Such as jonas.weber")]
+StaffPassword = Annotated[
+    str,
+    typer.Option(
+        prompt=True,
+        confirmation_prompt=True,
+        hide_input=True,
+        help="At least 12 characters. Leave it out to type it unseen.",
+    ),
+]
+
+
+@staff.command("create")
+def create_staff(
+    name: StaffName,
+    role: Annotated[str, typer.Option(help="officer, auditor or admin")],
+    password: StaffPassword,
+    configs: ServiceConfigs = Path("configs"),
+) -> None:
+    """Create a staff account."""
+    from glassbox.api.staff import NewStaff, create_account
+
+    with _database(configs) as (engine, settings):
+        new = NewStaff.model_validate({"username": name, "role": role, "password": password})
+        create_account(
+            engine, settings.audit_key, new.username, new.role, new.password, by=COMMAND_LINE
         )
-        raise typer.Exit(1)
-    return result
+    typer.echo(f"Created {name} as {role}.")
+
+
+@staff.command("disable")
+def disable_staff(name: StaffName, configs: ServiceConfigs = Path("configs")) -> None:
+    """Lock an account at once, also for somebody who is signed in."""
+    from glassbox.api.staff import disable_account
+
+    with _database(configs) as (engine, settings):
+        disable_account(engine, settings.audit_key, name, by=COMMAND_LINE)
+    typer.echo(f"Disabled {name}.")
+
+
+@staff.command("reset")
+def reset_staff(
+    name: StaffName, password: StaffPassword, configs: ServiceConfigs = Path("configs")
+) -> None:
+    """Set a new password. This also unlocks a disabled account."""
+    from glassbox.api.staff import NewPassword, reset_password
+
+    with _database(configs) as (engine, settings):
+        new = NewPassword.model_validate({"password": password})
+        reset_password(engine, settings.audit_key, name, new.password, by=COMMAND_LINE)
+    typer.echo(f"{name} has a new password.")
+
+
+@staff.command("demo")
+def create_demo_staff(configs: ServiceConfigs = Path("configs")) -> None:
+    """Create the accounts of the demo. Their password is public, so this needs demo mode."""
+    from glassbox.api.staff import DEMO_ACCOUNTS, DEMO_PASSWORD, create_demo_accounts
+
+    with _database(configs) as (engine, settings):
+        create_demo_accounts(engine, settings.audit_key, settings.env)
+    typer.echo(f"{', '.join(DEMO_ACCOUNTS)} can sign in with the password {DEMO_PASSWORD}.")

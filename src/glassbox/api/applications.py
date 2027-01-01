@@ -17,8 +17,8 @@ from glassbox.api.access import (
     hash_idempotency_key,
     new_reference,
 )
-from glassbox.api.auth import CurrentApplicant, no_such_application
 from glassbox.api.explanations import record_explanation
+from glassbox.api.permissions import CurrentApplicant, no_such_application
 from glassbox.api.problems import FieldProblem, Problem, ProblemError, invalid_request
 from glassbox.api.service import CurrentService, Service
 from glassbox.api.status import PublicStatus, public_status
@@ -114,6 +114,7 @@ def submit_application(
     summary="See the status of your application",
     responses={
         401: {"model": Problem, "description": "The token is missing, wrong or expired"},
+        403: {"model": Problem, "description": "The token is for another kind of work"},
         404: {"model": Problem, "description": "The token does not open such an application"},
         503: {"model": Problem, "description": "The database is unavailable"},
     },

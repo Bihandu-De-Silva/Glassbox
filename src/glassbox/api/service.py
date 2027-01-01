@@ -30,6 +30,7 @@ class Service:
     audit_key: SecretStr
     accounts: Mapping[str, AccountHistory]
     reason_texts: ReasonTexts
+    demo: bool
 
 
 @contextmanager
@@ -37,12 +38,13 @@ def open_service(configs: Path) -> Iterator[Service]:
     """Load the settings and the bundle, or raise an error that keeps the service from starting."""
     settings = load_service_settings(configs / "service.yaml")
     bundle = load_bundle(_bundle_folder(settings))
-    require_usable(bundle, demo=settings.env is Environment.DEMO)
+    demo = settings.env is Environment.DEMO
+    require_usable(bundle, demo=demo)
     accounts = load_sample_accounts(configs / "sample_accounts.yaml").accounts
     reason_texts = load_reason_texts(configs.parent / "locales" / "reason_codes.yaml")
     engine = create_database_engine(settings.database_url.get_secret_value())
     try:
-        yield Service(bundle, engine, settings.audit_key, accounts, reason_texts)
+        yield Service(bundle, engine, settings.audit_key, accounts, reason_texts, demo)
     finally:
         engine.dispose()
 

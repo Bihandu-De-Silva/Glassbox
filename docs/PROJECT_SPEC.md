@@ -740,6 +740,8 @@ At least 60 cases, half in each language: 30 normal, 15 edge cases (one reason, 
 | `GET /v1/decisions/{id}/explanation` | that applicant (final only), staff | Reasons and counterfactuals |
 | `POST /v1/decisions/{id}/contest` | that applicant | Request review and state a view |
 | `GET /v1/decisions/{id}/letter?lang=de` | that applicant, staff | Released letter |
+| `GET /v1/users`, `POST /v1/users` | admin | See and create staff accounts |
+| `POST /v1/users/{username}/disable`, `.../password` | admin | Lock an account, or set a new password |
 | `GET /v1/reviews` | officer | Queue |
 | `POST /v1/reviews/{id}/preliminary` | officer | Record a view before seeing the score |
 | `POST /v1/reviews/{id}/decision` | officer | Approve or decline with rationale |
@@ -795,7 +797,7 @@ SQLite in WAL mode, through SQLAlchemy and Alembic. Only the API process writes.
 | `contests` | Applicant statement, state, second officer | |
 | `letters` | Language, final text, writer, prompt version, check results | |
 | `audit_events` | Sequence, time, type, decision ID, payload HMAC, previous hash, hash | Insert only |
-| `users` | Username, password hash, role | |
+| `users` | Username, password hash, role, whether it is locked or a demo account, version of the password | `CHECK`: officer, auditor or admin |
 
 ### 11.4 Audit chain
 
@@ -844,7 +846,9 @@ Browser to API; API to LLM provider; offline machine to model bundle; package re
 
 - Staff log in with a username and password and receive a signed token valid for 30 minutes. Applicants exchange a reference and a code for a token limited to one application and 15 minutes. The key that signs tokens is derived from the audit key.
 - A missing, expired or changed token gives 401. A valid token for another application gives 404, in the same words as a reference that does not exist.
-- Roles: `applicant`, `officer`, `auditor`, `admin`. The admin manages users and cannot decide cases.
+- Roles: `applicant`, `officer`, `auditor`, `admin`. The admin manages users and cannot decide cases. One table in `api/permissions.py` names the roles of each endpoint, and every request passes it. An endpoint that is missing there is refused to everybody. A role that may not use an endpoint gets 403.
+- A staff token is checked against the account at each request. Locking an account or setting a new password therefore ends every sign-in at once.
+- `glassbox staff create`, `disable` and `reset` manage accounts on the machine of the service. The first administrator is created this way. Every change is in the audit log, with the name of who made it.
 - Demo accounts exist only when `GLASSBOX_ENV=demo`, and the UI then shows a permanent "Demo, synthetic data" banner.
 - A real deployment would use the organisation's single sign-on. Building our own is acceptable only because this is a demo; say so in the README.
 

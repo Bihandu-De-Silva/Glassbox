@@ -19,14 +19,17 @@ from tempfile import TemporaryDirectory
 import httpx2
 from alembic import command
 from alembic.config import Config
+from pydantic import SecretStr
 
-from glassbox.config import load_data_settings, load_fairness_limits, load_reason_texts
+from glassbox.api.staff import create_demo_accounts
+from glassbox.config import Environment, load_data_settings, load_fairness_limits, load_reason_texts
 from glassbox.config.data import DataSettings, DataSource, Split
 from glassbox.data.prepare import prepare as prepare_data
 from glassbox.data.synthetic import generate_customers, write_customers
 from glassbox.fairness.audit import judge_model
 from glassbox.pipeline import MEASURED_ON, read_configuration, train_candidate, write_candidate
 from glassbox.promotion import promote
+from glassbox.store import create_database_engine
 
 # Everything is started from the root of the repository, like the other commands.
 CONFIGS = Path("configs")
@@ -83,6 +86,11 @@ def prepare(folder: Path) -> dict[str, str]:
     migrations = Config(toml_file="pyproject.toml")
     migrations.attributes["database_url"] = database_url
     command.upgrade(migrations, "head")
+    engine = create_database_engine(database_url)
+    try:
+        create_demo_accounts(engine, SecretStr(key), Environment.DEMO)
+    finally:
+        engine.dispose()
     return {
         "GLASSBOX_ENV": "demo",
         "GLASSBOX_AUDIT_KEY": key,

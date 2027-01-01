@@ -10,8 +10,16 @@ from uuid import UUID
 from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 
-from glassbox.domain import AccountHistory, Application, Decision, Explanation, Score, ScoreFlag
-from glassbox.store.models import ApplicationRow, DecisionRow, ExplanationRow
+from glassbox.domain import (
+    AccountHistory,
+    Application,
+    Decision,
+    Explanation,
+    Score,
+    ScoreFlag,
+    StaffAccount,
+)
+from glassbox.store.models import ApplicationRow, DecisionRow, ExplanationRow, UserRow
 
 
 def add_decision(session: Session, decision: Decision) -> None:
@@ -155,3 +163,31 @@ def get_explanation(session: Session, reference: str) -> Explanation | None:
 
 
 _EXPLANATION_FIELDS = tuple(Explanation.model_fields)
+
+
+def add_staff_account(session: Session, account: StaffAccount, *, created_at: datetime) -> None:
+    session.add(UserRow(created_at=created_at, **account.model_dump(mode="json")))
+    session.flush()
+
+
+def get_staff_account(session: Session, username: str) -> StaffAccount | None:
+    row = session.get(UserRow, username)
+    return None if row is None else _staff_account(row)
+
+
+def list_staff_accounts(session: Session) -> list[StaffAccount]:
+    rows = session.scalars(select(UserRow).order_by(UserRow.username))
+    return [_staff_account(row) for row in rows]
+
+
+def update_staff_account(session: Session, account: StaffAccount) -> None:
+    """Store everything about an account that exists."""
+    values = account.model_dump(mode="json", exclude={"username"})
+    session.execute(update(UserRow).where(UserRow.username == account.username).values(**values))
+
+
+def _staff_account(row: UserRow) -> StaffAccount:
+    return StaffAccount.model_validate({name: getattr(row, name) for name in _STAFF_FIELDS})
+
+
+_STAFF_FIELDS = tuple(StaffAccount.model_fields)

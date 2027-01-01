@@ -1,10 +1,11 @@
 # Progress
 
-**Milestone:** M6, Oversight. Next: M6-02, staff accounts and roles.
+**Milestone:** M6, Oversight. Next: M6-03, the review API.
 
 **Done in M6**
 
 - The state machine: one table of steps in `policy/states.py`, the same table as a trigger in the database, and an audit event for each step. Of two people who decide at once, only one succeeds
+- Staff accounts for officers, auditors and administrators: `POST /v1/auth/staff`, endpoints for the administrator, `glassbox staff`, and demo accounts that work in the demo only. One table says which roles may call which endpoint, and a test tries every role on every endpoint
 
 **Done in M5**
 
@@ -76,6 +77,8 @@
 
 **Decisions since the last update**
 
+- A role that may not use an endpoint now gets 403 instead of 401. Until M6 no such role could sign in.
+- An administrator could create an officer account and use it. The audit log records who created which account. Single sign-on would keep the two apart in a real deployment.
 - The states and the reviewer rule are in the database since M1, so there was nothing to migrate. New is the trigger that refuses a step the state machine does not know.
 - The reviewer of a case stays the person who made the first decision, also after somebody else looks at a contested one. The second person will have a place of their own.
 - **The real model does not pass the fairness gate.** Of the customers of `policy` who repaid, it would approve 66.5% of the men under 30 and 74.5% of the women from 30 to 44. This gap of 8.0 points (1.2 to 15.3) is above the limit of 5, and `valid` and `calib` show about the same. Its calibration also misses the limit for three groups. Gender alone (2.3 points) and age alone (4.7) stay below. The limits were not changed, so the model stays a candidate.

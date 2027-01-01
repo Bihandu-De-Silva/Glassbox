@@ -87,11 +87,12 @@ When something fails, it fails **towards a person, never towards an automatic ou
 | Database that refuses a decline without a reviewer and a change to an audit event | ✅ Works |
 | Audit chain that names the first entry somebody changed, removed, inserted or reordered | ✅ Works |
 | `POST /v1/applications`, which scores, decides and records in one transaction | ✅ Works, without rate limits |
-| Applicant sign-in, and a status that only this applicant can open | ✅ Works, for applicants only; staff accounts come later |
+| Applicant sign-in, and a status that only this applicant can open | ✅ Works |
 | Page in English and German where an applicant applies and sees the decision, its reasons and what would have changed it | ✅ Works; nobody can be declined in the demo until officers exist |
 | `make demo`, which starts all of this with one command and synthetic data | ✅ Works |
 | Reasons and alternatives, checked on 500 real cases before a model may run | ✅ Works; the German sentences need a native speaker |
 | Fairness gate, tested in CI with a model of planted bias, and a [fairness report](docs/fairness_report.md) | ✅ Works; it refuses the model trained on real data |
+| Staff accounts with roles, and one table that says who may call which endpoint | ✅ Works; no limit on sign-in attempts yet |
 | Review by an officer, letters | ⏳ Planned |
 
 In `src/glassbox/`, `domain`, `config`, `features`, `data`, `modeling`, `explain`, `fairness`, `policy`, `audit`, `store`, `api`, `ui` and the files beside them contain code. The other packages contain only their descriptions for now.
@@ -249,6 +250,14 @@ uv run streamlit run src/glassbox/ui/app.py
 
 The page is at `http://127.0.0.1:8501`. With `GLASSBOX_ENV=demo` it shows a banner that all data is synthetic.
 
+To give somebody a staff account, as `officer`, `auditor` or `admin`. The command asks for a password:
+
+```bash
+uv run glassbox staff create jonas.weber --role officer
+```
+
+With `GLASSBOX_ENV=demo`, `uv run glassbox staff demo` creates two officers, an auditor and an administrator with a public password. The service refuses them outside the demo.
+
 To check that nobody rewrote the audit log, and to print its latest number and hash:
 
 ```bash
@@ -318,7 +327,7 @@ The limits of this dataset shape what the project can claim:
 - "Designed around the AI Act" is not a claim of legal compliance. The high-risk duties for creditworthiness assessment apply from 2 December 2027. The [regulatory mapping](docs/PROJECT_SPEC.md#14-regulatory-mapping) is an engineering exercise, not legal advice.
 - Removing gender and age from the inputs does not remove bias, because other features can carry the same signal. That is why the fairness audit is required.
 - CI does not audit the model trained on real data, because it does not download that data. It proves on invented customers that the gate lets a fair model pass and stops a biased one. It also checks that [docs/fairness.json](docs/fairness.json) belongs to the published model, was not edited and draws the right conclusions from its numbers. That the numbers were measured honestly, on the maintainer's machine, is something it has to trust.
-- Sign-in will be built for the demo. A real deployment would use the organisation's single sign-on.
+- The staff sign-in was built for the demo. A real deployment would use the organisation's single sign-on. There is no limit on attempts yet; it arrives with M8.
 
 ## Documentation
 

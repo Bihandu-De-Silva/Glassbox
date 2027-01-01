@@ -142,6 +142,21 @@ class ExplanationRow(Base):
     created_at: Mapped[datetime] = mapped_column(UtcDateTime)
 
 
+class UserRow(Base):
+    """A staff account. An applicant has none: the reference and the access code are enough."""
+
+    __tablename__ = "users"
+    __table_args__ = (CheckConstraint("role IN ('officer', 'auditor', 'admin')", name="staff"),)
+
+    username: Mapped[str] = mapped_column(String(32), primary_key=True)
+    role: Mapped[str] = mapped_column(String(32))
+    password_hash: Mapped[str] = mapped_column(String(255))
+    disabled: Mapped[bool]
+    demo: Mapped[bool]
+    token_version: Mapped[int]
+    created_at: Mapped[datetime] = mapped_column(UtcDateTime)
+
+
 class AuditEventRow(Base):
     """One link of the audit chain. The database refuses to change or delete it."""
 

@@ -30,8 +30,10 @@ from glassbox.domain.fairness import (
     GroupMetric,
     Interval,
 )
+from glassbox.domain.staff import STAFF_ROLES, Role, StaffAccount, Username
 
 __all__ = [
+    "STAFF_ROLES",
     "AccountHistory",
     "Application",
     "Attribute",
@@ -58,6 +60,9 @@ __all__ = [
     "PaymentIncrease",
     "Reason",
     "ReasonCode",
+    "Role",
     "Score",
     "ScoreFlag",
+    "StaffAccount",
+    "Username",
 ]

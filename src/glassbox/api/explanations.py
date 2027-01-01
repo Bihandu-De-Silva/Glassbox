@@ -12,7 +12,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from glassbox.api.auth import Applicant, CurrentReader
+from glassbox.api.permissions import Applicant, CurrentReader
 from glassbox.api.problems import Problem, ProblemError
 from glassbox.api.service import CurrentService, Service
 from glassbox.api.status import PublicStatus, public_status
@@ -113,6 +113,7 @@ class StaffExplanation(BaseModel):
     response_model_exclude_none=True,
     responses={
         401: {"model": Problem, "description": "The token is missing, wrong or expired"},
+        403: {"model": Problem, "description": "The token is for another kind of work"},
         404: {"model": Problem, "description": "The token does not open such a decision"},
         409: {"model": Problem, "description": "A person still has to decide"},
         422: {"model": Problem, "description": "The id or the language is not a valid one"},

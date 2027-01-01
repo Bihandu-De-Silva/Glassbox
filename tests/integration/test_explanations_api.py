@@ -7,16 +7,25 @@ from typing import Any
 from uuid import UUID, uuid4
 
 import pytest
-from api_helpers import ACCOUNTS, AUDIT_KEY, HIGH_RISK, LOW_RISK, assert_problem, submit
+from api_helpers import (
+    ACCOUNTS,
+    AUDIT_KEY,
+    HIGH_RISK,
+    LOW_RISK,
+    assert_problem,
+    bearer,
+    staff_token,
+    submit,
+)
 from fastapi.testclient import TestClient
 from httpx2 import Response
 from pydantic import SecretStr
 from sqlalchemy import Engine, text
 from sqlalchemy.orm import Session
 
-from glassbox.api.auth import Role, create_token
+from glassbox.api.tokens import create_token
 from glassbox.audit import verify
-from glassbox.domain import Decision, ReasonCode
+from glassbox.domain import Decision, ReasonCode, Role
 from glassbox.explain import case
 from glassbox.store import SqlAuditLog, get_decision, get_explanation
 
@@ -37,8 +46,8 @@ def _database_exists(engine: Engine) -> None:
     """Create the tables for every test here."""
 
 
-def token(subject: str, role: Role = Role.APPLICANT) -> str:
-    return create_token(SECRET, subject, datetime.now(UTC), role)
+def token(subject: str) -> str:
+    return create_token(SECRET, subject, datetime.now(UTC))
 
 
 def explain(client: TestClient, decision_id: object, token: str, lang: str = "en") -> Response:
@@ -184,12 +193,12 @@ def test_another_applicant_learns_nothing(
     assert foreign.text == unknown.text
 
 
-@pytest.mark.parametrize("role", [Role.ADMIN, "root", ""])
-def test_other_roles_are_refused(client: TestClient, declined: Decision, role: Any) -> None:
-    if not isinstance(role, Role):
-        role = type("Other", (), {"value": role})()
+def test_an_administrator_sees_no_case(
+    client: TestClient, engine: Engine, declined: Decision
+) -> None:
+    answer = explain(client, declined.id, staff_token(engine, Role.ADMIN))
 
-    assert_problem(explain(client, declined.id, token("x", role)), 401, "not_signed_in")
+    assert_problem(answer, 403, "not_permitted")
 
 
 def test_no_token_and_an_expired_one_are_refused(client: TestClient, declined: Decision) -> None:
@@ -207,13 +216,13 @@ def test_a_wrong_id_or_language_is_refused(
 
 
 def test_a_staff_token_opens_no_endpoint_of_the_applicant(
-    client: TestClient, declined: Decision
+    client: TestClient, engine: Engine, declined: Decision
 ) -> None:
-    headers = {"Authorization": f"Bearer {token(declined.reference, Role.OFFICER)}"}
+    headers = bearer(staff_token(engine))
 
     answer = client.get(f"/v1/applications/{declined.reference}", headers=headers)
 
-    assert_problem(answer, 401, "not_signed_in")
+    assert_problem(answer, 403, "not_permitted")
 
 
 # What the staff sees
@@ -225,7 +234,7 @@ def test_staff_sees_the_details_before_the_decision_is_final(
 ) -> None:
     decision = apply(client, engine, HIGH_RISK)
 
-    answer = explain(client, decision.id, token("somebody", role)).json()
+    answer = explain(client, decision.id, staff_token(engine, role)).json()
 
     assert answer.keys() == {
         "reference",
@@ -302,7 +311,7 @@ def test_erasing_an_application_erases_its_explanation(
         connection.execute(text("DELETE FROM applications"))
         assert connection.scalar(text("SELECT count(*) FROM explanations")) == 0
 
-    answer = explain(client, declined.id, token("somebody", Role.AUDITOR))
+    answer = explain(client, declined.id, staff_token(engine, Role.AUDITOR))
 
     assert_problem(answer, 404, "explanation_not_kept")
     assert events(engine) == ["decision_recorded", "explanation_recorded"]

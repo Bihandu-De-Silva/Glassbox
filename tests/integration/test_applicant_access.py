@@ -18,7 +18,7 @@ from pydantic import SecretStr
 from sqlalchemy import Engine, text
 
 from glassbox.api import access, create_app
-from glassbox.api.auth import LIFETIME, create_token
+from glassbox.api.tokens import LIFETIME, create_token
 from glassbox.domain import CaseState
 
 UNKNOWN = "GBX-ZZZZ-ZZZZ"
@@ -249,7 +249,13 @@ def forge(
 
     def make(reference: str) -> str:
         now = datetime.now(UTC)
-        claims = {"sub": reference, "role": "applicant", "iat": now, "exp": now + LIFETIME}
+        claims = {
+            "sub": reference,
+            "role": "applicant",
+            "ver": 1,
+            "iat": now,
+            "exp": now + LIFETIME,
+        }
         claims |= changes or {}
         claims.pop(without, None)
         return jwt.encode(claims, key, algorithm=algorithm)
