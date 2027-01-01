@@ -2,6 +2,7 @@
 
 from glassbox.config.accounts import SampleAccounts, load_sample_accounts
 from glassbox.config.data import DataSettings, DataSource, SplitSettings, load_data_settings
+from glassbox.config.fairness import FairnessLimits, load_fairness_limits
 from glassbox.config.features import Feature, FeatureRegistry, load_feature_registry
 from glassbox.config.files import ConfigError, parse_yaml
 from glassbox.config.model import GateLimits, ModelSettings, load_model_settings
@@ -14,6 +15,7 @@ __all__ = [
     "DataSettings",
     "DataSource",
     "Environment",
+    "FairnessLimits",
     "Feature",
     "FeatureRegistry",
     "GateLimits",
@@ -26,6 +28,7 @@ __all__ = [
     "ServiceSettings",
     "SplitSettings",
     "load_data_settings",
+    "load_fairness_limits",
     "load_feature_registry",
     "load_model_settings",
     "load_policy_assumptions",

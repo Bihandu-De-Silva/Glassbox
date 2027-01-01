@@ -12,6 +12,7 @@ import typer
 from glassbox.audit import Anchor, Verification, verify
 from glassbox.config import (
     load_data_settings,
+    load_fairness_limits,
     load_feature_registry,
     load_model_settings,
     load_policy_assumptions,
@@ -277,6 +278,14 @@ def promote(
     rationale: Annotated[
         str | None, typer.Option(help="Why this model may run. Asked for when left out.")
     ] = None,
+    acknowledge: Annotated[
+        str | None,
+        typer.Option(help="What to say about the warnings, if there are any. Asked for as well."),
+    ] = None,
+    active: Annotated[
+        str | None,
+        typer.Option(help="Name of the bundle in use, needed when --out holds several."),
+    ] = None,
     configs: Annotated[
         Path, typer.Option(file_okay=False, help="Folder with the configuration files.")
     ] = Path("configs"),
@@ -285,14 +294,25 @@ def promote(
         Path, typer.Option(file_okay=False, help="Folder that receives the finished bundle.")
     ] = Path("bundles"),
 ) -> None:
-    """Check every gate, ask for a reason and write the bundle that the service may use."""
+    """Check every gate, ask for a reason and write the bundle that the service may use.
+
+    This opens the vault with gender and age, to measure how the model treats groups.
+    """
+    from glassbox.fairness.audit import judge_model
     from glassbox.modeling.dataset import load_dataset
     from glassbox.modeling.tracking import run_tags
-    from glassbox.promotion import describe_gates, promote
+    from glassbox.pipeline import MEASURED_ON
+    from glassbox.promotion import describe_gates, find_active, promote
 
     def ask(gates: "Sequence[Gate]") -> str:
         typer.echo(describe_gates(gates))
         return typer.prompt("Why may this model run?") if rationale is None else rationale
+
+    def answer(warnings: Sequence[str]) -> str:
+        typer.echo("The fairness gate has warnings. These gaps may be larger than allowed:")
+        for warning in warnings:
+            typer.echo(f"  {warning}")
+        return typer.prompt("What do you say to them?") if acknowledge is None else acknowledge
 
     try:
         tags = run_tags(run_id)
@@ -300,11 +320,31 @@ def promote(
             raise ValueError(f"{run_id}: a {tags['role']} is never promoted, only a candidate")
         registry = load_feature_registry(configs / "features.yaml")
         source = load_data_settings(configs / "data.yaml").source(tags["source"])
-        limits = load_model_settings(configs / "model.yaml").gates
+        settings = load_model_settings(configs / "model.yaml")
+        limits = load_fairness_limits(configs / "fairness.yaml")
+        in_use = find_active(out, active, tags["source"])
         texts = load_reason_texts(configs.parent / "locales" / "reason_codes.yaml")
         typer.echo("Checking every gate. The explanations of 500 cases take about a minute.")
         dataset = load_dataset(source.folder, registry)
-        bundle = promote(runs / run_id, dataset, out, limits, ask, texts=texts)
+        bundle = promote(
+            runs / run_id,
+            dataset,
+            out,
+            settings.gates,
+            ask,
+            audit=lambda finished: judge_model(
+                finished,
+                dataset,
+                source.folder / "vault",
+                limits,
+                in_use,
+                source=tags["source"],
+                part=MEASURED_ON,
+                seed=settings.seed,
+            ),
+            acknowledge=answer,
+            texts=texts,
+        )
     except OSError as error:
         typer.echo(f"{error.filename}: cannot be read or written ({error.strerror})", err=True)
         raise typer.Exit(1) from None

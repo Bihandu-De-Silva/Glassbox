@@ -20,11 +20,12 @@ import httpx2
 from alembic import command
 from alembic.config import Config
 
-from glassbox.config import load_data_settings, load_reason_texts
-from glassbox.config.data import DataSettings, DataSource
+from glassbox.config import load_data_settings, load_fairness_limits, load_reason_texts
+from glassbox.config.data import DataSettings, DataSource, Split
 from glassbox.data.prepare import prepare as prepare_data
 from glassbox.data.synthetic import generate_customers, write_customers
-from glassbox.pipeline import read_configuration, train_candidate, write_candidate
+from glassbox.fairness.audit import judge_model
+from glassbox.pipeline import MEASURED_ON, read_configuration, train_candidate, write_candidate
 from glassbox.promotion import promote
 
 # Everything is started from the root of the repository, like the other commands.
@@ -32,7 +33,15 @@ CONFIGS = Path("configs")
 LOCALES = Path("locales")
 PAGE = Path("src/glassbox/ui/app.py")
 HOST = "127.0.0.1"
-ROWS = 5_000
+ROWS = 60_000
+# A model learns enough from few customers. Comparing groups needs many, and these cost nothing.
+SHARES: dict[Split, float] = {
+    "train": 0.1,
+    "valid": 0.05,
+    "calib": 0.25,
+    "policy": 0.55,
+    "test": 0.05,
+}
 EXPLAINED = 30  # Explanations to check. A real promotion checks 500, which takes a minute.
 REASON = "Written by the demo. The model saw invented customers only."
 SECONDS_TO_START = 120  # The first start on a slow disk compiles hundreds of modules.
@@ -113,7 +122,7 @@ def _train(folder: Path, bundles: Path) -> None:
     write_customers(generate_customers(ROWS, seed=0), file)
     # The same steps as with real data, in the folder of the demo
     source = DataSource(file=file, folder=folder, how_to_get="The demo creates it")
-    splits = load_data_settings(CONFIGS / "data.yaml").splits
+    splits = load_data_settings(CONFIGS / "data.yaml").splits.model_copy(update={"shares": SHARES})
     prepare_data(DataSettings(sources={"demo": source}, splits=splits), "demo")
     candidate = train_candidate("synthetic", folder, read_configuration(CONFIGS))
     # Moved into place only when it is complete, so an interrupted first start can be repeated.
@@ -121,8 +130,27 @@ def _train(folder: Path, bundles: Path) -> None:
         run, out = Path(unfinished) / "run", Path(unfinished) / "bundles"
         write_candidate(candidate, run)
         texts = load_reason_texts(LOCALES / "reason_codes.yaml")
-        limits = candidate.configuration.model.gates
-        promote(run, candidate.data, out, limits, lambda _: REASON, texts=texts, cases=EXPLAINED)
+        limits = load_fairness_limits(CONFIGS / "fairness.yaml")
+        model = candidate.configuration.model
+        promote(
+            run,
+            candidate.data,
+            out,
+            model.gates,
+            lambda _: REASON,
+            audit=lambda bundle: judge_model(
+                bundle,
+                candidate.data,
+                folder / "vault",
+                limits,
+                source="synthetic",
+                part=MEASURED_ON,
+                seed=model.seed,
+            ),
+            acknowledge=lambda _: REASON,
+            texts=texts,
+            cases=EXPLAINED,
+        )
         out.rename(bundles)
 
 

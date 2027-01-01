@@ -205,7 +205,7 @@ def test_promotion_asks_for_a_reason_and_refuses_everything_but_candidates(
     assert "needs a reason" in run(*command, "--rationale", " ", code=1)
     assert not (workplace / "bundles").exists() or not any((workplace / "bundles").iterdir())
 
-    answer = CliRunner().invoke(app, command, input="Good enough for the demo\n")
+    answer = CliRunner().invoke(app, command, input="Good enough for the demo\nFew people\n")
 
     assert answer.exit_code == 0, answer.output
     for line in ("performance", "calibration", "replay", "fairness", "explanations"):
@@ -214,3 +214,5 @@ def test_promotion_asks_for_a_reason_and_refuses_everything_but_candidates(
     promotion = load_bundle(bundle).manifest.promotion
     assert promotion is not None
     assert promotion.rationale == "Good enough for the demo"
+    assert promotion.warnings
+    assert promotion.acknowledgement == "Few people"

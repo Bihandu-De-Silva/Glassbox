@@ -9,18 +9,36 @@ from typing import Any
 
 import pytest
 from fastapi.testclient import TestClient
-from training import EXPLAINED, REASON_TEXTS, promote_candidate, small_candidate
+from training import (
+    EXPLAINED,
+    REASON_TEXTS,
+    example_report,
+    promote_candidate,
+    small_candidate,
+)
 
 from glassbox import promotion
 from glassbox.api import create_app
-from glassbox.domain import Explanation
+from glassbox.domain import Explanation, FairnessReport, GateResult
 from glassbox.explain import checks
-from glassbox.modeling.bundle import BundleError, Gate, GateResult, load_bundle
+from glassbox.modeling.bundle import Bundle, BundleError, Gate, load_bundle
 from glassbox.pipeline import Candidate, write_candidate
-from glassbox.promotion import REPLAY_FILE, PromotionError, promote
+from glassbox.promotion import (
+    REJECTED_FILE,
+    REPLAY_FILE,
+    PromotionError,
+    find_active,
+    promote,
+)
 
 # Everything as in a real promotion, with fewer explanations to check
-quick_promote = partial(promote, texts=REASON_TEXTS, cases=EXPLAINED)
+quick_promote = partial(
+    promote,
+    audit=example_report,
+    acknowledge=lambda _: "I have seen it",
+    texts=REASON_TEXTS,
+    cases=EXPLAINED,
+)
 
 type Change = Callable[[dict[str, Any]], object]
 
@@ -63,8 +81,11 @@ def test_a_promoted_bundle_carries_the_reason_and_every_gate(tmp_path: Path) -> 
         "calibration": GateResult.PASSED,
         "replay": GateResult.PASSED,
         "explanations": GateResult.PASSED,
-        "fairness": GateResult.NOT_EVALUATED,
+        "fairness": GateResult.WARNING,
     }
+    assert found.warnings
+    assert found.acknowledgement == "I have seen it"
+    assert load_bundle(bundle).fairness == example_report(load_bundle(bundle))
     assert found.explanation_checks["cases"] == EXPLAINED
     assert found.explanation_checks["failed"] == 0
     assert found.demo_only
@@ -140,6 +161,79 @@ def test_a_sample_without_every_lane_is_not_enough(
 
     with pytest.raises(PromotionError, match="no case from decline_proposed"):
         promote_with(tmp_path)
+
+
+def with_first_check(result: GateResult) -> Callable[[Bundle], FairnessReport]:
+    """The example, with another result for its first check."""
+
+    def audit(bundle: Bundle) -> FairnessReport:
+        report = example_report(bundle)
+        first = report.checks[0].model_copy(update={"result": result})
+        return report.model_copy(update={"checks": (first, *report.checks[1:])})
+
+    return audit
+
+
+def promote_audited(folder: Path, audit: Callable[[Bundle], FairnessReport], said: str) -> Path:
+    candidate = small_candidate()
+    write_candidate(candidate, folder / "run")
+    limits = candidate.configuration.model.gates
+    acknowledge: Callable[[Sequence[str]], str] = lambda _: said  # noqa: E731
+    return quick_promote(
+        folder / "run",
+        candidate.data,
+        folder / "out",
+        limits,
+        reason,
+        audit=audit,
+        acknowledge=acknowledge,
+    )
+
+
+def test_an_unfair_model_is_refused_and_the_reason_is_kept(tmp_path: Path) -> None:
+    with pytest.raises(PromotionError, match="because of: fairness") as error:
+        promote_audited(tmp_path, with_first_check(GateResult.FAILED), "it is fine")
+
+    assert "equal_opportunity, " in str(error.value)  # The metric and its groups
+    assert " against " in str(error.value)
+    assert written(tmp_path) == []
+    kept = json.loads((tmp_path / "run" / REJECTED_FILE).read_bytes())
+    assert FairnessReport.model_validate(kept["fairness"]).result is GateResult.FAILED
+    assert {gate["name"]: gate["result"] for gate in kept["gates"]}["fairness"] == "failed"
+
+
+def test_a_warning_needs_a_written_answer(tmp_path: Path) -> None:
+    with pytest.raises(PromotionError, match="every warning needs an answer"):
+        promote_audited(tmp_path, example_report, "  ")
+
+    assert written(tmp_path) == []
+
+
+def test_groups_that_cannot_be_compared_leave_a_bundle_for_the_demo_only(tmp_path: Path) -> None:
+    bundle = promote_audited(tmp_path, with_first_check(GateResult.NOT_EVALUATED), "seen")
+
+    promotion = load_bundle(bundle).manifest.promotion
+    assert promotion is not None
+    assert promotion.gates[-1].result is GateResult.NOT_EVALUATED
+    assert promotion.demo_only
+
+
+def test_the_active_model_is_found_or_has_to_be_named(tmp_path: Path) -> None:
+    out = tmp_path / "bundles"
+    assert find_active(out, None, "synthetic") is None
+    first = promote_candidate(small_candidate(), tmp_path)
+
+    found = find_active(out, None, "synthetic")
+    assert found is not None
+    assert found.manifest.bundle_id == first.name
+    with pytest.raises(PromotionError, match="no promoted model for real customers"):
+        find_active(out, None, "real")
+    with pytest.raises(PromotionError, match="no bundle with the name other"):
+        find_active(out, "other", "synthetic")
+    (out / "another").mkdir()
+    with pytest.raises(PromotionError, match="Name the active one"):
+        find_active(out, None, "synthetic")
+    assert find_active(out, first.name, "synthetic") is not None
 
 
 def test_an_empty_reason_is_refused(tmp_path: Path) -> None:

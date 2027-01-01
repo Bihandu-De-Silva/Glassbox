@@ -2,7 +2,7 @@
 
 ## Files
 
-YAML files read through `glassbox.config`. Each arrives with the milestone that needs it. So far there are `data.yaml`, `features.yaml`, `model.yaml`, `policy.yaml`, `sample_accounts.yaml` and `service.yaml`.
+YAML files read through `glassbox.config`. Each arrives with the milestone that needs it. So far there are `data.yaml`, `fairness.yaml`, `features.yaml`, `model.yaml`, `policy.yaml`, `sample_accounts.yaml` and `service.yaml`.
 
 | File | Content | From |
 |---|---|---|
@@ -12,7 +12,7 @@ YAML files read through `glassbox.config`. Each arrives with the milestone that 
 | `service.yaml` | Defaults for the values that differ between machines | M1 |
 | `data.yaml` | Raw files, their hash and the folders made from them | M2 |
 | `sample_accounts.yaml` | Invented accounts with six months of history, which an application can name | M3 |
-| `fairness.yaml` | Limits of the promotion gate | M5 |
+| `fairness.yaml` | Limits that a model must keep for every group to be promoted | M5 |
 | `letters.yaml` | Writer, prompt version and limits | M7 |
 
 A missing file, an unknown key or a wrong value stops the program with a message that names the file and the key.

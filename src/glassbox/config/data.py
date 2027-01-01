@@ -9,6 +9,7 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 from glassbox.config.files import load_yaml
 
 Share = Annotated[float, Field(gt=0, lt=1)]
+type Split = Literal["train", "valid", "calib", "policy", "test"]
 
 
 class _Entry(BaseModel):
@@ -29,7 +30,7 @@ class SplitSettings(_Entry):
     """The five splits. Each name stands for one use, so none can be added or left out."""
 
     seed: int = Field(ge=0)
-    shares: dict[Literal["train", "valid", "calib", "policy", "test"], Share]
+    shares: dict[Split, Share]
 
     @model_validator(mode="after")
     def _shares_cover_every_row(self) -> Self:

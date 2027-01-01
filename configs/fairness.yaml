@@ -1,0 +1,7 @@
+# Limits of the fairness gate: spec section 9.4. They are targets of this project, not legal ones.
+# A model that exceeds one of the first three is not promoted, and the point estimate decides. If
+# only the 95% interval reaches beyond a limit, somebody has to acknowledge the warning in writing.
+equal_opportunity_difference_max: 0.05 # Approval among people who repaid, between any two groups
+calibration_gap_max: 0.02 # Average prediction minus the share that defaulted, for each group
+max_regression_vs_active: 0.01 # How much larger the first gap may be than that of the active model
+approval_ratio_warn_below: 0.80 # A US rule of thumb and not a legal threshold in the EU. Warns only

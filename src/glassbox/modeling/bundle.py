@@ -11,19 +11,19 @@ from collections.abc import Callable, Iterator, Mapping
 from contextlib import contextmanager
 from dataclasses import dataclass
 from datetime import datetime
-from enum import StrEnum
 from pathlib import Path
 from tempfile import TemporaryDirectory
-from typing import Annotated, Any
+from typing import Annotated, Any, Self
 
 import lightgbm as lgb
 import numpy as np
 import numpy.typing as npt
 import pandas as pd
 import yaml
-from pydantic import AwareDatetime, BaseModel, ConfigDict, Field
+from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, model_validator
 
 from glassbox.config import FeatureRegistry, PolicySettings, parse_yaml
+from glassbox.domain import FairnessReport, GateResult
 from glassbox.features import Limits, build_features, winsorise
 from glassbox.modeling.reference import Flags, TrainingReference, flag_unusual
 
@@ -37,6 +37,7 @@ CONTENT = (
     "policy.yaml",
     "reference_stats.json",
 )
+FAIRNESS = "fairness.json"  # Only a promoted bundle has it, because the promotion measures it.
 
 Sha256 = Annotated[str, Field(pattern=r"^[0-9a-f]{64}$")]
 
@@ -75,12 +76,6 @@ class Provenance(_Entry):
     versions: dict[str, str]
 
 
-class GateResult(StrEnum):
-    PASSED = "passed"
-    FAILED = "failed"
-    NOT_EVALUATED = "not evaluated"
-
-
 class Gate(_Entry):
     """One check that a candidate has to pass."""
 
@@ -98,13 +93,26 @@ class Promotion(_Entry):
     gates: tuple[Gate, ...] = Field(min_length=1)
     source: str  # Real or invented customers
     explanation_checks: dict[str, int]  # How many explanations were checked, and what was wrong
+    warnings: tuple[str, ...] = ()
+    acknowledgement: str | None = None  # What somebody wrote about the warnings
     demo_only: bool
+
+    @model_validator(mode="after")
+    def _warnings_are_acknowledged(self) -> Self:
+        if self.warnings and not (self.acknowledgement or "").strip():
+            raise ValueError("a warning needs a written acknowledgement")
+        return self
 
 
 class Manifest(Provenance):
     bundle_id: str = Field(min_length=1)
     promotion: Promotion | None = None  # A candidate has none, and the service refuses it.
     files: dict[str, Sha256]
+
+    @property
+    def content(self) -> tuple[str, ...]:
+        """The files that have to be there besides the manifest."""
+        return CONTENT if self.promotion is None else (*CONTENT, FAIRNESS)
 
 
 @dataclass(frozen=True)
@@ -131,6 +139,7 @@ class Bundle:
     model: CreditModel
     policy: PolicySettings
     reference: TrainingReference
+    fairness: FairnessReport | None  # Missing in a candidate
 
     def score(self, raw: pd.DataFrame) -> tuple[npt.NDArray[np.float64], list[Flags]]:
         """Return the probability and the flags of each raw row. The service calls nothing else."""
@@ -173,7 +182,9 @@ def write_bundle(
     return out / manifest.bundle_id
 
 
-def finish_bundle(candidate: Path, out: Path, judge: Callable[[Bundle], Promotion]) -> Path:
+def finish_bundle(
+    candidate: Path, out: Path, judge: Callable[[Bundle], tuple[Promotion, FairnessReport]]
+) -> Path:
     """Copy a candidate into `out` with its promotion, which `judge` decides from the copy.
 
     The copy gets its name only when it is complete, so an interruption leaves no half of one.
@@ -183,8 +194,11 @@ def finish_bundle(candidate: Path, out: Path, judge: Callable[[Bundle], Promotio
         raise BundleError(f"{candidate}: promoted already")
     with _unfinished(out, manifest.bundle_id) as staged:
         _write(staged, content, manifest)
-        promotion = judge(load_bundle(staged))
-        _write(staged, {}, manifest.model_copy(update={"promotion": promotion}))
+        promotion, fairness = judge(load_bundle(staged))
+        added = {FAIRNESS: _json(fairness.model_dump(mode="json"))}
+        files = manifest.files | {FAIRNESS: _sha256(added[FAIRNESS])}
+        finished = manifest.model_copy(update={"promotion": promotion, "files": files})
+        _write(staged, added, finished)
         load_bundle(staged)
     return out / manifest.bundle_id
 
@@ -226,8 +240,13 @@ def load_bundle(folder: Path) -> Bundle:
         raise BundleError(
             f"{folder}: reference_stats.json and features.yaml list different features"
         )
+    fairness = None
+    if manifest.promotion is not None:
+        fairness = FairnessReport.model_validate_json(content[FAIRNESS])
+        if fairness.measurement.model_sha256 != manifest.files["model.txt"]:
+            raise BundleError(f"{folder / FAIRNESS}: was measured with another model")
     model = CreditModel(booster, calibrator, registry, limits)
-    return Bundle(manifest, model, policy, reference)
+    return Bundle(manifest, model, policy, reference, fairness)
 
 
 def require_usable(bundle: Bundle, *, demo: bool) -> None:
@@ -246,26 +265,31 @@ def require_usable(bundle: Bundle, *, demo: bool) -> None:
 def _read_verified(folder: Path) -> tuple[Manifest, dict[str, bytes]]:
     if not folder.is_dir():
         raise BundleError(f"{folder}: no bundle folder")
-    expected = {*CONTENT, MANIFEST}
     present = {path.name for path in folder.iterdir()}
+    if MANIFEST not in present:
+        raise BundleError(f"{folder}: missing {MANIFEST}")
+    _require_file(folder / MANIFEST)
+    manifest = _parse_manifest((folder / MANIFEST).read_bytes(), folder / MANIFEST)
+    expected = {*manifest.content, MANIFEST}
     if missing := sorted(expected - present):
         raise BundleError(f"{folder}: missing {', '.join(missing)}")
     if extra := sorted(present - expected):
         raise BundleError(f"{folder}: unexpected {', '.join(extra)}")
     for name in sorted(expected):
-        path = folder / name
-        # A link could point out of the folder.
-        if path.is_symlink() or not path.is_file():
-            raise BundleError(f"{path}: not a regular file")
-
-    manifest = _parse_manifest((folder / MANIFEST).read_bytes(), folder / MANIFEST)
-    if wrong := sorted(manifest.files.keys() ^ set(CONTENT)):
+        _require_file(folder / name)
+    if wrong := sorted(manifest.files.keys() ^ set(manifest.content)):
         raise BundleError(f"{folder / MANIFEST}: wrong file list ({', '.join(wrong)})")
-    content = {name: (folder / name).read_bytes() for name in CONTENT}
+    content = {name: (folder / name).read_bytes() for name in manifest.content}
     for name, data in content.items():
         if _sha256(data) != manifest.files[name]:
             raise BundleError(f"{folder / name}: does not match its hash in the manifest")
     return manifest, content
+
+
+def _require_file(path: Path) -> None:
+    # A link could point out of the folder.
+    if path.is_symlink() or not path.is_file():
+        raise BundleError(f"{path}: not a regular file")
 
 
 def _parse_manifest(data: bytes, path: Path) -> Manifest:

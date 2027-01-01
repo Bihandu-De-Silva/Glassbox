@@ -78,7 +78,7 @@ When something fails, it fails **towards a person, never towards an automatic ou
 | Synthetic card customers from the command line | ✅ Works |
 | `make data`: check, clean, put gender and age aside, and split | ✅ Works on the real file |
 | Calibrated model on real data, with a [model card](docs/model_card.md) and the price of restraint | ✅ Works; one target is missed, and the card says which |
-| `glassbox model promote`, which checks the gates and writes the only bundles the service accepts | ✅ Works, for demo use only until the fairness gate exists |
+| `glassbox model promote`, which checks the gates and writes the only bundles the service accepts | ✅ Works |
 | Policy that can approve or propose a decline, but never decline | ✅ Works, with thresholds derived from stated assumptions |
 | Database that refuses a decline without a reviewer and a change to an audit event | ✅ Works |
 | Audit chain that names the first entry somebody changed, removed, inserted or reordered | ✅ Works |
@@ -208,7 +208,7 @@ uv run glassbox model promote <run id>
 
 `make train` and this command on the real data gave the numbers in the [model card](docs/model_card.md). `glassbox model benchmark` and `glassbox model report` update them after a change.
 
-`promote` checks 500 explanations, which takes about a minute, prints every gate, asks why the model may run and writes a bundle to `bundles/`. Git ignores both folders. Until the fairness gate arrives with M5, every bundle is for demo use only.
+`promote` checks 500 explanations, which takes about a minute, prints every gate, asks why the model may run and writes a bundle to `bundles/`. Git ignores both folders. The fairness gate is one of them: it measures men and women, three age groups and both together against the limits in `configs/fairness.yaml`. When a gate fails, there is no bundle, and `rejected.json` beside the candidate says why. A model trained on invented customers is always for demo use only.
 
 To measure what the rules of the project cost, name the bundle. This trains three models that must not be used, and opens the vault with gender and age:
 

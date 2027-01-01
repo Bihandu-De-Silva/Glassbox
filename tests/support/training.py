@@ -4,17 +4,23 @@ from functools import cache
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
+import numpy as np
 import pandas as pd
 
 from glassbox.config import (
     ModelSettings,
     load_data_settings,
+    load_fairness_limits,
     load_model_settings,
     load_reason_texts,
 )
 from glassbox.config.data import DataSettings, DataSource
 from glassbox.data.prepare import prepare
 from glassbox.data.synthetic import generate_customers, write_customers
+from glassbox.domain import FairnessReport, Lane
+from glassbox.fairness.gate import judge
+from glassbox.fairness.groups import name_groups
+from glassbox.fairness.metrics import Origin, Predictions, measure_groups
 from glassbox.modeling.bundle import Bundle, load_bundle
 from glassbox.modeling.dataset import Dataset, load_dataset
 from glassbox.pipeline import (
@@ -32,6 +38,28 @@ REASON_TEXTS = load_reason_texts(ROOT / "locales/reason_codes.yaml")
 EXPLAINED = 6  # One explanation takes about 0.15 seconds to check.
 
 
+def example_report(bundle: Bundle) -> FairnessReport:
+    """What the fairness gate says about this model, with made-up customers in every group.
+
+    The customers of the small model are too few to compare. Here one group is too small, and the
+    intervals of the others reach beyond the limits, so that every page has all of it to show.
+    """
+    rows = 24_000
+    rng = np.random.default_rng(3)
+    sex, age = rng.integers(1, 3, rows), rng.integers(21, 75, rows)
+    # Hardly any men of 45 and over
+    keep = (sex == 2) | (age < 45) | (rng.random(rows) < 0.03)
+    probability = rng.beta(1.2, 4.2, rows)
+    target = (rng.random(rows) < probability).astype("int64")
+    lanes = [Lane.AUTO_APPROVE if p < 0.16 else Lane.BORDERLINE for p in probability[keep]]
+    predictions = Predictions(target[keep], probability[keep], lanes, bundle.policy.break_even)
+    ages = pd.Series(age[keep])
+    groups = name_groups(pd.Series(sex[keep]), ages).assign(oldest=ages >= 60)
+    origin = Origin(bundle.manifest.files["model.txt"], "synthetic", "policy")
+    measured = measure_groups(predictions, groups, origin, seed=0)
+    return judge(measured, load_fairness_limits(CONFIGS / "fairness.yaml"))
+
+
 def promote_candidate(candidate: Candidate, folder: Path) -> Path:
     """Write the bundle that a service in demo mode may load."""
     write_candidate(candidate, folder / "run")
@@ -42,6 +70,8 @@ def promote_candidate(candidate: Candidate, folder: Path) -> Path:
         folder / "bundles",
         limits,
         lambda _: "a test",
+        audit=example_report,
+        acknowledge=lambda _: "seen by a test",
         texts=REASON_TEXTS,
         cases=EXPLAINED,
     )

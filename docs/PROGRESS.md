@@ -1,11 +1,12 @@
 # Progress
 
-**Milestone:** M5, Fairness. Next: M5-03, the gate.
+**Milestone:** M5, Fairness. Next: M5-04, the gate in CI.
 
 **Done in M5**
 
 - `glassbox data synth --bias-strength`, which plants a known disparity in invented customers without touching gender or age, and the test that the gate must pass
 - Group metrics by gender, by age and by both together: five metrics with 95% intervals, the largest difference of each, and the ratio of approval rates. Groups with fewer than 200 people or 50 defaults are named and not measured. The results agree with Fairlearn
+- The fairness gate: `glassbox model promote` compares the groups with the limits in `configs/fairness.yaml` and with the active model. A failure names the metric and the groups and leaves no bundle. A warning needs a written answer, which travels with the bundle
 
 **Done in M4**
 
@@ -68,11 +69,15 @@
 
 **Decisions since the last update**
 
+- **The real model does not pass the fairness gate.** Of the customers of `policy` who repaid, it would approve 66.5% of the men under 30 and 74.5% of the women from 30 to 44. This gap of 8.0 points (1.2 to 15.3) is above the limit of 5, and `valid` and `calib` show about the same. Its calibration also misses the limit for three groups. Gender alone (2.3 points) and age alone (4.7) stay below. The limits were not changed, so the model stays a candidate.
+- Each check is written in `fairness.json` with its limit and its groups. A refused candidate gets `rejected.json`, because an unfavourable result is a result too.
+- The demo trains on 6,000 of 60,000 invented customers. The others are for calibration and for comparing the groups: with 5,000 in total, no comparison was possible. The first start takes about 20 seconds longer.
+- A second model needs the first one for the regression check. With several bundles in the folder, `--active` names the one in use.
+- Bundles from before this change have no `fairness.json`. The service and the promotion refuse them, so delete them, and `data/demo/` as well.
 - **All 500 checked cases pass.** Among them, an alternative exists for 63% of the borderline cases and for 19% of the proposed declines.
 - The checks work the results out in another way than the code they check: they write each alternative into the raw columns by hand, and try the whole grid where the search found nothing.
 - The sample takes a third from each lane, so its shares say something about each lane and nothing about all applicants.
 - The demo checks 30 explanations and the tests fewer, because 500 take about a minute. The number is part of the gate and of the bundle.
-- Every bundle is still for demo use only. The fairness gate of M5 is the last one missing.
 - The tab "See the status" is now "My decision". It still asks for the reference and the access code each time, and keeps no token.
 - The page fetches the reasons in both languages at once, so that a switch needs no second sign-in.
 - After an approval the page shows no reasons, and while a person is looking it shows none either.
@@ -99,11 +104,10 @@
 - The model card shows results on `policy`. The `test` split stays closed until the release candidate, and the card says so.
 - `docs/model_metrics.json`, `docs/price_of_restraint.json` and `docs/reliability.svg` are committed. They hold aggregates only, as the licence of the data allows. After a change that affects the model, run `train`, `promote`, `benchmark` and `report` again. The report refuses numbers of two different models.
 - **The calibration gate allows for chance.** It passes at an error of at most 0.01, or when a perfectly calibrated model would show the same error in 5% of samples as large. With 3,000 rows that is 0.024. The owner decided this on 30 December 2026. In a small sample the gate therefore stops only gross errors.
-- Every bundle is for demo use only until M5, because the fairness gate is not evaluated yet. A bundle trained on invented customers stays that way for good. The service refuses such a bundle unless `GLASSBOX_ENV=demo`, and it refuses a candidate always.
+- A bundle trained on invented customers stays that way for good. The service refuses such a bundle unless `GLASSBOX_ENV=demo`, and it refuses a candidate always.
 - The bundle gets its name only when it is complete. The service ignores what an interruption leaves behind.
 - `runs/<run id>/` holds the candidate and the 100 decisions for the replay, which are named by the ID of a customer. Git ignores the folder, and it stays on the machine that holds the data.
 - A benchmark or a baseline is refused by its role in MLflow, and has no folder in `runs/` either.
-- The demo trains on 5,000 invented customers instead of 10,000. With 10,000 rows, 2 of 6 seeds missed the calibration gate, which is stricter in larger samples, and seed 0 was one of them. With 5,000 rows, none of 22 seeds missed it. The numbers of the demo model mean nothing beyond the demo.
 - Building the features of one customer takes about 17 ms instead of 23, because each raw column is converted once.
 - **The price of restraint is 0.011 ROC-AUC (0.002 to 0.020).** That is what a LightGBM with every column and no fixed directions gains on `policy`, with the same rows and the same search. Its profit is 0.0013 higher, with an interval from 0.0014 lower to 0.0038 higher, so a gain in profit is not shown.
 - The number does not say what gender or age alone are worth. The unrestricted model also sees marital status, education, the present limit and every raw amount, and follows no directions.
@@ -216,7 +220,6 @@
 - The manifest carries a hash of its own content, because no other file can vouch for it. Every byte of a bundle is therefore checked. Anybody who can write to the folder can still build a consistent bundle.
 - The loader refuses any extra file, also harmless ones that an operating system adds.
 - A bundle folder is named after the day and the commit, and is never replaced. To promote again on the same day and commit, use another `--out` or delete the folder. The manifest says when there were uncommitted changes.
-- No fairness file sits beside `metrics.json` yet. It arrives with M5.
 - Ruff refuses pickle and joblib in the code.
 - Typer is the command-line library (ADR-014).
 - The synthetic file has the 25 columns, the names and the quirks of the real one, so the same code reads both.

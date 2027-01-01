@@ -89,3 +89,57 @@ class GroupMeasurement(DomainModel):
 
     def comparison(self, attribute: Attribute) -> Comparison:
         return next(one for one in self.comparisons if one.attribute is attribute)
+
+
+class GateResult(StrEnum):
+    PASSED = "passed"
+    WARNING = "warning"  # Passed, but somebody has to acknowledge in writing what is uncertain.
+    FAILED = "failed"
+    NOT_EVALUATED = "not evaluated"
+
+
+class Check(StrEnum):
+    EQUAL_OPPORTUNITY = "equal_opportunity"
+    CALIBRATION = "calibration"
+    REGRESSION = "regression"
+    APPROVAL_RATIO = "approval_ratio"
+
+
+class FairnessCheck(DomainModel):
+    """One number held against its limit."""
+
+    check: Check
+    attribute: Attribute
+    groups: tuple[str, ...] = Field(description="The group, or the lowest and the highest one")
+    value: Interval | None = Field(description="Missing when too few groups are large enough")
+    limit: float
+    result: GateResult
+
+    def __str__(self) -> str:
+        if self.value is None:
+            return f"{self.attribute.value}: too few groups are large enough to compare"
+        found = f"{self.value.value:+.3f} ({self.value.low:+.3f} to {self.value.high:+.3f})"
+        return f"{self.check.value}, {' against '.join(self.groups)}: {found}"
+
+
+class FairnessReport(DomainModel):
+    """What was measured, the limits, and what each check says. `fairness.json` holds this."""
+
+    measurement: GroupMeasurement
+    active_model: str | None = Field(
+        description="The bundle it was compared with. Without one, only the fixed limits count"
+    )
+    limits: dict[str, float]
+    checks: tuple[FairnessCheck, ...] = Field(min_length=1)
+
+    @property
+    def result(self) -> GateResult:
+        """The worst result counts."""
+        found = {check.result for check in self.checks}
+        for result in (GateResult.FAILED, GateResult.NOT_EVALUATED, GateResult.WARNING):
+            if result in found:
+                return result
+        return GateResult.PASSED
+
+    def having(self, result: GateResult) -> tuple[FairnessCheck, ...]:
+        return tuple(check for check in self.checks if check.result is result)

@@ -433,7 +433,7 @@ bundles/2027-02-14_a1b2c3d/
   policy.yaml          Thresholds and their derivation
   reference_stats.json Ranges for out-of-distribution checks
   metrics.json         Performance with intervals
-  fairness.json        Group metrics (aggregates only)
+  fairness.json        Group metrics (aggregates only), the limits and the result of each check
   manifest.json        Git SHA, data hash, versions, SHA-256 of every file
 ```
 
@@ -441,9 +441,11 @@ bundles/2027-02-14_a1b2c3d/
 
 ### 6.5 Promotion
 
-`glassbox model promote <run_id>` creates a bundle only if all of these pass: performance floor, calibration, fairness gate (9.4), explanation checks (8.5) and replay of 100 sample decisions. It then asks for a typed rationale, which goes into the manifest. MLflow records experiments; the bundle is what runs.
+`glassbox model promote <run_id>` creates a bundle only if all of these pass: performance floor, calibration, fairness gate (9.4), explanation checks (8.5) and replay of 100 sample decisions. It then asks for a typed rationale, and for an answer to every fairness warning. Both go into the manifest. MLflow records experiments; the bundle is what runs.
 
-Training leaves a candidate in `runs/<run_id>/`, which the service refuses. A gate that is not evaluated yet, or a model trained on invented customers, makes a bundle "for demo use only", and the service then needs `GLASSBOX_ENV=demo`. The calibration gate passes at an error of at most 0.01, or if a perfectly calibrated model would show the error by chance in as many rows.
+Training leaves a candidate in `runs/<run_id>/`, which the service refuses. A fairness gate that could not compare any groups, or a model trained on invented customers, makes a bundle "for demo use only", and the service then needs `GLASSBOX_ENV=demo`. The calibration gate passes at an error of at most 0.01, or if a perfectly calibrated model would show the error by chance in as many rows.
+
+When a gate fails, no bundle is written. The results of all gates and the fairness report go to `rejected.json` beside the candidate, so that the reason for the refusal can be read and published.
 
 ---
 
@@ -627,14 +629,16 @@ Write down what was chosen, what it cost, and who might reasonably disagree.
 ### 9.4 The gate
 
 ```yaml
-# configs/fairness.yaml - targets, to be revised once with evidence in M5
+# configs/fairness.yaml
 equal_opportunity_difference_max: 0.05   # largest gap between groups
 calibration_gap_max: 0.02                # per group, absolute
 max_regression_vs_active: 0.01           # may not get clearly worse
 approval_ratio_warn_below: 0.80
 ```
 
-The gate fails on the point estimate. If the interval crosses the limit, it passes with a warning that must be acknowledged in the promotion rationale. **After M5, changing a limit requires an ADR,** so that thresholds are not loosened to make a model pass.
+The gate fails on the point estimate: a value equal to the limit still passes. If the interval crosses the limit, it passes with a warning that must be acknowledged in the promotion rationale. The primary metric is judged for gender, for age and for both together, and calibration for every group that is not suppressed. The ratio of approval rates only ever warns.
+
+The regression limit compares the new model with the active one on the same rows. The first model has no predecessor, so only the fixed limits apply. If so many groups are suppressed that a comparison is impossible, the gate is "not evaluated", and the bundle is for demo use only. **After M5, changing a limit requires an ADR,** so that thresholds are not loosened to make a model pass.
 
 ### 9.5 The gate in CI
 

@@ -4,6 +4,9 @@ from pathlib import Path
 
 import numpy as np
 
+from glassbox.config import FairnessLimits
+from glassbox.domain import FairnessReport
+from glassbox.fairness.gate import judge
 from glassbox.fairness.groups import open_groups
 from glassbox.fairness.metrics import Measured, Origin, Predictions, measure_groups
 from glassbox.modeling.bundle import Bundle
@@ -40,3 +43,31 @@ def audit_model(
     groups = open_groups(raw.index, vault, reason)
     origin = Origin(bundle.manifest.files["model.txt"], source, part)
     return measure_groups(predictions, groups, origin, seed=seed)
+
+
+def judge_model(
+    bundle: Bundle,
+    data: Dataset,
+    vault: Path,
+    limits: FairnessLimits,
+    active: Bundle | None = None,
+    *,
+    source: str,
+    part: str,
+    seed: int,
+) -> FairnessReport:
+    """Measure a model, and the active one on the same customers, and apply the limits."""
+    measured = audit_model(bundle, data, vault, source=source, part=part, seed=seed)
+    if active is None:
+        return judge(measured, limits)
+    # Its own registry may name other features, but it reads the same raw columns.
+    before = audit_model(
+        active,
+        data,
+        vault,
+        source=source,
+        part=part,
+        seed=seed,
+        break_even=bundle.policy.break_even,
+    )
+    return judge(measured, limits, before, active.manifest.bundle_id)
