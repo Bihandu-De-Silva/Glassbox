@@ -8,10 +8,31 @@ from typing import Any, Literal
 from urllib.parse import quote
 
 import httpx2
-from pydantic import BaseModel, Field, ValidationError
+from pydantic import BaseModel, Field, TypeAdapter, ValidationError
 
 # The service waits up to five seconds for its database.
 _TIMEOUT = httpx2.Timeout(20, connect=5)
+
+
+class Month(BaseModel):
+    bill: float
+    payment: float
+    months_late: float
+
+
+class History(BaseModel):
+    current_limit: float
+    months: list[Month]
+
+
+class Account(BaseModel):
+    """An invented account that an application can name."""
+
+    account_id: str
+    history: History
+
+
+_ACCOUNTS = TypeAdapter(list[Account])
 
 
 class Receipt(BaseModel):
@@ -51,7 +72,7 @@ class SignInFailed:
 
 @dataclass(frozen=True)
 class Unavailable:
-    """The status cannot be shown now."""
+    """What was asked for cannot be shown now."""
 
 
 class _FieldProblem(BaseModel):
@@ -71,6 +92,13 @@ class _Token(BaseModel):
 def connect(api_url: str) -> AbstractContextManager[httpx2.Client]:
     # Without the proxy of the environment, which often cannot reach a service on this machine
     return httpx2.Client(base_url=api_url, timeout=_TIMEOUT, trust_env=False)
+
+
+def fetch_accounts(http: httpx2.Client) -> list[Account] | Unavailable:
+    try:
+        return _ACCOUNTS.validate_json(http.get("/v1/sample-accounts").content)
+    except (httpx2.TransportError, ValidationError):
+        return Unavailable()
 
 
 def submit(

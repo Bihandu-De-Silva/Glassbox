@@ -8,8 +8,9 @@ from hypothesis import given, settings
 from hypothesis import strategies as st
 
 from glassbox.config import load_feature_registry
-from glassbox.domain import Application
-from glassbox.domain.application import LARGEST
+from glassbox.data.columns import BILLS, PAYMENTS, STATUS
+from glassbox.domain import AccountHistory, Month
+from glassbox.domain.application import LARGEST, MONTHS
 from glassbox.features import build_features, to_raw_columns
 
 REGISTRY = load_feature_registry(Path(__file__).parents[2] / "configs/features.yaml")
@@ -20,30 +21,21 @@ statuses = st.integers(-2, 9)
 raw_rows = st.fixed_dictionaries(
     {
         "LIMIT_BAL": st.none() | amounts,
-        "PAY_0": st.none() | statuses,
-        "PAY_2": st.none() | statuses,
-        "BILL_AMT1": st.none() | bills,
-        "BILL_AMT2": st.none() | bills,
-        "BILL_AMT3": st.none() | bills,
-        "PAY_AMT1": st.none() | amounts,
-        "PAY_AMT2": st.none() | amounts,
+        **{column: st.none() | statuses for column in STATUS},
+        **{column: st.none() | bills for column in BILLS},
+        **{column: st.none() | amounts for column in PAYMENTS},
     }
 )
-limits = st.floats(0, LARGEST, exclude_min=True)
-stated_bills = st.floats(-LARGEST, LARGEST)
-stated_payments = st.floats(0, LARGEST)
-months = st.integers(0, 9).map(float)
-applications = st.builds(
-    Application,
-    requested_limit=limits,
-    current_limit=limits,
-    latest_bill=stated_bills,
-    previous_bill=stated_bills,
-    earlier_bill=stated_bills,
-    latest_payment=stated_payments,
-    previous_payment=stated_payments,
-    months_late=months,
-    months_late_before=months,
+months = st.builds(
+    Month,
+    bill=st.floats(-LARGEST, LARGEST),
+    payment=st.floats(0, LARGEST),
+    months_late=st.integers(0, 9).map(float),
+)
+histories = st.builds(
+    AccountHistory,
+    current_limit=st.floats(0, LARGEST, exclude_min=True),
+    months=st.tuples(*[months] * MONTHS),
 )
 
 # One example builds up to 12 tables, each a few milliseconds of pandas overhead. On a busy machine
@@ -74,6 +66,6 @@ def test_raw_rows(rows: list[dict[str, object]]) -> None:
 
 
 @no_deadline
-@given(st.lists(applications, min_size=1, max_size=5))
-def test_applications(batch: list[Application]) -> None:
+@given(st.lists(histories, min_size=1, max_size=5))
+def test_histories(batch: list[AccountHistory]) -> None:
     check(to_raw_columns(batch))

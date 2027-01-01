@@ -95,8 +95,8 @@ def test_limits_for_extreme_values_come_from_the_fitting_part_alone(
 
 def test_an_extreme_value_scores_like_the_limit(result: training.TrainingResult) -> None:
     usual = CUSTOMERS[list(REGISTRY.allowed_columns)].head(1)
-    highest = result.model.limits["limit_use"][1]
-    at_once = [usual.assign(BILL_AMT1=usual["LIMIT_BAL"] * use) for use in (highest + 1, 15)]
+    # Both are beyond the limits of every feature that uses this bill.
+    at_once = [usual.assign(BILL_AMT1=usual["LIMIT_BAL"] * use) for use in (12, 15)]
 
     assert result.model.score(at_once[0]) == result.model.score(at_once[1])
 
@@ -119,10 +119,8 @@ def test_calibrated_probabilities_match_the_observed_rate(result: training.Train
 def test_risk_never_moves_against_the_registered_direction(
     result: training.TrainingResult,
 ) -> None:
-    late = {"months_late": 0.0, "months_late_before": 0.0}
-    use = {"limit_use": 0.4, "limit_use_before": 0.4, "bill_change": 0.0}
-    paid = {"paid_share": 0.3, "latest_paid_share": 0.3, "payment_to_limit": 0.1}
-    base = {**late, **use, **paid}
+    features = build_features(CUSTOMERS[list(REGISTRY.allowed_columns)], REGISTRY)
+    base = features.median().to_dict()
     for feature in REGISTRY.features:
         if feature.monotone == 0:
             continue

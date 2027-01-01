@@ -6,23 +6,16 @@ import numpy as np
 import pandas as pd
 
 from glassbox.config import Feature, FeatureRegistry
-from glassbox.domain import Application
+from glassbox.domain import AccountHistory
 
 # The lowest and highest value of each feature that is winsorised
 type Limits = Mapping[str, tuple[float, float]]
 
 _LARGEST = float(np.finfo("float64").max)
-# Which field of an application each raw column comes from
-FIELD_OF_COLUMN = {
-    "LIMIT_BAL": "current_limit",
-    "PAY_0": "months_late",
-    "PAY_2": "months_late_before",
-    "BILL_AMT1": "latest_bill",
-    "BILL_AMT2": "previous_bill",
-    "BILL_AMT3": "earlier_bill",
-    "PAY_AMT1": "latest_payment",
-    "PAY_AMT2": "previous_payment",
-}
+# The columns of the training data, from the latest month back
+_STATUS = ("PAY_0", "PAY_2", "PAY_3", "PAY_4", "PAY_5", "PAY_6")
+_BILLS = tuple(f"BILL_AMT{month}" for month in range(1, 7))
+_PAYMENTS = tuple(f"PAY_AMT{month}" for month in range(1, 7))
 ON_TIME = -1  # How the source data marks an account that is not behind
 
 
@@ -31,7 +24,7 @@ def _ratio(numerator: pd.Series, denominator: pd.Series) -> pd.Series:
     return (numerator / denominator.where(denominator > 0)).clip(-_LARGEST, _LARGEST)
 
 
-def _months_late(status: pd.Series) -> pd.Series:
+def _months_late[Table: (pd.Series, pd.DataFrame)](status: Table) -> Table:
     # -1 means paid on time. The source does not explain -2 and 0, and they are not delays either.
     # What sets them apart stays in the raw column.
     return status.clip(lower=0)
@@ -49,6 +42,24 @@ def _paid_share(paid: pd.Series, bills: pd.DataFrame) -> pd.Series:
     return _ratio(paid, _sum(due, *due.columns)).clip(upper=1)
 
 
+def _count(conditions: pd.DataFrame, known: pd.DataFrame) -> pd.Series:
+    """Count the months in which something is true. If one month is unknown, so is the count."""
+    count = conditions.sum(axis="columns").astype("float64")
+    return count.where(known.notna().all(axis="columns"))
+
+
+def _months_without_payment(raw: pd.DataFrame) -> pd.Series:
+    # The bill of the latest month is not due yet, and the payment for the oldest one is known.
+    due, paid = raw[list(_BILLS[1:])], raw[list(_PAYMENTS[:-1])]
+    nothing_paid = pd.DataFrame(
+        {
+            bill: (due[bill] > 0) & (paid[payment] == 0)
+            for bill, payment in zip(due, paid, strict=True)
+        }
+    )
+    return _count(nothing_paid, raw[[*due.columns, *paid.columns]])
+
+
 # A formula receives only the columns its feature declares as source.
 _FORMULAS: dict[str, Callable[[pd.DataFrame], pd.Series]] = {
     "months_late": lambda raw: _months_late(raw["PAY_0"]),
@@ -61,6 +72,17 @@ _FORMULAS: dict[str, Callable[[pd.DataFrame], pd.Series]] = {
     ),
     "latest_paid_share": lambda raw: _paid_share(raw["PAY_AMT1"], raw[["BILL_AMT2"]]),
     "payment_to_limit": lambda raw: _ratio(_sum(raw, "PAY_AMT1", "PAY_AMT2"), raw["LIMIT_BAL"]),
+    "worst_delay": lambda raw: _months_late(raw).max(axis="columns", skipna=False),
+    "months_with_delay": lambda raw: _count(raw > 0, raw),
+    "average_limit_use": lambda raw: _ratio(_sum(raw, *_BILLS), 6 * raw["LIMIT_BAL"]),
+    "bill_change_six_months": lambda raw: _ratio(
+        raw["BILL_AMT1"] - raw["BILL_AMT6"], raw["LIMIT_BAL"]
+    ),
+    "paid_share_six_months": lambda raw: _paid_share(
+        _sum(raw, *_PAYMENTS[:-1]), raw[list(_BILLS[1:])]
+    ),
+    "payment_to_limit_six_months": lambda raw: _ratio(_sum(raw, *_PAYMENTS), raw["LIMIT_BAL"]),
+    "months_without_payment": _months_without_payment,
 }
 
 
@@ -127,14 +149,16 @@ def _as_float(column: pd.Series) -> pd.Series:
         raise ValueError(f"{column.name}: the input has a value that is not a number") from None
 
 
-def to_raw_columns(applications: Iterable[Application]) -> pd.DataFrame:
-    """Express applications in the columns of the training data, so both use one builder."""
-    raw = pd.DataFrame(
-        [
-            {column: getattr(application, field) for column, field in FIELD_OF_COLUMN.items()}
-            for application in applications
-        ]
-    )
-    for column in ("PAY_0", "PAY_2"):
-        raw[column] = raw[column].where(raw[column] > 0, ON_TIME)
-    return raw
+def to_raw_columns(histories: Iterable[AccountHistory]) -> pd.DataFrame:
+    """Express accounts in the columns of the training data, so both use one builder."""
+    rows = []
+    for history in histories:
+        row = {"LIMIT_BAL": history.current_limit}
+        for month, status, bill, payment in zip(
+            history.months, _STATUS, _BILLS, _PAYMENTS, strict=True
+        ):
+            row[status] = month.months_late if month.months_late > 0 else ON_TIME
+            row[bill] = month.bill
+            row[payment] = month.payment
+        rows.append(row)
+    return pd.DataFrame(rows)

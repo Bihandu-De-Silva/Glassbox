@@ -8,26 +8,19 @@ import pytest
 from pydantic import ValidationError
 
 from glassbox.domain import (
+    AccountHistory,
     Application,
     CaseState,
     Counterfactual,
     Decision,
     Lane,
+    Month,
     Score,
     ScoreFlag,
 )
 
-APPLICATION = {
-    "requested_limit": 60_000,
-    "current_limit": 50_000,
-    "latest_bill": 12_000,
-    "previous_bill": 11_500,
-    "earlier_bill": 10_800,
-    "latest_payment": 3_000,
-    "previous_payment": 2_500,
-    "months_late": 0,
-    "months_late_before": 0,
-}
+APPLICATION = {"account_id": "SAMPLE-01", "requested_limit": 60_000}
+MONTH = {"bill": 12_000, "payment": 3_000, "months_late": 0}
 
 
 def make_decision(**changes: Any) -> Decision:
@@ -43,47 +36,59 @@ def make_decision(**changes: Any) -> Decision:
     return Decision.model_validate(values | changes)
 
 
-def test_application_accepts_a_credit_balance() -> None:
-    assert Application.model_validate(APPLICATION | {"latest_bill": -80}).latest_bill == -80
-
-
 @pytest.mark.parametrize("field", APPLICATION)
 def test_application_needs_every_fact(field: str) -> None:
     with pytest.raises(ValidationError, match="Field required"):
         Application.model_validate({k: v for k, v in APPLICATION.items() if k != field})
 
 
-@pytest.mark.parametrize("field", ["gender", "age", "SEX", "AGE", "external_score"])
-def test_application_rejects_fields_the_model_must_not_see(field: str) -> None:
+@pytest.mark.parametrize("field", ["gender", "age", "SEX", "AGE", "months_late", "history"])
+def test_application_rejects_fields_nobody_may_state(field: str) -> None:
     with pytest.raises(ValidationError, match="Extra inputs are not permitted"):
         Application.model_validate(APPLICATION | {field: 1})
+
+
+@pytest.mark.parametrize("value", [0, 1e13, True, float("nan"), "60000"])
+def test_application_rejects_an_impossible_limit(value: object) -> None:
+    with pytest.raises(ValidationError) as error:
+        Application.model_validate(APPLICATION | {"requested_limit": value})
+
+    assert [e["loc"] for e in error.value.errors()] == [("requested_limit",)]
+
+
+def test_a_month_accepts_a_credit_balance() -> None:
+    assert Month.model_validate(MONTH | {"bill": -80}).bill == -80
 
 
 @pytest.mark.parametrize(
     ("field", "value"),
     [
-        ("requested_limit", 0),
-        ("current_limit", 0),
-        ("current_limit", 1e13),
-        ("latest_payment", -1),
-        ("latest_bill", float("nan")),
-        ("previous_bill", float("inf")),
-        ("latest_bill", True),
+        ("payment", -1),
+        ("bill", float("nan")),
+        ("bill", float("inf")),
+        ("bill", True),
+        ("bill", None),
         ("months_late", -1),
         ("months_late", 10),
-        ("months_late_before", 0.5),
+        ("months_late", 0.5),
     ],
 )
-def test_application_rejects_impossible_values(field: str, value: object) -> None:
+def test_a_month_rejects_impossible_values(field: str, value: object) -> None:
     with pytest.raises(ValidationError) as error:
-        Application.model_validate(APPLICATION | {field: value})
+        Month.model_validate(MONTH | {field: value})
 
     assert [e["loc"] for e in error.value.errors()] == [(field,)]
 
 
+@pytest.mark.parametrize("months", [0, 5, 7])
+def test_a_history_has_exactly_six_months(months: int) -> None:
+    with pytest.raises(ValidationError, match="months"):
+        AccountHistory.model_validate({"current_limit": 50_000, "months": [MONTH] * months})
+
+
 def test_error_text_does_not_repeat_personal_data() -> None:
     with pytest.raises(ValidationError) as error:
-        Application.model_validate(APPLICATION | {"current_limit": -48_213})
+        Application.model_validate(APPLICATION | {"requested_limit": -48_213})
 
     assert "48213" not in str(error.value)
 

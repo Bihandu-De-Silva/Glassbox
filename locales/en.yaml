@@ -11,8 +11,14 @@ apply:
   tab: Apply
   heading: Ask for a new credit limit
   intro: >-
-    Please answer from your last three card bills. All amounts must be in the same currency.
+    Choose one of the invented accounts and say what limit you would like. We look up how the account
+    was used ourselves, so you do not have to type it in.
     We will never decline your application without a person looking at it.
+  loading: Loading the accounts.
+  unavailable: >-
+    The service is not available at the moment, so you cannot apply right now.
+    Please try again in a few minutes.
+  reload: Try again
   submit: Send application
   retry: Send the same application again
   sending: Sending your application. Please wait and keep this page open.
@@ -25,33 +31,13 @@ apply:
     Please keep this page open and send the same application again. It will not be saved twice.
 
 fields:
+  account_id:
+    label: Which account are you applying for?
+    placeholder: Choose an account
+    hint: These accounts are invented. A bank would know your own account after you sign in.
   requested_limit:
     label: What credit limit would you like?
     hint: "The new limit in total, not only the increase. Example: 60,000"
-  current_limit:
-    label: What is your credit limit now?
-    hint: "Example: 50,000"
-  latest_bill:
-    label: How much was your latest monthly bill?
-    hint: "The whole amount of the bill. Enter 0 if there was none, and a minus if you had credit left. Example: 12,000"
-  previous_bill:
-    label: How much was the bill one month earlier?
-    hint: "Example: 11,500"
-  earlier_bill:
-    label: How much was the bill two months earlier?
-    hint: "Example: 10,800"
-  latest_payment:
-    label: How much did you pay in the month of your latest bill?
-    hint: "Enter 0 if you paid nothing. Example: 3,000"
-  previous_payment:
-    label: How much did you pay in the month before that?
-    hint: "Enter 0 if you paid nothing. Example: 2,500"
-  months_late:
-    label: How many months are you behind with your payments now?
-    hint: "Whole months. Enter 0 if you are not behind, and 9 for nine months or more. Example: 0"
-  months_late_before:
-    label: How many months were you behind one month ago?
-    hint: "Whole months, as above. Example: 0"
   reference:
     label: Reference
     hint: "Example: GBX-7K2M-9QPD"
@@ -59,17 +45,37 @@ fields:
     label: Access code
     hint: The 32 letters and digits you received together with the reference.
 
+# The names are those of configs/sample_accounts.yaml.
+accounts:
+  SAMPLE-01: Pays every bill in full
+  SAMPLE-02: Has not used the card for six months
+  SAMPLE-03: Pays on time, but only a small part of a growing debt
+  SAMPLE-04: Missed the latest payment, after five months on time
+  SAMPLE-05: Close to the limit and two months behind
+
+history:
+  current_limit: "Credit limit now:"
+  month: Month
+  bill: Bill
+  payment: Paid in that month
+  months_late: Months behind
+  months:
+    "0": Latest month
+    "1": 1 month earlier
+    "2": 2 months earlier
+    "3": 3 months earlier
+    "4": 4 months earlier
+    "5": 5 months earlier
+  simulated: From a simulated account history. A payment is for the bill of the month before.
+
 # The names are the codes that the service sends for a field.
 problems:
   missing: Please answer this.
   float_type: Please enter a number, such as 12,000 or 12000.50.
   greater_than: Please enter a number above zero.
-  greater_than_equal: Please enter zero or a number above it.
   less_than_equal: This number is too high. Please check for typing mistakes.
-  multiple_of: Please enter a whole number.
-  out_of_range: >-
-    This does not seem to fit together with your other answers, or is unusually high.
-    Please check for typing mistakes.
+  out_of_range: This account has unusual values, so we cannot judge it. Please choose another one.
+  unknown_account: We do not know this account. Please choose another one.
   other: Please check this answer.
 
 receipt:

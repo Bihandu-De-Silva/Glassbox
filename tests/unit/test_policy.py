@@ -72,10 +72,7 @@ def test_missing_or_invalid_probability_never_gives_a_lane(probability: object) 
 def test_only_a_request_far_above_the_present_limit_is_flagged(
     requested: float, flags: set[ScoreFlag]
 ) -> None:
-    history = dict.fromkeys(Application.model_fields, 0)
-    application = Application.model_validate(
-        history | {"current_limit": 1_000, "requested_limit": requested}
-    )
+    application = Application(account_id="SAMPLE-01", requested_limit=float(requested))
 
     assert POLICY.max_auto_raise == 0.5
-    assert flag_request(application, POLICY) == flags
+    assert flag_request(application, 1_000, POLICY) == flags

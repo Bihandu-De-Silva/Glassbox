@@ -25,4 +25,4 @@ An existing card customer asks for a new credit limit. The model scores how the 
 - The 50% is an illustrative assumption, like the margin and the loss. It changes only together with the policy version.
 - A counterfactual may change recent repayment, never a limit. The grid search of ADR-013 stays, with payments and months behind in place of amount and term.
 - No feature is an amount of money, so the currency of an application does not matter.
-- Until M3-01 settles where the service gets the history, the applicant types it in. The service cannot check it, which is acceptable for a demo and for nothing else.
+- The service looks up the history of the account (ADR-019).

@@ -9,6 +9,7 @@ from fastapi import FastAPI
 from fastapi.openapi.utils import get_openapi
 
 from glassbox.api import problems
+from glassbox.api.accounts import router as accounts
 from glassbox.api.applications import router as applications
 from glassbox.api.auth import router as auth
 from glassbox.api.health import router as health
@@ -25,6 +26,7 @@ def create_app(configs: Path = Path("configs")) -> FastAPI:
             yield
 
     app = FastAPI(title="Glassbox Credit", version="1", lifespan=lifespan)
+    app.include_router(accounts)
     app.include_router(applications)
     app.include_router(auth)
     app.include_router(health)

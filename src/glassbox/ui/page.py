@@ -13,19 +13,10 @@ import streamlit as st
 from glassbox.ui import client
 from glassbox.ui.settings import UiSettings
 from glassbox.ui.state import Attempt, new_attempt
-from glassbox.ui.text import LANGUAGES, load_text, parse_number, rewrite_number
+from glassbox.ui.text import LANGUAGES, format_number, load_text, parse_number, rewrite_number
 
-NUMBERS = (
-    "requested_limit",
-    "current_limit",
-    "latest_bill",
-    "previous_bill",
-    "earlier_bill",
-    "latest_payment",
-    "previous_payment",
-    "months_late",
-    "months_late_before",
-)
+NUMBERS = ("requested_limit",)
+FIELDS = ("account_id", *NUMBERS)
 TABS = ("apply.tab", "status.tab")
 CREDENTIALS = ("reference", "access_code")
 
@@ -60,7 +51,7 @@ def show_page() -> None:
         if "receipt" in state:
             _show_receipt(state.receipt, text)
         else:
-            _show_form(text, str(settings.api_url))
+            _show_form(language, text, str(settings.api_url))
     with status:
         _show_status(text, str(settings.api_url))
 
@@ -97,18 +88,26 @@ def _translate_form(old: str, new: str) -> None:
             state[name] = rewrite_number(state[name], old, new)
 
 
-def _show_form(text: dict[str, str], api_url: str) -> None:
+def _show_form(language: str, text: dict[str, str], api_url: str) -> None:
     state = st.session_state
     attempt: Attempt | None = state.get("attempt")
     problems: Mapping[str, str] = state.get("form_problems", {})
     st.header(text["apply.heading"])
+    if "accounts" not in state:
+        with st.spinner(text["apply.loading"]), client.connect(api_url) as http:
+            accounts = client.fetch_accounts(http)
+        if isinstance(accounts, client.Unavailable):
+            st.error(text["apply.unavailable"])
+            st.button(text["apply.reload"], key="reload")  # Every click runs the page again.
+            return
+        state.accounts = {account.account_id: account.history for account in accounts}
     if attempt and attempt.unsure:
         # The same application must be sent again, so there is nothing to change meanwhile.
         st.warning(text["apply.unsure"])
     else:
-        _show_fields(problems, text)
+        _show_fields(problems, language, text)
     if problems:
-        wrong = [name for name in NUMBERS if name in problems]
+        wrong = [name for name in FIELDS if name in problems]
         st.error("\n- ".join([text["apply.refused"], *(text[f"fields.{n}.label"] for n in wrong)]))
     if state.get("not_saved"):
         st.error(text["apply.not_saved"])
@@ -126,11 +125,42 @@ def _show_form(text: dict[str, str], api_url: str) -> None:
         st.rerun()
 
 
-def _show_fields(problems: Mapping[str, str], text: dict[str, str]) -> None:
+def _show_fields(problems: Mapping[str, str], language: str, text: dict[str, str]) -> None:
     # Not disabled while sending: Streamlit empties a disabled field.
+    accounts: Mapping[str, client.History] = st.session_state.accounts
     st.write(text["apply.intro"])
+    with st.container(gap="xsmall"):
+        chosen = st.selectbox(
+            text["fields.account_id.label"],
+            list(accounts),
+            index=None,
+            format_func=lambda name: text.get(f"accounts.{name}", name),
+            placeholder=text["fields.account_id.placeholder"],
+            key="account_id",
+            persist_state="page",
+        )
+        st.caption(text["fields.account_id.hint"])
+        _show_problem("account_id", problems, text)
+    if chosen is not None:
+        _show_history(accounts[chosen], language, text)
     for name in NUMBERS:
         _show_input(name, problems, text, max_chars=20)
+
+
+def _show_history(history: client.History, language: str, text: dict[str, str]) -> None:
+    limit = format_number(history.current_limit, language)
+    st.write(f"{text['history.current_limit']} **{limit}**")
+    rows = [
+        {
+            text["history.month"]: text[f"history.months.{position}"],
+            text["history.bill"]: format_number(month.bill, language),
+            text["history.payment"]: format_number(month.payment, language),
+            text["history.months_late"]: format_number(month.months_late, language),
+        }
+        for position, month in enumerate(history.months)
+    ]
+    st.table(rows, hide_index=True)
+    st.caption(text["history.simulated"])
 
 
 def _start_sending() -> None:
@@ -148,6 +178,8 @@ def _read_form() -> dict[str, Any]:
     """Leave out what is empty. The service decides what is required and what is wrong."""
     state = st.session_state
     application: dict[str, Any] = {}
+    if state.account_id is not None:
+        application["account_id"] = state.account_id
     for name in NUMBERS:
         if state[name].strip():
             application[name] = parse_number(state[name], state.shown_language)
@@ -172,7 +204,7 @@ def _finish_sending(
 
 def _show_receipt(receipt: client.Receipt, text: dict[str, str]) -> None:
     state = st.session_state
-    for name in NUMBERS:
+    for name in FIELDS:
         state.pop(name, None)  # The answers are stored, so the page forgets them.
     st.header(text["receipt.heading"])
     _show_outcome(receipt.status, text)

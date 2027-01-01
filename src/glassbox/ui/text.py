@@ -46,6 +46,12 @@ def parse_number(written: str, language: str) -> float | str:
     return float(written.replace(",", ""))
 
 
+def format_number(value: float, language: str) -> str:
+    """Write an amount as readers of the language do: 8,500 or 8.500. Whole numbers only."""
+    written = f"{value:,.0f}"
+    return written if language == "en" else written.translate(_SWAP_SEPARATORS)
+
+
 def rewrite_number(written: str, old: str, new: str) -> str:
     """Keep the meaning of a number when the reader changes the language."""
     if old == new or isinstance(parse_number(written, old), str):

@@ -23,7 +23,7 @@ def workplace(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     for arguments in (["synth", "--rows", "6000"], ["prepare", "--source", "synthetic"]):
         result = CliRunner().invoke(app, ["data", *arguments])
         assert result.exit_code == 0, result.output
-    assert "All 8 features are within the ranges" in result.output
+    assert "All 15 features are within the ranges" in result.output
     return tmp_path
 
 

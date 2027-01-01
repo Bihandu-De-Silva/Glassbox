@@ -21,8 +21,8 @@ from glassbox.api.auth import CurrentApplicant, no_such_application
 from glassbox.api.problems import FieldProblem, Problem, ProblemError, invalid_request
 from glassbox.api.service import CurrentService, Service
 from glassbox.audit import append
-from glassbox.domain import Application, CaseState, Decision, Lane, Score
-from glassbox.features import OutOfRange, find_out_of_range, to_raw_columns
+from glassbox.domain import AccountHistory, Application, CaseState, Decision, Lane, Score
+from glassbox.features import find_out_of_range, to_raw_columns
 from glassbox.policy import decide, flag_request
 from glassbox.store import (
     SqlAuditLog,
@@ -96,10 +96,11 @@ def submit_application(
 
     if earlier := _earlier_result(service, key_hash, application, idempotency_key):
         return earlier
-    score = _score(service, application)
+    history = _look_up(service, application)
+    score = _score(service, application, history)
     for attempt in range(1, ATTEMPTS + 1):
         try:
-            decision = _record(service, application, score, idempotency_key, key_hash)
+            decision = _record(service, application, history, score, idempotency_key, key_hash)
         except IntegrityError:
             # The same request arrived twice at once and the other one was first, or, very rarely,
             # the new reference is taken.
@@ -163,37 +164,44 @@ def _earlier_result(
     return _submission(service, decision, idempotency_key)
 
 
-def _score(service: Service, application: Application) -> Score:
+def _look_up(service: Service, application: Application) -> AccountHistory:
+    """Find the history of the account, as a bank would in its own systems."""
+    history = service.accounts.get(application.account_id)
+    if history is None:
+        detail = "There is no account with this number."
+        raise invalid_request(
+            [FieldProblem(field="account_id", code="unknown_account", detail=detail)]
+        )
+    return history
+
+
+def _score(service: Service, application: Application, history: AccountHistory) -> Score:
     """Check the ranges and compute the score. The caller has stored nothing yet."""
     model = service.bundle.model
-    raw = to_raw_columns([application])
+    raw = to_raw_columns([history])
     if problems := find_out_of_range(raw, model.registry):
-        raise invalid_request([entry for problem in problems for entry in _describe(problem)])
-    probability = float(model.score(raw)[0])
-    return Score(
-        probability=probability,
-        bundle_id=service.bundle.manifest.bundle_id,
-        flags=flag_request(application, service.bundle.policy),
-    )
-
-
-def _describe(problem: OutOfRange) -> list[FieldProblem]:
-    limits = f"from {problem.lowest:g} to {problem.highest:g}"
-    entries = []
-    for field in problem.fields:
-        others = " and ".join(name for name in problem.fields if name != field)
-        detail = (
-            f"Does not fit with {others}: {problem.feature} must be {limits}"
-            if others
-            else f"Must be {limits}"
+        raise invalid_request(
+            [
+                FieldProblem(
+                    field="account_id",
+                    code="out_of_range",
+                    detail=f"The history of this account cannot be scored: {problem.feature} "
+                    f"must be from {problem.lowest:g} to {problem.highest:g}",
+                )
+                for problem in problems
+            ]
         )
-        entries.append(FieldProblem(field=field, code="out_of_range", detail=detail))
-    return entries
+    return Score(
+        probability=float(model.score(raw)[0]),
+        bundle_id=service.bundle.manifest.bundle_id,
+        flags=flag_request(application, history.current_limit, service.bundle.policy),
+    )
 
 
 def _record(
     service: Service,
     application: Application,
+    history: AccountHistory,
     score: Score,
     idempotency_key: UUID,
     key_hash: str,
@@ -221,6 +229,7 @@ def _record(
             session,
             decision.reference,
             application,
+            history,
             access_code_hash=code_hash,
             idempotency_key_hash=key_hash,
             created_at=decision.created_at,
@@ -231,6 +240,7 @@ def _record(
             event_type="decision_recorded",
             payload={
                 "application": application.model_dump(mode="json"),
+                "account_history": history.model_dump(mode="json"),
                 "decision": decision.model_dump(mode="json"),
             },
             occurred_at=decision.created_at,

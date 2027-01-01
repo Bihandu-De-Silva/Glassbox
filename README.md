@@ -68,13 +68,13 @@ When something fails, it fails **towards a person, never towards an automatic ou
 
 | Area | State |
 |---|---|
-| Specification and 18 architecture decision records | ✅ Written |
+| Specification and 19 architecture decision records | ✅ Written |
 | Locked Python 3.12 environment, split into dependency groups | ✅ Works |
 | Module boundaries, enforced by import-linter and tested with planted violations | ✅ Works |
 | Linting, type checks, tests, secret and dependency scans in one command | ✅ Works |
 | Git hooks that block data files and secrets | ✅ Works |
 | Domain types that refuse a decline without a reviewer, and typed settings | ✅ Works |
-| Feature registry that denies by default, and one builder for training and service | ✅ Works, with eight features |
+| Feature registry that denies by default, and one builder for training and service | ✅ Works, with 15 features from six months |
 | Synthetic card customers from the command line | ✅ Works |
 | `make data`: check, clean, put gender and age aside, and split | ✅ Works on the real file |
 | Small calibrated model, in a bundle that is refused after any change | ✅ Works, on synthetic data only |
@@ -130,18 +130,14 @@ cd Glassbox
 uv run glassbox demo
 ```
 
-The first start installs the environment and trains a small model. When the command prints an address, normally `http://127.0.0.1:8501`, open it and apply. You are a card customer who asks for a new credit limit. These two examples end differently:
+The first start installs the environment and trains a small model. When the command prints an address, normally `http://127.0.0.1:8501`, open it and apply. You are a card customer who asks for a new credit limit: choose one of the invented accounts and say what limit you would like. These two examples end differently:
 
-| | Low risk | High risk |
+| Account | Limit you would like | Result |
 |---|---|---|
-| Limit you would like | 60000 | 60000 |
-| Limit now | 50000 | 50000 |
-| Latest bill, one month earlier, two months earlier | 5000, 4500, 4000 | 48000, 46000, 44000 |
-| Paid in the latest month, in the month before | 4500, 4000 | 0, 500 |
-| Months behind now, one month ago | 0, 0 | 2, 1 |
-| **Result** | **Approved** | **A person decides** |
+| Pays every bill in full | 60000 | **Approved** |
+| Close to the limit and two months behind | 60000 | **A person decides** |
 
-A request of more than 75000 goes to a person in both cases, because the score says nothing about a much higher limit ([ADR-018](docs/adr/018-card-customer-asks-for-a-limit.md)).
+Both have a limit of 50000 now. A request of more than 75000 goes to a person in both cases, because the score says nothing about a much higher limit ([ADR-018](docs/adr/018-card-customer-asks-for-a-limit.md)).
 
 Ctrl+C stops everything. The demo keeps its own key, model and database in `data/demo/`, which Git ignores, and never touches your `.env` file, your bundles or your database. The next start uses them again, so earlier applications are still there. Delete `data/demo/` to start afresh, for example after changing a file in `configs/` or updating the code. If another program uses port 8000 or 8501, the demo takes a free one and prints it.
 

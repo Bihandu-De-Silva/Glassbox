@@ -1,6 +1,10 @@
 # Progress
 
-**Milestone:** M2, Data, is built, and `make data` passes on the real file. Next: M3-01, features from the six months of history.
+**Milestone:** M3, Model, is in progress. Next: M3-02, baselines with confidence intervals.
+
+**Done in M3**
+
+- Fifteen features from all six months of an account. The service looks the history up in `configs/sample_accounts.yaml` and stores it with the application (ADR-019)
 
 **Done in M2**
 
@@ -41,6 +45,10 @@
 
 **Decisions since the last update**
 
+- An applicant chooses an invented account and types in only the limit asked for. An account that the model was not checked for is refused with 422, and the page asks for another one.
+- `GET /v1/sample-accounts` is public because nobody behind these accounts exists. It must go before a real account is used.
+- An account without a bill has no share that was paid. That is a missing value and not 0, so it never looks like somebody who paid nothing.
+- In the synthetic data, each month with a delay now raises the risk a little, so that the six months matter there too.
 - The project uses Default of Credit Card Clients from UCI instead of Home Credit (ADR-017). Its licence, CC BY 4.0, allows publishing results and a model with credit to the source. The Home Credit data was never downloaded.
 - `configs/data.yaml` holds the hash of the file of 27 December 2026. A file with another hash is refused, because every later result would change with it.
 - Real and synthetic data go through the same code into separate folders, `data/` and `data/synthetic/`.
@@ -51,17 +59,14 @@
 - Existing splits are never replaced. The same data and settings leave them alone, and anything else stops before a file is written.
 - Each split has the same share of defaults, up to the rounding of a few rows. The 35 rows that repeat another one stay in the split of that row.
 - Of the 25 columns, 19 are allowed, gender and age are audit only, and four are denied: the ID, education, marital status and the outcome. No ADR argues for education, so it stays out. The list needs the owner's approval.
-- The bills, payments and repayment status of the older months are allowed and wait for the features of M3-01.
 - Winsorising cuts four ratios at the 0.5% and 99.5% quantiles of the rows that fit the model. The limits are in `limits.json` in the bundle. Bundles without that file no longer load.
 - The ranges of the registry are checked before winsorising: training stops, and the service answers 422. Afterwards nothing could be out of range any more.
 - `CreditModel.score` takes raw rows and applies the limits itself, so that no caller can forget them.
-- The features use only the months that an applicant can state today. The six months of history follow in M3-01.
 - The notebook reads the training split only, leaves out small groups and is stored without outputs. A test runs it on synthetic data. Jupyter is not a dependency: `uv run --with jupyterlab` brings it for one run.
 - On 30 December 2026 `glassbox data prepare` passed on the real file. Its counts match spec section 5.3, each split has 22.1% defaults, and all eight features are within their ranges.
 - **For M3:** customers who use the least of their limit default more often than the next fifth, 21.8% against 15.0% of the training split. `limit_use` may only raise the risk (`monotone: 1`), so the model cannot follow this. Compare it with a free direction before tuning. `limit_use_before` behaves the same way.
 - `glassbox.validation` is a file beside the packages, because `data` and `features` both need it and may not import each other.
 - An existing card customer asks for a credit limit (ADR-018, which answers Q7). The model scores how the account was used, and the limit asked for is not an input. The policy sends a request of more than 50% above the present limit to a person. The policy version is now `provisional-2`.
-- The whole code moved to the new columns. The applicant types in the last three bills and two payments until M3-01 settles where the service gets them, and the service cannot check them.
 - Every field of an application is required. LightGBM reads a missing value as 0 when no training row lacked one, so a missing delay would count as no delay.
 - The codes -2 and 0 of the repayment status count as "no delay". The source does not explain them, and the raw column keeps them apart.
 - Paying more than the bill counts as paying all of it. Without a bill, the share that was paid is missing.

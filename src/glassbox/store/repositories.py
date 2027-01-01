@@ -9,7 +9,7 @@ from datetime import datetime
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from glassbox.domain import Application, Decision, Score, ScoreFlag
+from glassbox.domain import AccountHistory, Application, Decision, Score, ScoreFlag
 from glassbox.store.models import ApplicationRow, DecisionRow
 
 
@@ -55,12 +55,16 @@ def add_application(
     session: Session,
     reference: str,
     application: Application,
+    history: AccountHistory,
     *,
     access_code_hash: str,
     idempotency_key_hash: str,
     created_at: datetime,
 ) -> None:
-    """Save what was submitted. The decision with the same reference must be added first."""
+    """Save what was submitted and the history it was judged on.
+
+    The decision with the same reference must be added first.
+    """
     session.add(
         ApplicationRow(
             reference=reference,
@@ -68,6 +72,7 @@ def add_application(
             access_code_hash=access_code_hash,
             idempotency_key_hash=idempotency_key_hash,
             created_at=created_at,
+            account_history=history.model_dump(mode="json"),
         )
     )
     session.flush()
@@ -77,6 +82,13 @@ def get_application(session: Session, reference: str) -> Application | None:
     """Return what was submitted, or nothing if it is unknown or has been erased."""
     row = session.get(ApplicationRow, reference)
     return None if row is None else Application.model_validate(row.submitted)
+
+
+def get_account_history(session: Session, reference: str) -> AccountHistory | None:
+    """Return the history the decision was based on, or nothing if it has been erased."""
+    row = session.get(ApplicationRow, reference)
+    # Through JSON, where a list may stand for the tuple of months
+    return None if row is None else AccountHistory.model_validate(row.account_history)
 
 
 def get_access_code_hash(session: Session, reference: str) -> str | None:

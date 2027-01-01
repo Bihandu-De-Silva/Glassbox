@@ -7,11 +7,11 @@ from typing import Any
 import pandas as pd
 import pytest
 import yaml
+from histories import make_history
 
 from glassbox.config import ConfigError, load_feature_registry
 from glassbox.data.columns import BILLS, LABEL, PAYMENTS, STATUS
 from glassbox.data.columns import NAMES as RAW_NAMES
-from glassbox.domain import Application
 from glassbox.features import (
     build_features,
     builder,
@@ -34,17 +34,44 @@ NAMES = [
     "paid_share",
     "latest_paid_share",
     "payment_to_limit",
+    "worst_delay",
+    "months_with_delay",
+    "average_limit_use",
+    "bill_change_six_months",
+    "paid_share_six_months",
+    "payment_to_limit_six_months",
+    "months_without_payment",
 ]
-OF_THE_LIMIT = ["limit_use", "limit_use_before", "bill_change", "payment_to_limit"]
+OF_THE_LIMIT = [
+    "limit_use",
+    "limit_use_before",
+    "bill_change",
+    "payment_to_limit",
+    "average_limit_use",
+    "bill_change_six_months",
+    "payment_to_limit_six_months",
+]
+DELAYS = ["worst_delay", "months_with_delay"]
 ROW: dict[str, Any] = {
     "LIMIT_BAL": 50_000,
     "PAY_0": 2,
     "PAY_2": -1,
+    "PAY_3": 0,
+    "PAY_4": 3,
+    "PAY_5": 1,
+    "PAY_6": -2,
     "BILL_AMT1": 20_000,
     "BILL_AMT2": 18_000,
     "BILL_AMT3": 15_000,
+    "BILL_AMT4": 12_000,
+    "BILL_AMT5": 10_000,
+    "BILL_AMT6": 5_000,
     "PAY_AMT1": 0,
     "PAY_AMT2": 3_300,
+    "PAY_AMT3": 0,
+    "PAY_AMT4": 1_700,
+    "PAY_AMT5": 1_000,
+    "PAY_AMT6": 4_000,
 }
 
 
@@ -65,7 +92,13 @@ def test_features_have_the_expected_values_and_order() -> None:
     features = build(ROW)
 
     assert list(features.columns) == NAMES
-    assert features.iloc[0].tolist() == pytest.approx([2, 0, 0.4, 0.36, 0.1, 0.1, 0, 0.066])
+    assert features.iloc[0].tolist() == pytest.approx(
+        [
+            *(2, 0, 0.4, 0.36, 0.1, 0.1, 0, 0.066),  # The latest three months
+            # All six: 80,000 billed under 6 x 50,000, and 6,000 paid for bills of 60,000
+            *(3, 3, 80 / 300, 0.3, 0.1, 0.2, 2),
+        ]
+    )
 
 
 def test_gender_and_age_are_recorded_as_audit_only() -> None:
@@ -131,14 +164,43 @@ def test_builder_names_an_absent_column() -> None:
     [
         ("LIMIT_BAL", None, OF_THE_LIMIT),
         ("LIMIT_BAL", 0, OF_THE_LIMIT),
-        ("PAY_0", None, ["months_late"]),
-        ("PAY_2", None, ["months_late_before"]),
-        ("BILL_AMT1", None, ["limit_use", "bill_change"]),
-        ("BILL_AMT2", None, ["limit_use_before", "paid_share", "latest_paid_share"]),
+        ("PAY_0", None, ["months_late", *DELAYS]),
+        ("PAY_2", None, ["months_late_before", *DELAYS]),
+        ("PAY_6", None, DELAYS),
+        (
+            "BILL_AMT1",
+            None,
+            ["limit_use", "bill_change", "average_limit_use", "bill_change_six_months"],
+        ),
+        (
+            "BILL_AMT2",
+            None,
+            [
+                "limit_use_before",
+                "paid_share",
+                "latest_paid_share",
+                "average_limit_use",
+                "paid_share_six_months",
+                "months_without_payment",
+            ],
+        ),
         ("BILL_AMT2", 0, ["latest_paid_share"]),
-        ("BILL_AMT3", None, ["bill_change", "paid_share"]),
-        ("PAY_AMT1", None, ["paid_share", "latest_paid_share", "payment_to_limit"]),
-        ("PAY_AMT2", None, ["paid_share", "payment_to_limit"]),
+        (
+            "BILL_AMT6",
+            None,
+            [
+                "average_limit_use",
+                "bill_change_six_months",
+                "paid_share_six_months",
+                "months_without_payment",
+            ],
+        ),
+        (
+            "PAY_AMT5",
+            None,
+            ["paid_share_six_months", "payment_to_limit_six_months", "months_without_payment"],
+        ),
+        ("PAY_AMT6", None, ["payment_to_limit_six_months"]),
     ],
 )
 def test_missing_input_gives_exactly_the_missing_features(
@@ -151,7 +213,27 @@ def test_missing_input_gives_exactly_the_missing_features(
 
 @pytest.mark.parametrize("code", [-2, -1, 0])
 def test_a_code_that_is_not_a_delay_never_counts_as_months(code: int) -> None:
-    assert build(ROW | {"PAY_0": code})["months_late"].item() == 0
+    built = build(ROW | dict.fromkeys(STATUS, code))
+
+    assert built[["months_late", *DELAYS]].iloc[0].tolist() == [0, 0, 0]
+
+
+def test_an_account_without_any_bill_has_no_shares_and_nothing_infinite() -> None:
+    built = build(ROW | dict.fromkeys((*BILLS, *PAYMENTS), 0)).iloc[0]
+
+    shares = ["paid_share", "latest_paid_share", "paid_share_six_months"]
+    assert built.index[built.isna()].tolist() == shares
+    assert built["average_limit_use"] == 0
+    assert built["months_without_payment"] == 0
+
+
+def test_the_latest_bill_and_the_oldest_payment_do_not_belong_together() -> None:
+    # The latest bill is not due yet, and the oldest payment answers a bill nobody knows.
+    unpaid = ROW | dict.fromkeys(PAYMENTS, 0)
+
+    assert build(unpaid)["months_without_payment"].item() == 5
+    assert build(unpaid | {"PAY_AMT6": 999})["months_without_payment"].item() == 5
+    assert build(unpaid | {"PAY_AMT6": 999})["paid_share_six_months"].item() == 0
 
 
 @pytest.mark.parametrize(
@@ -194,23 +276,17 @@ def test_a_category_is_coded_the_same_for_one_row_and_a_batch(
     assert "secret-1" not in str(error.value)
 
 
-def test_application_gives_the_same_features_as_the_raw_row() -> None:
-    application = Application.model_validate(
-        {
-            "requested_limit": 60_000,
-            "current_limit": 50_000,
-            "latest_bill": 20_000,
-            "previous_bill": 18_000,
-            "earlier_bill": 15_000,
-            "latest_payment": 0,
-            "previous_payment": 3_300,
-            "months_late": 2,
-            "months_late_before": 0,
-        }
+def test_an_account_gives_the_same_features_as_the_raw_row() -> None:
+    history = make_history(
+        current_limit=ROW["LIMIT_BAL"],
+        bills=[ROW[column] for column in BILLS],
+        payments=[ROW[column] for column in PAYMENTS],
+        months_late=[max(ROW[column], 0) for column in STATUS],
     )
-    raw = to_raw_columns([application])
+    raw = to_raw_columns([history])
 
-    assert raw.iloc[0].to_dict() == ROW
+    # An account does not say why a month was not late, so 0 and -2 become "paid on time".
+    assert raw.iloc[0].to_dict() == ROW | {"PAY_3": -1, "PAY_6": -1}
     pd.testing.assert_frame_equal(build_features(raw, REGISTRY), build(ROW))
 
 
@@ -222,10 +298,10 @@ def test_every_column_of_the_raw_file_has_one_status() -> None:
     ] == NOT_ALLOWED
 
 
-def test_only_older_months_are_allowed_but_not_used_yet() -> None:
+def test_every_allowed_column_is_used() -> None:
     used = {column for feature in REGISTRY.features for column in feature.source}
 
-    assert set(REGISTRY.allowed_columns) - used == {*STATUS[2:], *BILLS[3:], *PAYMENTS[2:]}
+    assert used == set(REGISTRY.allowed_columns)
 
 
 def test_the_model_stays_small_enough_to_explain() -> None:
@@ -285,6 +361,7 @@ def test_output_outside_its_range_is_reported_without_the_value() -> None:
     assert error.value.problems == [
         "limit_use: must be from -10 to 20 (2 rows)",
         "bill_change: must be from -20 to 20 (2 rows)",
+        "bill_change_six_months: must be from -20 to 20 (2 rows)",
     ]
     assert "94.2" not in str(error.value)
 

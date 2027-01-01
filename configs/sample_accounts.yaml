@@ -1,0 +1,51 @@
+# Invented card accounts: the simulated account history of the demo.
+# An application names one of these accounts, and the service looks up its history here, as a bank
+# would in its own systems. Nobody types a history in. Nobody behind these accounts exists.
+# The months go back from the latest one. A payment answers the bill of the month before.
+# The texts that describe an account to a reader are in locales/, under the same name.
+accounts:
+  SAMPLE-01:  # Pays every bill in full
+    current_limit: 50000
+    months:
+      - {bill: 5000, payment: 4500, months_late: 0}
+      - {bill: 4500, payment: 4000, months_late: 0}
+      - {bill: 4000, payment: 4200, months_late: 0}
+      - {bill: 4200, payment: 3900, months_late: 0}
+      - {bill: 3900, payment: 4100, months_late: 0}
+      - {bill: 4100, payment: 3800, months_late: 0}
+  SAMPLE-02:  # Has not used the card for six months
+    current_limit: 80000
+    months:
+      - {bill: 0, payment: 0, months_late: 0}
+      - {bill: 0, payment: 0, months_late: 0}
+      - {bill: 0, payment: 0, months_late: 0}
+      - {bill: 0, payment: 0, months_late: 0}
+      - {bill: 0, payment: 0, months_late: 0}
+      - {bill: 0, payment: 0, months_late: 0}
+  SAMPLE-03:  # Pays on time, but only a small part of a growing debt
+    current_limit: 120000
+    months:
+      - {bill: 78000, payment: 3000, months_late: 0}
+      - {bill: 74000, payment: 3000, months_late: 0}
+      - {bill: 69000, payment: 2800, months_late: 0}
+      - {bill: 64000, payment: 2500, months_late: 0}
+      - {bill: 60000, payment: 2500, months_late: 0}
+      - {bill: 55000, payment: 2200, months_late: 0}
+  SAMPLE-04:  # Missed the latest payment, after five months on time
+    current_limit: 60000
+    months:
+      - {bill: 21000, payment: 0, months_late: 1}
+      - {bill: 18000, payment: 2000, months_late: 0}
+      - {bill: 17000, payment: 2500, months_late: 0}
+      - {bill: 16500, payment: 2500, months_late: 0}
+      - {bill: 16000, payment: 2000, months_late: 0}
+      - {bill: 15000, payment: 2000, months_late: 0}
+  SAMPLE-05:  # Close to the limit and two months behind
+    current_limit: 50000
+    months:
+      - {bill: 48000, payment: 0, months_late: 2}
+      - {bill: 46000, payment: 500, months_late: 1}
+      - {bill: 44000, payment: 1500, months_late: 0}
+      - {bill: 43000, payment: 1500, months_late: 0}
+      - {bill: 41500, payment: 1500, months_late: 0}
+      - {bill: 40000, payment: 1500, months_late: 0}

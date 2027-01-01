@@ -6,12 +6,14 @@ import re
 import sqlite3
 from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
+from dataclasses import replace
 from pathlib import Path
 from typing import Any
 from uuid import uuid4
 
 import pytest
 from api_helpers import (
+    ACCOUNTS,
     AUDIT_KEY,
     CONFIGS,
     HIGH_RISK,
@@ -33,9 +35,9 @@ from glassbox.api import create_app
 from glassbox.audit import verify
 from glassbox.cli import app as command_line
 from glassbox.config import ConfigError
-from glassbox.domain import Application, CaseState, Lane, ScoreFlag
+from glassbox.domain import AccountHistory, Application, CaseState, Lane, ScoreFlag
 from glassbox.modeling.bundle import BundleError, CreditModel
-from glassbox.store import SqlAuditLog, get_application, get_decision
+from glassbox.store import SqlAuditLog, get_account_history, get_application, get_decision
 
 pytestmark = pytest.mark.usefixtures("settings")
 
@@ -51,6 +53,12 @@ def counts(engine: Engine) -> dict[str, int]:
 
 def rows(number: int) -> dict[str, int]:
     return {"applications": number, "decisions": number, "audit_events": number}
+
+
+def use_accounts(client: TestClient, accounts: dict[str, AccountHistory]) -> None:
+    """Replace the sample accounts of a running service."""
+    state = client.app.state  # type: ignore[attr-defined]
+    state.service = replace(state.service, accounts=accounts)
 
 
 # Accept, decide and record
@@ -84,6 +92,7 @@ def test_application_is_decided_and_recorded(
     assert counts(engine) == rows(1)
     with Session(engine) as session:
         assert get_application(session, answer["reference"]) == Application.model_validate(body)
+        assert get_account_history(session, answer["reference"]) == ACCOUNTS[body["account_id"]]
         decision = get_decision(session, answer["reference"])
         assert decision is not None
         assert (decision.lane, decision.state) == (lane, state)
@@ -109,11 +118,32 @@ def test_only_a_person_can_approve_a_large_raise(client: TestClient, engine: Eng
     assert decisions[1].score.flags == {ScoreFlag.LARGE_RAISE}
 
 
-def test_an_account_without_any_bill_is_scored(client: TestClient, engine: Engine) -> None:
-    unused = {name: 0 for name in LOW_RISK if "bill" in name or "payment" in name}
+def test_every_sample_account_is_scored_and_the_lanes_differ(
+    client: TestClient, engine: Engine
+) -> None:
+    lanes = {}
+    for account_id, history in ACCOUNTS.items():
+        body = {"account_id": account_id, "requested_limit": history.current_limit}
+        answer = submit(client, body)
+        assert answer.status_code == 201
+        with Session(engine) as session:
+            decision = get_decision(session, answer.json()["reference"])
+        assert decision
+        lanes[account_id] = decision.lane
 
-    assert submit(client, LOW_RISK | unused).status_code == 201
-    assert counts(engine) == rows(1)
+    assert lanes["SAMPLE-01"] is Lane.AUTO_APPROVE
+    assert lanes["SAMPLE-05"] is Lane.DECLINE_PROPOSED
+
+
+def test_the_stored_history_stays_when_the_account_changes(
+    client: TestClient, engine: Engine
+) -> None:
+    reference = submit(client, LOW_RISK).json()["reference"]
+    use_accounts(client, {"SAMPLE-01": ACCOUNTS["SAMPLE-05"]})
+
+    assert submit(client, LOW_RISK).json()["status"] == "in_review"
+    with Session(engine) as session:
+        assert get_account_history(session, reference) == ACCOUNTS["SAMPLE-01"]
 
 
 def test_only_a_hash_of_the_access_code_is_stored(
@@ -148,8 +178,6 @@ def test_a_reference_that_is_taken_is_replaced(
 
 # Invalid input
 
-COMPARED_WITH_THE_LIMIT = {name for name in LOW_RISK if "bill" in name or "payment" in name}
-
 
 @pytest.fixture
 def scoring_fails_the_test(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -163,22 +191,17 @@ def scoring_fails_the_test(monkeypatch: pytest.MonkeyPatch) -> None:
 @pytest.mark.parametrize(
     ("changes", "code", "fields"),
     [
-        ({"latest_bill": None}, "float_type", {"latest_bill"}),
-        ({"current_limit": 0}, "greater_than", {"current_limit"}),
-        ({"latest_bill": True}, "float_type", {"latest_bill"}),
-        ({"latest_bill": "48123.45"}, "float_type", {"latest_bill"}),
-        ({"months_late": 1.5}, "multiple_of", {"months_late"}),
-        ({"months_late": 10}, "less_than_equal", {"months_late"}),
-        ({"latest_payment": -1}, "greater_than_equal", {"latest_payment"}),
+        ({"requested_limit": None}, "float_type", {"requested_limit"}),
+        ({"requested_limit": 0}, "greater_than", {"requested_limit"}),
+        ({"requested_limit": True}, "float_type", {"requested_limit"}),
+        ({"requested_limit": "61234.5"}, "float_type", {"requested_limit"}),
+        ({"requested_limit": 1e13}, "less_than_equal", {"requested_limit"}),
+        ({"account_id": None}, "string_type", {"account_id"}),
+        ({"account_id": "MY-ACCOUNT"}, "string_pattern_mismatch", {"account_id"}),
+        ({"account_id": "SAMPLE-99"}, "unknown_account", {"account_id"}),
         ({"gender": "F"}, "extra_forbidden", {"gender"}),
+        ({"months_late": 0}, "extra_forbidden", {"months_late"}),  # Nobody states a history.
         ({"\ud800": 1}, "string_unicode", {"body"}),  # Text that UTF-8 cannot express
-        ({"latest_bill": -50_000 * 10.01}, "out_of_range", {"latest_bill", "current_limit"}),
-        # Too large for a number, which must not pass as a value that is missing
-        (
-            {"current_limit": 1e-308},
-            "out_of_range",
-            {"current_limit", *COMPARED_WITH_THE_LIMIT},
-        ),
     ],
 )
 def test_invalid_field_is_named_and_nothing_is_scored_or_stored(
@@ -193,8 +216,24 @@ def test_invalid_field_is_named_and_nothing_is_scored_or_stored(
 
 
 @pytest.mark.usefixtures("scoring_fails_the_test")
+@pytest.mark.parametrize("current_limit", [100, 1e-308])
+def test_an_account_the_model_was_not_checked_for_is_refused(
+    client: TestClient, engine: Engine, current_limit: float
+) -> None:
+    unusual = ACCOUNTS["SAMPLE-01"].model_copy(update={"current_limit": current_limit})
+    use_accounts(client, {"SAMPLE-01": unusual})
+
+    problem = assert_problem(submit(client, LOW_RISK), 422, "invalid_request")
+
+    assert {(e["field"], e["code"]) for e in problem["errors"]} == {("account_id", "out_of_range")}
+    assert "limit_use" in problem["errors"][0]["detail"]
+    assert "5000" not in json.dumps(problem)
+    assert counts(engine) == rows(0)
+
+
+@pytest.mark.usefixtures("scoring_fails_the_test")
 @pytest.mark.parametrize(
-    "content", ["{", "[]", "", '{"months_late": NaN}', '{"months_late": 1e999}']
+    "content", ["{", "[]", "", '{"requested_limit": NaN}', '{"requested_limit": 1e999}']
 )
 def test_unusable_body_is_refused(client: TestClient, engine: Engine, content: str) -> None:
     headers = {"Idempotency-Key": str(uuid4()), "Content-Type": "application/json"}
@@ -225,7 +264,7 @@ def test_random_idempotency_key_is_required(
 def test_same_key_and_body_give_the_same_result(client: TestClient, engine: Engine) -> None:
     key = str(uuid4())
     first = submit(client, LOW_RISK, key)
-    second = submit(client, LOW_RISK | {"current_limit": 50_000.0}, key.upper())
+    second = submit(client, LOW_RISK | {"requested_limit": 60_000.0}, key.upper())
 
     assert (first.status_code, second.status_code) == (201, 201)
     assert second.json() == first.json()
@@ -247,7 +286,7 @@ def test_same_key_with_another_body_is_a_conflict(client: TestClient, engine: En
     answer = submit(client, LOW_RISK, key).json()
 
     problem = assert_problem(
-        submit(client, LOW_RISK | {"current_limit": 50_001}, key), 409, "idempotency_key_reused"
+        submit(client, LOW_RISK | {"requested_limit": 60_001}, key), 409, "idempotency_key_reused"
     )
     assert answer["reference"] not in json.dumps(problem)
     assert counts(engine) == rows(1)
@@ -348,11 +387,11 @@ def test_logs_and_errors_do_not_repeat_what_was_submitted(
     with pytest.MonkeyPatch.context() as patch:
         refuse_in_database(engine, patch)
         failed = submit(client, HIGH_RISK)
-    invalid = submit(client, HIGH_RISK | {"latest_bill": "48123.45"})
+    invalid = submit(client, HIGH_RISK | {"requested_limit": "61234.5"})
 
     assert "refused" in caplog.text
     for output in (caplog.text, failed.text, invalid.text):
-        assert "48123" not in output
+        assert "61234" not in output
 
 
 @pytest.mark.parametrize(
@@ -433,6 +472,14 @@ def test_service_does_not_start_without_an_audit_key(monkeypatch: pytest.MonkeyP
 # The contract
 
 
+def test_the_sample_accounts_are_listed_with_their_history(client: TestClient) -> None:
+    listed = client.get("/v1/sample-accounts").json()
+
+    assert [entry["account_id"] for entry in listed] == list(ACCOUNTS)
+    for entry in listed:
+        assert AccountHistory.model_validate(entry["history"]) == ACCOUNTS[entry["account_id"]]
+
+
 def test_committed_openapi_file_is_up_to_date(tmp_path: Path) -> None:
     written = tmp_path / "openapi.json"
     result = CliRunner().invoke(command_line, ["openapi", "--out", str(written)])
@@ -465,7 +512,7 @@ def test_unique_rules_of_the_database_hold(client: TestClient, engine: Engine) -
     submit(client, LOW_RISK)
     copy = (
         "INSERT INTO applications SELECT 'GBX-CCCC-CCCC', submitted, access_code_hash,"
-        " created_at, idempotency_key_hash FROM applications"
+        " created_at, idempotency_key_hash, account_history FROM applications"
     )
     with (
         engine.connect() as connection,

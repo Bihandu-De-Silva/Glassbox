@@ -17,11 +17,21 @@ from sqlalchemy.exc import IntegrityError, StatementError
 from sqlalchemy.orm import Session
 from sqlalchemy.schema import CreateTable
 
-from glassbox.domain import Application, CaseState, Decision, Lane, Score, ScoreFlag
+from glassbox.domain import (
+    AccountHistory,
+    Application,
+    CaseState,
+    Decision,
+    Lane,
+    Month,
+    Score,
+    ScoreFlag,
+)
 from glassbox.store import (
     add_application,
     add_decision,
     create_database_engine,
+    get_account_history,
     get_application,
     get_decision,
 )
@@ -93,8 +103,11 @@ def schema(engine: Engine) -> dict[str, str]:
         "SELECT name, sql FROM sqlite_master WHERE type <> 'trigger' AND name NOT LIKE '%alembic%'"
     )
     with engine.connect() as connection:
-        # A table that a migration rebuilt has quotes around its name.
-        return {name: (sql or "").replace('"', "") for name, sql in connection.execute(text(query))}
+        # A table that a migration changed has quotes and line breaks in other places.
+        return {
+            name: " ".join((sql or "").replace('"', "").split())
+            for name, sql in connection.execute(text(query))
+        }
 
 
 def make_decision(**changes: Any) -> Decision:
@@ -111,19 +124,12 @@ def make_decision(**changes: Any) -> Decision:
 
 
 def make_application() -> Application:
-    return Application.model_validate(
-        {
-            "requested_limit": 60_000,
-            "current_limit": 50_000,
-            "latest_bill": 12_000,
-            "previous_bill": 11_500,
-            "earlier_bill": -80,
-            "latest_payment": 3_000,
-            "previous_payment": 0,
-            "months_late": 1,
-            "months_late_before": 0,
-        }
-    )
+    return Application(account_id="SAMPLE-01", requested_limit=60_000.0)
+
+
+def make_history() -> AccountHistory:
+    months = [Month(bill=100.5 - n, payment=float(n), months_late=0.0) for n in range(6)]
+    return AccountHistory(current_limit=50_000.0, months=tuple(months))
 
 
 def save_application(session: Session, created_at: datetime = NOON) -> None:
@@ -131,6 +137,7 @@ def save_application(session: Session, created_at: datetime = NOON) -> None:
         session,
         REFERENCE,
         make_application(),
+        make_history(),
         access_code_hash="hash",
         idempotency_key_hash="c" * 64,
         created_at=created_at,
@@ -158,17 +165,24 @@ def test_downgrade_removes_everything_and_upgrade_brings_it_back(engine: Engine,
     assert schema(engine) == before
 
 
-def test_an_application_with_other_fields_is_not_carried_over(engine: Engine, url: str) -> None:
-    command.downgrade(migrations(url), "0002")
-    with Session(engine) as session, session.begin():
-        add_decision(session, make_decision())
-        save_application(session)
+@pytest.mark.parametrize(
+    ("before", "message"),
+    [("0002", "fields of the earlier dataset"), ("0003", "without the six months of history")],
+)
+def test_an_application_with_other_fields_is_not_carried_over(
+    engine: Engine, url: str, before: str, message: str
+) -> None:
+    command.downgrade(migrations(url), before)
+    insert(engine, "decisions", DECISION)
+    earlier = {"reference": REFERENCE, "submitted": "{}", "access_code_hash": "hash"}
+    earlier |= {"idempotency_key_hash": "c" * 64, "created_at": "2027-01-01 12:00:00"}
+    insert(engine, "applications", earlier)
 
-    with pytest.raises(ValueError, match=r"fields of the earlier dataset\..* data/demo"):
+    with pytest.raises(ValueError, match=rf"{message}\..* data/demo"):
         command.upgrade(migrations(url), "head")
 
     with engine.connect() as connection:
-        assert connection.scalar(text("SELECT version_num FROM alembic_version")) == "0002"
+        assert connection.scalar(text("SELECT version_num FROM alembic_version")) == before
         assert connection.scalar(text("SELECT count(*) FROM applications")) == 1
 
 
@@ -328,6 +342,7 @@ def test_erasing_an_application_keeps_the_decision_and_its_events(engine: Engine
 
     with Session(engine) as session:
         assert get_application(session, REFERENCE) is None
+        assert get_account_history(session, REFERENCE) is None
         assert get_decision(session, REFERENCE) == make_decision()
     assert run(engine, "SELECT count(*) FROM audit_events") == 1
 
@@ -366,12 +381,14 @@ def test_application_comes_back_unchanged(engine: Engine) -> None:
 
     with Session(engine) as session:
         assert get_application(session, REFERENCE) == make_application()
+        assert get_account_history(session, REFERENCE) == make_history()
 
 
 def test_unknown_reference_gives_nothing(engine: Engine) -> None:
     with Session(engine) as session:
         assert get_decision(session, REFERENCE) is None
         assert get_application(session, REFERENCE) is None
+        assert get_account_history(session, REFERENCE) is None
 
 
 def test_application_without_decision_is_rejected(engine: Engine) -> None:

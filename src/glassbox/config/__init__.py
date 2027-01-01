@@ -1,5 +1,6 @@
 """Typed settings from YAML and the environment."""
 
+from glassbox.config.accounts import SampleAccounts, load_sample_accounts
 from glassbox.config.data import DataSettings, DataSource, SplitSettings, load_data_settings
 from glassbox.config.features import Feature, FeatureRegistry, load_feature_registry
 from glassbox.config.files import ConfigError, parse_yaml
@@ -16,12 +17,14 @@ __all__ = [
     "FeatureRegistry",
     "ModelSettings",
     "PolicySettings",
+    "SampleAccounts",
     "ServiceSettings",
     "SplitSettings",
     "load_data_settings",
     "load_feature_registry",
     "load_model_settings",
     "load_policy_settings",
+    "load_sample_accounts",
     "load_service_settings",
     "parse_yaml",
 ]

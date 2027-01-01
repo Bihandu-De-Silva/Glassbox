@@ -167,3 +167,90 @@ features:
     reason_group: payment_amount
     actionable: derived
     rationale: How large the last two payments were compared with the present limit
+
+  # The other three months of the six
+  - name: worst_delay
+    source: [PAY_0, PAY_2, PAY_3, PAY_4, PAY_5, PAY_6]
+    dtype: float
+    valid_range: [0, 9]
+    monotone: 1
+    reason_group: repayment_history
+    actionable: derived
+    rationale: The longest delay of the last six months, in months
+
+  - name: months_with_delay
+    source: [PAY_0, PAY_2, PAY_3, PAY_4, PAY_5, PAY_6]
+    dtype: float
+    valid_range: [0, 6]
+    monotone: 1
+    reason_group: repayment_history
+    actionable: derived
+    rationale: In how many of the last six months the account was behind
+
+  - name: average_limit_use
+    source: [BILL_AMT1, BILL_AMT2, BILL_AMT3, BILL_AMT4, BILL_AMT5, BILL_AMT6, LIMIT_BAL]
+    dtype: float
+    valid_range: [-10, 20]
+    winsorise: true
+    monotone: 1
+    reason_group: credit_use
+    actionable: derived
+    rationale: Share of the present credit limit that was in use on average over six months
+
+  - name: bill_change_six_months
+    source: [BILL_AMT1, BILL_AMT6, LIMIT_BAL]
+    dtype: float
+    valid_range: [-20, 20]
+    winsorise: true
+    monotone: 0
+    reason_group: credit_use
+    actionable: derived
+    rationale: How much the bill grew over six months, compared with the limit
+
+  - name: paid_share_six_months
+    source:
+      - PAY_AMT1
+      - PAY_AMT2
+      - PAY_AMT3
+      - PAY_AMT4
+      - PAY_AMT5
+      - BILL_AMT2
+      - BILL_AMT3
+      - BILL_AMT4
+      - BILL_AMT5
+      - BILL_AMT6
+    dtype: float
+    valid_range: [0, 1]
+    monotone: -1
+    reason_group: payment_amount
+    actionable: derived
+    rationale: Share of the bills that was paid over the months that are known
+
+  - name: payment_to_limit_six_months
+    source: [PAY_AMT1, PAY_AMT2, PAY_AMT3, PAY_AMT4, PAY_AMT5, PAY_AMT6, LIMIT_BAL]
+    dtype: float
+    valid_range: [0, 50]
+    winsorise: true
+    monotone: -1
+    reason_group: payment_amount
+    actionable: derived
+    rationale: How large the payments of six months were compared with the present limit
+
+  - name: months_without_payment
+    source:
+      - PAY_AMT1
+      - PAY_AMT2
+      - PAY_AMT3
+      - PAY_AMT4
+      - PAY_AMT5
+      - BILL_AMT2
+      - BILL_AMT3
+      - BILL_AMT4
+      - BILL_AMT5
+      - BILL_AMT6
+    dtype: float
+    valid_range: [0, 5]
+    monotone: 1
+    reason_group: payment_amount
+    actionable: derived
+    rationale: How often nothing was paid although there was a bill

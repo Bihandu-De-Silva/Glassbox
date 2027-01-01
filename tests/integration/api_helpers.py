@@ -8,32 +8,15 @@ from uuid import uuid4
 from fastapi.testclient import TestClient
 from httpx2 import Response
 
+from glassbox.config import load_sample_accounts
+
 ROOT = Path(__file__).parents[2]
 CONFIGS = ROOT / "configs"
 AUDIT_KEY = "the-key-of-this-test-and-of-nothing-else"
 
-LOW_RISK: dict[str, object] = {
-    "requested_limit": 60_000,
-    "current_limit": 50_000,
-    "latest_bill": 5_000,
-    "previous_bill": 4_500,
-    "earlier_bill": 4_000,
-    "latest_payment": 4_500,
-    "previous_payment": 4_000,
-    "months_late": 0,
-    "months_late_before": 0,
-}
-HIGH_RISK: dict[str, object] = {
-    "requested_limit": 60_000,
-    "current_limit": 50_000,
-    "latest_bill": 48_123.45,
-    "previous_bill": 46_000,
-    "earlier_bill": 44_000,
-    "latest_payment": 0,
-    "previous_payment": 500,
-    "months_late": 2,
-    "months_late_before": 1,
-}
+ACCOUNTS = load_sample_accounts(CONFIGS / "sample_accounts.yaml").accounts
+LOW_RISK: dict[str, object] = {"account_id": "SAMPLE-01", "requested_limit": 60_000}
+HIGH_RISK: dict[str, object] = {"account_id": "SAMPLE-05", "requested_limit": 61_234.5}
 
 
 def submit(client: TestClient, body: Any, key: str | None = None) -> Response:

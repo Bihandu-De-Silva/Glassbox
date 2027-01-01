@@ -1,6 +1,6 @@
 """What the endpoints work with, prepared once when the service starts."""
 
-from collections.abc import Iterator
+from collections.abc import Iterator, Mapping
 from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
@@ -10,7 +10,8 @@ from fastapi import Depends, Request
 from pydantic import SecretStr
 from sqlalchemy import Engine
 
-from glassbox.config import ServiceSettings, load_service_settings
+from glassbox.config import ServiceSettings, load_sample_accounts, load_service_settings
+from glassbox.domain import AccountHistory
 from glassbox.modeling.bundle import Bundle, BundleError, load_bundle
 from glassbox.store import create_database_engine
 
@@ -20,6 +21,7 @@ class Service:
     bundle: Bundle
     engine: Engine
     audit_key: SecretStr
+    accounts: Mapping[str, AccountHistory]
 
 
 @contextmanager
@@ -27,9 +29,10 @@ def open_service(configs: Path) -> Iterator[Service]:
     """Load the settings and the bundle, or raise an error that keeps the service from starting."""
     settings = load_service_settings(configs / "service.yaml")
     bundle = load_bundle(_bundle_folder(settings))
+    accounts = load_sample_accounts(configs / "sample_accounts.yaml").accounts
     engine = create_database_engine(settings.database_url.get_secret_value())
     try:
-        yield Service(bundle, engine, settings.audit_key)
+        yield Service(bundle, engine, settings.audit_key, accounts)
     finally:
         engine.dispose()
 

@@ -5,7 +5,8 @@ from pathlib import Path
 
 import pytest
 
-from glassbox.ui.text import LANGUAGES, load_text, parse_number, rewrite_number
+from glassbox.config import load_sample_accounts
+from glassbox.ui.text import LANGUAGES, format_number, load_text, parse_number, rewrite_number
 
 LOCALES = Path(__file__).parents[2] / "locales"
 
@@ -79,6 +80,19 @@ def test_a_number_keeps_its_value_when_the_language_changes(written: str) -> Non
 
     assert parse_number(german, "de") == parse_number(written, "en")
     assert rewrite_number(german, "de", "en") == written
+
+
+def test_amounts_are_written_in_the_language_of_the_page() -> None:
+    assert [format_number(8_500, language) for language in LANGUAGES] == ["8,500", "8.500"]
+    assert format_number(-1_234_567.6, "de") == "-1.234.568"
+
+
+@pytest.mark.parametrize("language", LANGUAGES)
+def test_every_sample_account_has_a_name(language: str) -> None:
+    accounts = load_sample_accounts(LOCALES.parent / "configs/sample_accounts.yaml").accounts
+    named = {key for key in load_text(language, LOCALES) if key.startswith("accounts.")}
+
+    assert named == {f"accounts.{account}" for account in accounts}
 
 
 def test_text_that_is_not_a_number_stays_when_the_language_changes() -> None:

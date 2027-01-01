@@ -5,15 +5,14 @@ from dataclasses import dataclass
 import pandas as pd
 
 from glassbox.config import FeatureRegistry
-from glassbox.features.builder import FIELD_OF_COLUMN, build_features
+from glassbox.features.builder import build_features
 
 
 @dataclass(frozen=True)
 class OutOfRange:
-    """A feature outside its range, and the fields of the application it was computed from."""
+    """A feature outside its range."""
 
     feature: str
-    fields: tuple[str, ...]
     lowest: float
     highest: float
 
@@ -31,6 +30,5 @@ def find_out_of_range(raw: pd.DataFrame, registry: FeatureRegistry) -> list[OutO
         low, high = (float(limit) for limit in feature.valid_range)
         values = built[feature.name].dropna()
         if not values.between(low, high).all():
-            fields = tuple(FIELD_OF_COLUMN[column] for column in feature.source)
-            problems.append(OutOfRange(feature.name, fields, low, high))
+            problems.append(OutOfRange(feature.name, low, high))
     return problems

@@ -239,7 +239,7 @@ sequenceDiagram
   participant P as Policy
   participant D as Database
   U->>A: POST /v1/applications (Idempotency-Key)
-  A->>A: Authenticate, validate, range-check
+  A->>A: Authenticate, validate, look up the history, range-check
   A->>M: build_features, then score
   M-->>A: calibrated probability and contributions
   A->>P: decide(probability, data quality)
@@ -348,7 +348,9 @@ Aim for **at most 40 model features**. A registry entry looks like this:
 
 Removing a feature does not remove bias: other features may still carry the signal. The audit in section 9 is therefore required even though gender and age are excluded.
 
-**What an application is.** An existing card customer asks for a credit limit and states the present limit, the last three bills, the last two payments, and the months behind now and one month ago. No feature is an amount of money, so the currency does not matter. The limit asked for is not a model input; section 7.1 says what it does.
+**What an application is.** An existing card customer names an account and the credit limit asked for. The service looks up the present limit and six months of bills, payments and months behind, as a bank would in its own systems (ADR-019). Here the accounts are invented and live in `configs/sample_accounts.yaml`. No feature is an amount of money, so the currency does not matter.
+
+**What the features cover.** All six months, April to September, and nothing from October, the month of the outcome. A payment answers the bill of the month before. The latest bill is therefore not due yet, and the oldest payment answers a bill that nobody knows, so neither counts when the share that was paid is computed. The limit asked for is not a model input; section 7.1 says what it does.
 
 ### 5.5 Splits
 
@@ -705,6 +707,7 @@ At least 60 cases, half in each language: 30 normal, 15 edge cases (one reason, 
 | Method and path | Role | Purpose |
 |---|---|---|
 | `POST /v1/applications` | public, rate-limited | Submit; returns reference and one-time access code |
+| `GET /v1/sample-accounts` | public | The invented accounts, with their six months (ADR-019) |
 | `POST /v1/auth/applicant` | public, rate-limited | Exchange reference and code for a short-lived token |
 | `POST /v1/auth/staff` | public, rate-limited | Staff login |
 | `GET /v1/applications/{ref}` | that applicant, staff | Public status |
@@ -753,7 +756,7 @@ SQLite in WAL mode, through SQLAlchemy and Alembic. Only the API process writes.
 
 | Table | Content | Notes |
 |---|---|---|
-| `applications` | Reference, submitted fields, access-code hash, idempotency-key hash, timestamps | Erasable; points at the decision, so erasing it leaves the decision intact |
+| `applications` | Reference, submitted fields, account history used for the decision, access-code hash, idempotency-key hash, timestamps | Erasable; points at the decision, so erasing it leaves the decision intact |
 | `decisions` | Reference, probability, flags, lane, state, bundle ID, policy version, reviewer | `CHECK`: declined, contested or upheld requires reviewer, and so does approving outside `AUTO_APPROVE`; `AUTO_APPROVE` allows no flag |
 | `explanations` | Contributions, reasons, counterfactuals | Erasable |
 | `review_actions` | Preliminary view, decision, category, rationale, seconds taken | Insert only |
@@ -843,7 +846,7 @@ Multi-stage build, non-root user, read-only file system apart from the data volu
 | Screen | Must contain | Must not contain |
 |---|---|---|
 | **Start** | What this is, demo banner, three personas, link to the repository | A login wall |
-| **Apply** | Up to 12 fields in three steps, units, examples, inline errors | Gender, age, marital status or education fields |
+| **Apply** | The account, its simulated history, the limit asked for, an example, inline errors | Gender, age, marital status or education fields |
 | **My decision** | Outcome, reasons, alternatives, language switch, letter, contest button | Score, or "declined" before confirmation |
 | **Contest** | Free-text view, what happens next, confirmation | A requirement to justify the request |
 | **Review queue** | Lane, waiting time, flags, filters | Sorting by risk by default |
@@ -851,7 +854,7 @@ Multi-stage build, non-root user, read-only file system apart from the data volu
 | **Audit** | Timeline, replay, chain check | Editing of any kind |
 | **Model** | Performance, fairness with intervals, limits, active version | A single "fairness score" |
 
-Fields that an applicant would not type in, such as six months of bills and payments, come from the chosen persona and are labelled "from a simulated account history".
+Nobody types in six months of bills and payments. They come from the chosen account and are labelled "from a simulated account history".
 
 ### 13.3 States
 
@@ -1217,6 +1220,7 @@ Create each as `docs/adr/NNN-title.md` with context, decision, alternatives and 
 | 016 | PyJWT for sign-in tokens | One algorithm and one key; needs no other package |
 | 017 | Default of Credit Card Clients instead of Home Credit | Its licence covers this project and publishing the results |
 | 018 | A card customer asks for a credit limit | It is the only request that fits the data; the limit asked for is not a model input |
+| 019 | Invented sample accounts supply the account history | Nobody types in six months of figures, and the service could not check them |
 
 ---
 
@@ -1250,7 +1254,7 @@ Everything else in this document is decided. These need, or needed, an answer fr
 | Q4 | Which licence? | M0 | Answered: MIT for the code; the data is excluded |
 | Q5 | Which LLM provider writes the explanation paragraph? | M7 | `TemplateWriter` only |
 | Q6 | May this project use the Home Credit data at all? | Before the download | Answered on 27 December 2026: it is not used (ADR-017) |
-| Q7 | What does somebody apply for, now that the data describes card customers? This settles the form, the role of `LIMIT_BAL` and what a counterfactual may change | Moving the code to the new columns | Answered on 30 December 2026: an existing card customer asks for a credit limit (ADR-018). The history should come from the account, and a counterfactual changes recent repayment behaviour, never the limit |
+| Q7 | What does somebody apply for, now that the data describes card customers? This settles the form, the role of `LIMIT_BAL` and what a counterfactual may change | Moving the code to the new columns | Answered on 30 December 2026: an existing card customer asks for a credit limit (ADR-018). The history comes from the account (ADR-019), and a counterfactual changes recent repayment behaviour, never the limit |
 
 ---
 

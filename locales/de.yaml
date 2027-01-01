@@ -11,8 +11,14 @@ apply:
   tab: Beantragen
   heading: Neuen Kreditrahmen beantragen
   intro: >-
-    Bitte antworten Sie anhand Ihrer letzten drei Kartenrechnungen. Alle Beträge müssen in derselben Währung sein.
+    Wählen Sie eines der erfundenen Konten und sagen Sie uns, welchen Kreditrahmen Sie möchten.
+    Wie das Konto genutzt wurde, schlagen wir selbst nach. Sie müssen es nicht eintippen.
     Wir lehnen Ihren Antrag nie ab, ohne dass ein Mensch ihn angesehen hat.
+  loading: Die Konten werden geladen.
+  unavailable: >-
+    Der Dienst ist gerade nicht erreichbar. Deshalb können Sie im Moment keinen Antrag stellen.
+    Bitte versuchen Sie es in einigen Minuten noch einmal.
+  reload: Noch einmal versuchen
   submit: Antrag senden
   retry: Denselben Antrag noch einmal senden
   sending: Ihr Antrag wird gesendet. Bitte warten Sie und lassen Sie diese Seite offen.
@@ -26,33 +32,13 @@ apply:
     Er wird nicht doppelt gespeichert.
 
 fields:
+  account_id:
+    label: Für welches Konto stellen Sie den Antrag?
+    placeholder: Konto auswählen
+    hint: Diese Konten sind erfunden. Eine Bank würde Ihr eigenes Konto kennen, sobald Sie angemeldet sind.
   requested_limit:
     label: Welchen Kreditrahmen möchten Sie haben?
     hint: "Der ganze neue Rahmen, nicht nur die Erhöhung. Beispiel: 60.000"
-  current_limit:
-    label: Wie hoch ist Ihr Kreditrahmen jetzt?
-    hint: "Beispiel: 50.000"
-  latest_bill:
-    label: Wie hoch war Ihre letzte Monatsrechnung?
-    hint: "Der ganze Betrag der Rechnung. Geben Sie 0 ein, wenn es keine gab, und ein Minus davor, wenn Sie ein Guthaben hatten. Beispiel: 12.000"
-  previous_bill:
-    label: Wie hoch war die Rechnung einen Monat davor?
-    hint: "Beispiel: 11.500"
-  earlier_bill:
-    label: Wie hoch war die Rechnung zwei Monate davor?
-    hint: "Beispiel: 10.800"
-  latest_payment:
-    label: Wie viel haben Sie im Monat der letzten Rechnung gezahlt?
-    hint: "Geben Sie 0 ein, wenn Sie nichts gezahlt haben. Beispiel: 3.000"
-  previous_payment:
-    label: Wie viel haben Sie im Monat davor gezahlt?
-    hint: "Geben Sie 0 ein, wenn Sie nichts gezahlt haben. Beispiel: 2.500"
-  months_late:
-    label: Mit wie vielen Monaten sind Sie jetzt im Rückstand?
-    hint: "Ganze Monate. Geben Sie 0 ein, wenn Sie nicht im Rückstand sind, und 9 für neun Monate oder mehr. Beispiel: 0"
-  months_late_before:
-    label: Mit wie vielen Monaten waren Sie vor einem Monat im Rückstand?
-    hint: "Ganze Monate, wie oben. Beispiel: 0"
   reference:
     label: Antragsnummer
     hint: "Beispiel: GBX-7K2M-9QPD"
@@ -60,17 +46,37 @@ fields:
     label: Zugangscode
     hint: Die 32 Buchstaben und Ziffern, die Sie mit der Antragsnummer erhalten haben.
 
+# Die Namen sind die aus configs/sample_accounts.yaml.
+accounts:
+  SAMPLE-01: Zahlt jede Rechnung ganz
+  SAMPLE-02: Hat die Karte seit sechs Monaten nicht benutzt
+  SAMPLE-03: Zahlt pünktlich, aber nur einen kleinen Teil wachsender Schulden
+  SAMPLE-04: Hat die letzte Zahlung verpasst, nach fünf pünktlichen Monaten
+  SAMPLE-05: Nahe am Kreditrahmen und zwei Monate im Rückstand
+
+history:
+  current_limit: "Kreditrahmen jetzt:"
+  month: Monat
+  bill: Rechnung
+  payment: In diesem Monat gezahlt
+  months_late: Monate im Rückstand
+  months:
+    "0": Letzter Monat
+    "1": 1 Monat davor
+    "2": 2 Monate davor
+    "3": 3 Monate davor
+    "4": 4 Monate davor
+    "5": 5 Monate davor
+  simulated: Aus einem simulierten Kontoverlauf. Eine Zahlung gilt für die Rechnung des Vormonats.
+
 # Die Namen sind die Codes, die der Dienst für ein Feld sendet.
 problems:
   missing: Bitte geben Sie hier etwas an.
   float_type: Bitte geben Sie eine Zahl ein, zum Beispiel 12.000 oder 12000,50.
   greater_than: Bitte geben Sie eine Zahl über null ein.
-  greater_than_equal: Bitte geben Sie null oder eine Zahl darüber ein.
   less_than_equal: Diese Zahl ist zu hoch. Bitte prüfen Sie, ob Sie sich vertippt haben.
-  multiple_of: Bitte geben Sie eine ganze Zahl ein.
-  out_of_range: >-
-    Diese Angabe passt wohl nicht zu Ihren anderen Angaben oder ist ungewöhnlich hoch.
-    Bitte prüfen Sie, ob Sie sich vertippt haben.
+  out_of_range: Dieses Konto hat ungewöhnliche Werte, deshalb können wir es nicht beurteilen. Bitte wählen Sie ein anderes.
+  unknown_account: Dieses Konto kennen wir nicht. Bitte wählen Sie ein anderes.
   other: Bitte prüfen Sie diese Angabe.
 
 receipt:

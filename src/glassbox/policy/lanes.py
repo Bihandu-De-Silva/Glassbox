@@ -21,13 +21,15 @@ def decide(probability: float, flags: frozenset[ScoreFlag], settings: PolicySett
     return Lane.AUTO_APPROVE
 
 
-def flag_request(application: Application, settings: PolicySettings) -> frozenset[ScoreFlag]:
+def flag_request(
+    application: Application, current_limit: float, settings: PolicySettings
+) -> frozenset[ScoreFlag]:
     """Flag a request that the score says nothing about.
 
     The model sees how the account was used under its present limit. The data cannot show what
     would happen under a much higher one.
     """
-    highest = application.current_limit * (1 + settings.max_auto_raise)
+    highest = current_limit * (1 + settings.max_auto_raise)
     if application.requested_limit > highest:
         return frozenset({ScoreFlag.LARGE_RAISE})
     return frozenset()

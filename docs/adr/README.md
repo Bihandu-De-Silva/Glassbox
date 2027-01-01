@@ -22,3 +22,4 @@ Each record explains one decision: the context, the choice, the alternatives and
 | [016](016-pyjwt-for-sign-in-tokens.md) | PyJWT for sign-in tokens | Accepted |
 | [017](017-default-of-credit-card-clients.md) | Default of Credit Card Clients instead of Home Credit | Accepted |
 | [018](018-card-customer-asks-for-a-limit.md) | A card customer asks for a credit limit | Accepted |
+| [019](019-sample-accounts-supply-the-history.md) | Invented sample accounts supply the account history | Accepted |

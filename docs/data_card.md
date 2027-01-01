@@ -62,6 +62,12 @@ No value is missing in the file.
 
 The training split supports the assumption about -2 and 0 without proving it. In the latest month, 12.9% of the customers with -2 and 12.8% of those with 0 defaulted, against 16.6% with -1 (paid on time) and 34.1% with 1 (one month late).
 
+### Features
+
+Fifteen features come from the six months of an account, and [configs/features.yaml](../configs/features.yaml) gives each a reason, a range and a direction. They use April to September only. The outcome is the payment of October, so no feature can know it: the name of each source column fixes its month, and a test compares the list of columns that the features use with the columns of those six months.
+
+A share of the bills that was paid is missing for an account without a bill. That is different from 0, which means that nothing was paid.
+
 ### Splits
 
 The rows are divided at random with seed 0, with the same share of defaults in each split.

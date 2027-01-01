@@ -14,7 +14,7 @@ from glassbox.data.columns import BILLS, ID, LABEL, NAMES, PAYMENTS, STATUS
 MONTHS = 6
 
 # Set by hand so that about 22% of the customers default
-_INTERCEPT = -2.05
+_INTERCEPT = -2.2
 
 
 def generate_customers(rows: int, seed: int) -> pd.DataFrame:
@@ -65,6 +65,7 @@ def generate_customers(rows: int, seed: int) -> pd.DataFrame:
         _INTERCEPT
         + 0.8 * np.minimum(np.maximum(status[0], 0), 3)
         + 0.4 * np.minimum(np.maximum(status[1], 0), 3)
+        + 0.25 * (status > 0).sum(axis=0)
         + 1.6 * bills[0] / limit
         - 0.6 * paid_share
     )
