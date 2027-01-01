@@ -1,12 +1,9 @@
-# Decision policy: spec section 7.1.
-# Margin and loss are illustrative assumptions, not facts about any lender.
-# The thresholds are placeholders on either side of break-even (0.182) until M3 derives them
-# from the policy split, so that about 10% of cases land between them.
-version: provisional-2
-margin: 0.10
-loss_given_default: 0.45
-t_low: 0.15
-t_high: 0.22
+# Assumptions of the decision policy: spec section 7.1. None is a fact about any lender.
+# Training derives the thresholds from them and writes both into the bundle. A new value here
+# therefore needs a new bundle.
+margin: 0.10 # Earned on an amount that is repaid, as a share of it
+loss_given_default: 0.45 # Lost on an amount that is not repaid, as a share of it
+borderline_share: 0.10 # How many cases near break-even people can review
 # The model scores how the account was used, not the limit asked for. Only a request of up to 50%
-# above the present limit can therefore be approved without a person. Also an assumption.
+# above the present limit can therefore be approved without a person.
 max_auto_raise: 0.5

@@ -36,7 +36,7 @@ from glassbox.audit import verify
 from glassbox.cli import app as command_line
 from glassbox.config import ConfigError
 from glassbox.domain import AccountHistory, Application, CaseState, Lane, ScoreFlag
-from glassbox.modeling.bundle import BundleError, CreditModel
+from glassbox.modeling.bundle import BundleError, CreditModel, load_bundle
 from glassbox.store import SqlAuditLog, get_account_history, get_application, get_decision
 
 pytestmark = pytest.mark.usefixtures("settings")
@@ -97,7 +97,7 @@ def test_application_is_decided_and_recorded(
         assert decision is not None
         assert (decision.lane, decision.state) == (lane, state)
         assert decision.score.bundle_id == bundle.name
-        assert decision.policy_version == "provisional-2"
+        assert decision.policy_version == load_bundle(bundle).policy.version
         log = SqlAuditLog(session)
         assert verify(log, SecretStr(AUDIT_KEY)).broken is None
         ((_, event),) = log.events()

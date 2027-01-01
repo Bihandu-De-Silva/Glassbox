@@ -3,13 +3,15 @@
 from pathlib import Path
 
 import pytest
+from policies import POLICY
 from pydantic import ValidationError
 
 from glassbox.config import (
     ConfigError,
     Environment,
+    PolicyAssumptions,
     PolicySettings,
-    load_policy_settings,
+    load_policy_assumptions,
     load_service_settings,
 )
 
@@ -27,12 +29,15 @@ def _clean_environment(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
 
 
 def policy(**changes: object) -> PolicySettings:
-    values = load_policy_settings(POLICY_FILE).model_dump()
-    return PolicySettings.model_validate(values | changes)
+    return PolicySettings.model_validate(POLICY.model_dump() | changes)
+
+
+def test_committed_policy_holds_assumptions_only() -> None:
+    assert type(load_policy_assumptions(POLICY_FILE)) is PolicyAssumptions
 
 
 def test_committed_policy_matches_the_break_even_in_the_spec() -> None:
-    assert load_policy_settings(POLICY_FILE).break_even == pytest.approx(0.182, abs=0.0005)
+    assert load_policy_assumptions(POLICY_FILE).break_even == pytest.approx(0.182, abs=0.0005)
 
 
 @pytest.mark.parametrize("changes", [{"t_low": 0.19}, {"t_high": 0.18}, {"margin": 0.4}])
@@ -43,7 +48,7 @@ def test_thresholds_on_one_side_of_break_even_are_rejected(changes: dict[str, fl
 
 @pytest.mark.parametrize("threshold", ["t_low", "t_high"])
 def test_threshold_may_equal_break_even(threshold: str) -> None:
-    break_even = load_policy_settings(POLICY_FILE).break_even
+    break_even = POLICY.break_even
 
     assert getattr(policy(**{threshold: break_even}), threshold) == break_even
 
@@ -65,28 +70,28 @@ def change_line(tmp_path: Path, source: Path, old: str, new: str) -> Path:
 @pytest.mark.parametrize(
     ("old", "new", "message"),
     [
-        ("t_low: 0.15", "t_lwo: 0.15", r"policy\.yaml: t_lwo: Extra inputs"),
-        ("t_low: 0.15", "", r"policy\.yaml: t_low: Field required"),
-        ("t_low: 0.15", "t_low: low", r"policy\.yaml: t_low: .* valid number"),
-        ("t_low: 0.15", "t_low: 0.19", r"policy\.yaml: .* either side of break-even"),
-        ("t_low: 0.15", "t_low: [", r"policy\.yaml: not valid YAML, line"),
+        ("margin: 0.10", "magrin: 0.10", r"policy\.yaml: magrin: Extra inputs"),
+        ("margin: 0.10", "", r"policy\.yaml: margin: Field required"),
+        ("margin: 0.10", "margin: low", r"policy\.yaml: margin: .* valid number"),
+        ("share: 0.10", "share: 1", r"policy\.yaml: borderline_share: .* less than 1"),
+        ("margin: 0.10", "margin: [", r"policy\.yaml: not valid YAML, line"),
     ],
 )
 def test_mistake_in_a_file_names_the_file_and_the_key(
     tmp_path: Path, old: str, new: str, message: str
 ) -> None:
     with pytest.raises(ConfigError, match=message):
-        load_policy_settings(change_line(tmp_path, POLICY_FILE, old, new))
+        load_policy_assumptions(change_line(tmp_path, POLICY_FILE, old, new))
 
 
 def test_missing_and_empty_files_are_named(tmp_path: Path) -> None:
     path = tmp_path / "policy.yaml"
 
     with pytest.raises(ConfigError, match=r"policy\.yaml: cannot be read"):
-        load_policy_settings(path)
+        load_policy_assumptions(path)
     path.touch()
     with pytest.raises(ConfigError, match=r"policy\.yaml: Input should be"):
-        load_policy_settings(path)
+        load_policy_assumptions(path)
 
 
 def test_environment_wins_over_dotenv_and_dotenv_over_the_file(

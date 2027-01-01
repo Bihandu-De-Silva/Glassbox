@@ -140,18 +140,18 @@ def reliability(target: npt.ArrayLike, probability: npt.ArrayLike) -> list[Bin]:
             Bin(
                 rows=int(count),
                 predicted=float((rows * values)[here].sum() / count),
-                observed=_share(float(defaults), float(count)),
+                observed=share(float(defaults), float(count)),
             )
         )
     return bins
 
 
-def _share(part: float, whole: float) -> Estimate:
+def share(part: float, whole: float) -> Estimate:
     """Return a share with its 95% Wilson interval, which also works close to 0 and 1."""
-    z, share = 1.96, part / whole
-    middle = (share + z**2 / (2 * whole)) / (1 + z**2 / whole)
-    half = z / (1 + z**2 / whole) * np.sqrt(share * (1 - share) / whole + z**2 / (4 * whole**2))
-    return Estimate(share, max(0.0, float(middle - half)), min(1.0, float(middle + half)))
+    z, found = 1.96, part / whole
+    middle = (found + z**2 / (2 * whole)) / (1 + z**2 / whole)
+    half = z / (1 + z**2 / whole) * np.sqrt(found * (1 - found) / whole + z**2 / (4 * whole**2))
+    return Estimate(found, max(0.0, float(middle - half)), min(1.0, float(middle + half)))
 
 
 def measure(

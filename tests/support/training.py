@@ -1,6 +1,8 @@
 """Prepared synthetic customers and quick settings, for every test that needs a trained model."""
 
+from functools import cache
 from pathlib import Path
+from tempfile import TemporaryDirectory
 
 import pandas as pd
 
@@ -25,9 +27,8 @@ def quick_configuration() -> Configuration:
     committed = read_configuration(CONFIGS)
     return Configuration(
         registry_yaml=committed.registry_yaml,
-        policy_yaml=committed.policy_yaml,
         registry=committed.registry,
-        policy=committed.policy,
+        assumptions=committed.assumptions,
         model=quick_settings(),
     )
 
@@ -47,6 +48,9 @@ def make_dataset(folder: Path, rows: int = 6_000) -> Dataset:
     return load_dataset(folder, quick_configuration().registry)
 
 
-def make_candidate(folder: Path, rows: int = 6_000) -> Candidate:
-    prepare_customers(folder, generate_customers(rows=rows, seed=0))
-    return train_candidate("synthetic", folder, quick_configuration())
+@cache
+def small_candidate() -> Candidate:
+    """Train one model for the whole run. No test may change it."""
+    with TemporaryDirectory() as folder:
+        prepare_customers(Path(folder), generate_customers(rows=6_000, seed=0))
+        return train_candidate("synthetic", Path(folder), quick_configuration())

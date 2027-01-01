@@ -5,7 +5,7 @@ from glassbox.config.data import DataSettings, DataSource, SplitSettings, load_d
 from glassbox.config.features import Feature, FeatureRegistry, load_feature_registry
 from glassbox.config.files import ConfigError, parse_yaml
 from glassbox.config.model import ModelSettings, load_model_settings
-from glassbox.config.policy import PolicySettings, load_policy_settings
+from glassbox.config.policy import PolicyAssumptions, PolicySettings, load_policy_assumptions
 from glassbox.config.service import Environment, ServiceSettings, load_service_settings
 
 __all__ = [
@@ -16,6 +16,7 @@ __all__ = [
     "Feature",
     "FeatureRegistry",
     "ModelSettings",
+    "PolicyAssumptions",
     "PolicySettings",
     "SampleAccounts",
     "ServiceSettings",
@@ -23,7 +24,7 @@ __all__ = [
     "load_data_settings",
     "load_feature_registry",
     "load_model_settings",
-    "load_policy_settings",
+    "load_policy_assumptions",
     "load_sample_accounts",
     "load_service_settings",
     "parse_yaml",

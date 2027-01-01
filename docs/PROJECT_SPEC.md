@@ -457,7 +457,7 @@ break_even = margin / (margin + loss_given_default)
 
 With the illustrative assumptions of a 10% margin and a 45% loss given default, `break_even = 0.10 / 0.55 = 0.182`. **These are assumptions, not facts about any lender.** They live in config, and the report includes a sensitivity table.
 
-About 22% of the customers in the data defaulted, so the average case lies above this break-even. A large share may therefore be proposed for decline and need a person. M3 reports the share per lane before anyone relies on these thresholds.
+About 22% of the customers in the data defaulted, so the average case lies above this break-even. A large share is therefore proposed for decline and needs a person: 33% of the `policy` split, besides 10% borderline cases. `docs/model_metrics.json` has the share and default rate of each lane, and the same for other margins and losses.
 
 | Lane | Rule | What follows |
 |---|---|---|

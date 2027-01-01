@@ -4,21 +4,25 @@ The packages may not all import each other, so the command line and the demo mee
 """
 
 import platform
-from collections.abc import Mapping, Sequence
+from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import asdict, dataclass
 from datetime import UTC, datetime
 from importlib.metadata import version
+from itertools import product
 from pathlib import Path
 from typing import Any
 
 from glassbox.config import (
     FeatureRegistry,
     ModelSettings,
+    PolicyAssumptions,
     PolicySettings,
     load_model_settings,
+    load_policy_assumptions,
     parse_yaml,
 )
 from glassbox.data.records import git_state
+from glassbox.domain import Lane
 from glassbox.modeling.baselines import LOGISTIC, predict_baselines
 from glassbox.modeling.bundle import Provenance, write_bundle
 from glassbox.modeling.calibration import Method, compare_methods
@@ -31,11 +35,15 @@ from glassbox.modeling.metrics import (
     compare,
     measure,
     reliability,
+    share,
 )
 from glassbox.modeling.train import TrainingResult, train
+from glassbox.policy import decide, derive_policy
 
 CANDIDATE = "lightgbm"
 MEASURED_ON = "policy"  # The only split besides `test` that nothing is fitted or tuned on
+MARGINS = (0.05, 0.10, 0.15)
+LOSSES = (0.30, 0.45, 0.60)
 PACKAGES = ("lightgbm", "numpy", "pandas", "scikit-learn")
 
 
@@ -44,16 +52,23 @@ class Configuration:
     """The configuration files, each read once, so a bundle holds exactly what was used."""
 
     registry_yaml: bytes
-    policy_yaml: bytes
     registry: FeatureRegistry
-    policy: PolicySettings
+    assumptions: PolicyAssumptions
     model: ModelSettings
 
     @property
     def economics(self) -> Economics:
         """Approve everybody below break-even. That needs no data, so it favours no model."""
-        policy = self.policy
-        return Economics(policy.break_even, policy.margin, policy.loss_given_default)
+        return _economics(self.assumptions)
+
+
+@dataclass(frozen=True)
+class LaneShare:
+    """How many cases a lane holds, and how many of them defaulted."""
+
+    rows: int
+    share: float
+    default_rate: Estimate | None
 
 
 @dataclass(frozen=True)
@@ -68,6 +83,9 @@ class Candidate:
     gain: Mapping[str, Estimate]  # Of LightGBM over the logistic regression
     calibration: Mapping[str, Method]
     reliability: Sequence[Bin]
+    policy: PolicySettings
+    lanes: Mapping[Lane, LaneShare]
+    sensitivity: Sequence[Mapping[str, Any]]
 
     @property
     def metrics(self) -> dict[str, Any]:
@@ -82,6 +100,9 @@ class Candidate:
             "gain_over_logistic_regression": _plain(self.gain),
             "calibration": {name: asdict(method) for name, method in self.calibration.items()},
             "reliability": [asdict(one) for one in self.reliability],
+            "policy": self.policy.model_dump(),
+            "lanes": {lane.value: asdict(share) for lane, share in self.lanes.items()},
+            "sensitivity": list(self.sensitivity),
             "tuning": dict(self.result.tuned.parameters),
         }
 
@@ -89,12 +110,10 @@ class Candidate:
 def read_configuration(configs: Path) -> Configuration:
     """Read and check the files that decide about a model."""
     registry_yaml = (configs / "features.yaml").read_bytes()
-    policy_yaml = (configs / "policy.yaml").read_bytes()
     return Configuration(
         registry_yaml=registry_yaml,
-        policy_yaml=policy_yaml,
         registry=parse_yaml(registry_yaml, FeatureRegistry, str(configs / "features.yaml")),
-        policy=parse_yaml(policy_yaml, PolicySettings, str(configs / "policy.yaml")),
+        assumptions=load_policy_assumptions(configs / "policy.yaml"),
         model=load_model_settings(configs / "model.yaml"),
     )
 
@@ -109,6 +128,8 @@ def train_candidate(source: str, folder: Path, configuration: Configuration) -> 
         CANDIDATE: result.model.predict(features),
     }
     economics, seed = configuration.economics, configuration.model.seed
+    scores = predictions[CANDIDATE].tolist()
+    policy = derive_policy(scores, configuration.assumptions, MEASURED_ON)
     return Candidate(
         source=source,
         configuration=configuration,
@@ -121,6 +142,9 @@ def train_candidate(source: str, folder: Path, configuration: Configuration) -> 
         gain=compare(target, predictions[CANDIDATE], predictions[LOGISTIC], economics, seed=seed),
         calibration=compare_methods(result.model, data, MEASURED_ON, economics, seed=seed),
         reliability=reliability(target, predictions[CANDIDATE]),
+        policy=policy,
+        lanes=_lanes(scores, target, policy),
+        sensitivity=_sensitivity(scores, target, configuration.assumptions),
     )
 
 
@@ -131,7 +155,7 @@ def write_candidate(candidate: Candidate, out: Path) -> Path:
         out,
         model=candidate.result.model,
         registry_yaml=candidate.configuration.registry_yaml,
-        policy_yaml=candidate.configuration.policy_yaml,
+        policy=candidate.policy,
         metrics=candidate.metrics,
         reference_stats=candidate.result.reference_stats,
         provenance=Provenance(
@@ -145,6 +169,54 @@ def write_candidate(candidate: Candidate, out: Path) -> Path:
             },
         ),
     )
+
+
+def _economics(assumptions: PolicyAssumptions) -> Economics:
+    return Economics(assumptions.break_even, assumptions.margin, assumptions.loss_given_default)
+
+
+def _lanes(
+    scores: Sequence[float], target: Iterable[int], policy: PolicySettings
+) -> dict[Lane, LaneShare]:
+    """Count the cases in each lane, and the defaults among them."""
+    outcomes: dict[Lane, list[int]] = {lane: [] for lane in Lane}
+    for score, outcome in zip(scores, target, strict=True):
+        outcomes[decide(score, frozenset(), policy)].append(outcome)
+    return {
+        lane: LaneShare(
+            rows=len(found),
+            share=len(found) / len(scores),
+            default_rate=share(sum(found), len(found)) if found else None,
+        )
+        for lane, found in outcomes.items()
+    }
+
+
+def _sensitivity(
+    scores: Sequence[float], target: Iterable[int], assumptions: PolicyAssumptions
+) -> list[dict[str, Any]]:
+    """Derive the policy again for other margins and losses, because both are assumptions."""
+    labels, rows = list(target), []
+    for margin, loss in product(MARGINS, LOSSES):
+        assumed = assumptions.model_copy(update={"margin": margin, "loss_given_default": loss})
+        try:
+            policy = derive_policy(scores, assumed, MEASURED_ON)
+        except ValueError:  # Break-even is so low that hardly anybody lies below it.
+            continue
+        lanes = _lanes(scores, labels, policy)
+        approved = lanes[Lane.AUTO_APPROVE].default_rate
+        rows.append(
+            {
+                "margin": margin,
+                "loss_given_default": loss,
+                "break_even": policy.break_even,
+                "t_low": policy.t_low,
+                "t_high": policy.t_high,
+                "shares": {lane.value: found.share for lane, found in lanes.items()},
+                "default_rate_among_approved": approved and asdict(approved),
+            }
+        )
+    return rows
 
 
 def _plain(metrics: Mapping[str, Estimate]) -> dict[str, dict[str, float]]:

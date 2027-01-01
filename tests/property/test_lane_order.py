@@ -2,6 +2,7 @@
 
 from hypothesis import given
 from hypothesis import strategies as st
+from policies import POLICY
 
 from glassbox.config import PolicySettings
 from glassbox.domain import Lane, ScoreFlag
@@ -17,6 +18,8 @@ policies = st.builds(
     loss_given_default=st.just(0.45),
     t_low=st.floats(0, BREAK_EVEN, exclude_min=True),
     t_high=st.floats(BREAK_EVEN, 1, exclude_max=True),
+    borderline_share=st.just(0.1),
+    derivation=st.just(POLICY.derivation),
     max_auto_raise=st.floats(0, 10),
 )
 probabilities = st.floats(0, 1)

@@ -8,7 +8,7 @@ YAML files read through `glassbox.config`. Each arrives with the milestone that 
 |---|---|---|
 | `features.yaml` | Status and rationale of every raw column; unlisted columns cannot be used | M1 |
 | `model.yaml` | Seed, training settings and the values that tuning may combine | M1, M3 |
-| `policy.yaml` | Margin, loss given default and thresholds | M1 |
+| `policy.yaml` | Assumptions: margin, loss given default, review capacity and the largest automatic raise | M1, M3 |
 | `service.yaml` | Defaults for the values that differ between machines | M1 |
 | `data.yaml` | Raw files, their hash and the folders made from them | M2 |
 | `sample_accounts.yaml` | Invented accounts with six months of history, which an application can name | M3 |
@@ -17,7 +17,7 @@ YAML files read through `glassbox.config`. Each arrives with the milestone that 
 
 A missing file, an unknown key or a wrong value stops the program with a message that names the file and the key.
 
-The environment can override `service.yaml` and no other file. Every decision records the policy version, so a threshold changes only together with its file.
+The environment can override `service.yaml` and no other file. Training derives the thresholds from `policy.yaml` and writes them into the bundle. Every decision records their version.
 
 ## Environment
 

@@ -13,7 +13,7 @@ from glassbox.config import (
     load_data_settings,
     load_feature_registry,
     load_model_settings,
-    load_policy_settings,
+    load_policy_assumptions,
     load_service_settings,
 )
 from glassbox.data.synthetic import generate_customers, write_customers
@@ -164,7 +164,7 @@ def baselines(
 
     try:
         settings = load_model_settings(configs / "model.yaml")
-        policy = load_policy_settings(configs / "policy.yaml")
+        policy = load_policy_assumptions(configs / "policy.yaml")
         registry = load_feature_registry(configs / "features.yaml")
         customers = load_dataset(
             load_data_settings(configs / "data.yaml").source(source).folder, registry

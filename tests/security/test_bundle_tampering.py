@@ -10,6 +10,7 @@ from typing import Any
 
 import numpy as np
 import pytest
+from policies import POLICY
 from training import make_dataset, quick_settings
 
 from glassbox.config import load_feature_registry
@@ -35,7 +36,7 @@ def write(trained: TrainingResult, out: Path) -> Path:
         out,
         model=trained.model,
         registry_yaml=(CONFIGS / "features.yaml").read_bytes(),
-        policy_yaml=(CONFIGS / "policy.yaml").read_bytes(),
+        policy=POLICY,
         metrics={"roc_auc": 0.7},
         reference_stats=trained.reference_stats,
         provenance=Provenance(

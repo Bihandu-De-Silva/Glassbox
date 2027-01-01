@@ -1,6 +1,6 @@
 # Progress
 
-**Milestone:** M3, Model, is in progress. Next: M3-06, the thresholds.
+**Milestone:** M3, Model, is in progress. Next: M3-07, flags for unusual applications.
 
 **Done in M3**
 
@@ -8,6 +8,7 @@
 - Metrics with 95% bootstrap intervals, a paired comparison of two models, and `glassbox model baselines`, which measures a constant prediction and a logistic regression and logs both to MLflow
 - `glassbox model train`, or `make train`: LightGBM with a direction for each feature, tuned with 50 random combinations on `valid`, calibrated on `calib`, measured on `policy` beside both baselines, logged and written as a bundle. `--source synthetic` does it with invented customers
 - A comparison of four calibration methods, and `glassbox model report`, which copies the metrics of a bundle to `docs/model_metrics.json` and draws `docs/reliability.svg`
+- Thresholds derived from the assumptions in `configs/policy.yaml` and the scores of the `policy` split, the share and default rate of each lane, and a table for other margins and losses
 
 **Done in M2**
 
@@ -48,6 +49,11 @@
 
 **Decisions since the last update**
 
+- **More than four in ten cases need a person.** The thresholds are now 0.166 and 0.198 around the break-even of 0.182. On `policy`, 57% of cases are approved automatically and 10% of these default. Another 10% are borderline, and 33% are proposed for decline, of whom 43% default. The 10% review capacity covers only the band in the middle: a person has to look at the proposed declines as well.
+- The result depends strongly on the assumed margin and loss. With a margin of 5% instead of 10%, 19% of cases are approved automatically. With a loss of 30% instead of 45%, 68% are.
+- `configs/policy.yaml` now holds assumptions only. Training derives the thresholds and writes both into the bundle, so a change there takes effect with the next bundle. The version of a policy is a hash of its content and changes with every threshold.
+- The band is as wide below break-even as above it, and its thresholds have four decimals.
+- The lanes are counted on the split that the thresholds were chosen on. That is fair for the share per lane, and slightly optimistic for the default rates. The `test` split will show the difference.
 - **The calibration error is 0.016 and misses the target of 0.01.** A perfectly calibrated model would exceed 0.024 in 5% of samples of 3,000 rows, so this error can be chance alone. ADR-006 is confirmed: the sigmoid keeps 2,627 distinct scores, isotonic calibration 51, and neither is clearly better calibrated.
 - The sigmoid on log-odds and the one that scikit-learn fits on probabilities give the same results to four decimals. The bundle keeps the log-odds, because a perfect model then needs no correction.
 - **LightGBM beats the logistic regression in ranking, but not in profit.** On `policy` of the real data its ROC-AUC is 0.767 (0.745 to 0.786), which is 0.011 more (0.002 to 0.020). That is just above the 0.01 of spec section 6.1. Its log loss is lower by 0.012. Its profit at break-even is lower by 0.0014 (0.0034 lower to 0.0005 higher), so the profit target of section 6.3 is missed, or at least not shown. The model card says so.
@@ -83,7 +89,7 @@
 - On 30 December 2026 `glassbox data prepare` passed on the real file. Its counts match spec section 5.3, each split has 22.1% defaults, and all eight features are within their ranges.
 - **For M3:** customers who use the least of their limit default more often than the next fifth, 21.8% against 15.0% of the training split. `limit_use` may only raise the risk (`monotone: 1`), so the model cannot follow this. Compare it with a free direction before tuning. `limit_use_before` behaves the same way.
 - `glassbox.validation` is a file beside the packages, because `data` and `features` both need it and may not import each other.
-- An existing card customer asks for a credit limit (ADR-018, which answers Q7). The model scores how the account was used, and the limit asked for is not an input. The policy sends a request of more than 50% above the present limit to a person. The policy version is now `provisional-2`.
+- An existing card customer asks for a credit limit (ADR-018, which answers Q7). The model scores how the account was used, and the limit asked for is not an input. The policy sends a request of more than 50% above the present limit to a person.
 - Every field of an application is required. LightGBM reads a missing value as 0 when no training row lacked one, so a missing delay would count as no delay.
 - The codes -2 and 0 of the repayment status count as "no delay". The source does not explain them, and the raw column keeps them apart.
 - Paying more than the bill counts as paying all of it. Without a bill, the share that was paid is missing.
@@ -159,7 +165,6 @@
 - A ratio with a limit or a bill of zero is missing. A whole column that is absent is an error, not a missing value.
 - The feature ranges are generous assumptions until M2 checks them on the real data.
 - `pandas-stubs` is new in the `dev` group, because pandas has no types of its own.
-- The policy thresholds, 0.15 and 0.22, are placeholders around the break-even of 0.182. M3 derives them from the `policy` split.
 - The environment cannot override the policy file, because every decision records its version.
 - PyYAML is now a direct dependency. It was already installed through other packages. Its type stubs are new in the `dev` group.
 - `domain` and `config` may be imported by every module except `ui`, and `domain` by `config`. The table in spec section 4.3 leaves them out for `modeling`, `explain`, `fairness` and `monitoring`, which need the shared types.

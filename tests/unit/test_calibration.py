@@ -7,7 +7,7 @@ from pathlib import Path
 import numpy as np
 import pytest
 from sklearn.linear_model import LogisticRegression
-from training import make_candidate
+from training import small_candidate
 
 from glassbox.modeling.bundle import load_bundle
 from glassbox.modeling.metrics import reliability
@@ -15,9 +15,9 @@ from glassbox.pipeline import Candidate, write_candidate
 from glassbox.report import CHART_FILE, METRICS_FILE, draw_reliability, write_report
 
 
-@pytest.fixture(scope="module")
-def candidate(tmp_path_factory: pytest.TempPathFactory) -> Candidate:
-    return make_candidate(tmp_path_factory.mktemp("data"))
+@pytest.fixture
+def candidate() -> Candidate:
+    return small_candidate()
 
 
 def test_the_bundle_computes_the_same_probability_as_scikit_learn(

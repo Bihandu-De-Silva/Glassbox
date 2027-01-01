@@ -17,6 +17,7 @@ import lightgbm as lgb
 import numpy as np
 import numpy.typing as npt
 import pandas as pd
+import yaml
 from pydantic import AwareDatetime, BaseModel, ConfigDict, Field
 
 from glassbox.config import FeatureRegistry, PolicySettings, parse_yaml
@@ -105,7 +106,7 @@ def write_bundle(
     *,
     model: CreditModel,
     registry_yaml: bytes,
-    policy_yaml: bytes,
+    policy: PolicySettings,
     metrics: Mapping[str, Any],
     reference_stats: Mapping[str, Any],
     provenance: Provenance,
@@ -117,7 +118,7 @@ def write_bundle(
         "limits.json": _json(LimitTable(limits=dict(model.limits)).model_dump()),
         "metrics.json": _json(metrics),
         "model.txt": model.booster.model_to_string().encode(),
-        "policy.yaml": policy_yaml,
+        "policy.yaml": yaml.safe_dump(policy.model_dump(), sort_keys=False).encode(),
         "reference_stats.json": _json(reference_stats),
     }
     manifest = Manifest(

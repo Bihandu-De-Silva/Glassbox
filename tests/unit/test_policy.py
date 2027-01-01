@@ -1,15 +1,13 @@
 """Low risk may be approved, everything else goes to a person, and no lane declines."""
 
 import math
-from pathlib import Path
 
 import pytest
+from policies import POLICY
 
-from glassbox.config import load_policy_settings
 from glassbox.domain import Application, Lane, ScoreFlag
 from glassbox.policy import decide, flag_request
 
-POLICY = load_policy_settings(Path(__file__).parents[2] / "configs/policy.yaml")
 T_LOW, T_HIGH = POLICY.t_low, POLICY.t_high
 NO_FLAGS: frozenset[ScoreFlag] = frozenset()
 

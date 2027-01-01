@@ -9,7 +9,7 @@ from alembic.config import Config
 from api_helpers import AUDIT_KEY, CONFIGS, ROOT
 from fastapi.testclient import TestClient
 from sqlalchemy import Engine
-from training import make_candidate
+from training import small_candidate
 
 from glassbox.api import create_app
 from glassbox.pipeline import write_candidate
@@ -18,8 +18,7 @@ from glassbox.store import create_database_engine
 
 @pytest.fixture(scope="session")
 def bundle(tmp_path_factory: pytest.TempPathFactory) -> Path:
-    candidate = make_candidate(tmp_path_factory.mktemp("data"))
-    return write_candidate(candidate, tmp_path_factory.mktemp("bundles"))
+    return write_candidate(small_candidate(), tmp_path_factory.mktemp("bundles"))
 
 
 @pytest.fixture
