@@ -82,7 +82,7 @@ def test_missing_data_and_an_unknown_source_give_a_short_error(workplace: Path) 
 def test_training_writes_a_bundle_with_its_origin_and_every_step(workplace: Path) -> None:
     output = run("model", "train", "--source", "synthetic")
 
-    [folder] = (workplace / "bundles").iterdir()
+    [folder] = (workplace / "runs").glob("*/20*")
     manifest = load_bundle(folder).manifest
     head = subprocess.run(["git", "rev-parse", "HEAD"], capture_output=True, text=True, check=True)  # noqa: S607
     assert manifest.git_sha == head.stdout.strip()
@@ -114,7 +114,7 @@ def test_training_outside_a_clone_is_refused(
     monkeypatch.delenv("GIT_WORK_TREE")
     monkeypatch.setenv("GIT_CEILING_DIRECTORIES", str(workplace.parent))
 
-    output = run("model", "train", "--source", "synthetic", "--out", "elsewhere", code=1)
+    output = run("model", "train", "--source", "synthetic", "--runs", "elsewhere", code=1)
 
     assert "Git commit" in output
     assert not (workplace / "elsewhere").exists()
@@ -128,8 +128,8 @@ def openings(folder: Path) -> list[dict[str, object]]:
 def test_the_price_of_restraint_is_published_and_the_vault_logs_its_opening(
     workplace: Path,
 ) -> None:
-    run("model", "train", "--source", "synthetic", "--out", "for_benchmark")
-    [folder] = (workplace / "for_benchmark").iterdir()
+    run("model", "train", "--source", "synthetic", "--runs", "for_benchmark")
+    [folder] = (workplace / "for_benchmark").glob("*/20*")
     before = len(openings(workplace / "data/synthetic"))
 
     output = run("model", "benchmark", str(folder), "--source", "synthetic", "--docs", ".")
@@ -165,3 +165,33 @@ def test_a_model_with_protected_attributes_cannot_become_a_bundle(
         write_candidate(forbidden, tmp_path)
 
     assert list(tmp_path.iterdir()) == []
+
+
+def test_promotion_asks_for_a_reason_and_refuses_everything_but_candidates(
+    workplace: Path,
+) -> None:
+    printed = run("model", "train", "--source", "synthetic", "--runs", "for_promotion")
+    run_id = printed.split("glassbox model promote ")[1].strip()
+    command = ("model", "promote", run_id, "--runs", "for_promotion")
+    run("model", "baselines", "--source", "synthetic")
+    with closing(sqlite3.connect(workplace / "mlflow.db")) as database:
+        others = dict(
+            database.execute("SELECT value, run_uuid FROM tags WHERE key = 'role'").fetchall()
+        )
+
+    for role in ("baseline", "benchmark"):
+        assert f"a {role} is never promoted" in run("model", "promote", others[role], code=1)
+    for unknown in ("0" * 32, "../../elsewhere"):
+        assert "no run with this ID" in run("model", "promote", unknown, code=1)
+    assert "needs a reason" in run(*command, "--rationale", " ", code=1)
+    assert not (workplace / "bundles").exists() or not any((workplace / "bundles").iterdir())
+
+    answer = CliRunner().invoke(app, command, input="Good enough for the demo\n")
+
+    assert answer.exit_code == 0, answer.output
+    for line in ("performance", "calibration", "replay", "fairness", "explanations"):
+        assert line in answer.output
+    [bundle] = (workplace / "bundles").iterdir()
+    promotion = load_bundle(bundle).manifest.promotion
+    assert promotion is not None
+    assert promotion.rationale == "Good enough for the demo"

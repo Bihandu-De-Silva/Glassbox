@@ -161,13 +161,13 @@ def test_the_command_ends_with_all_its_processes(folder: Path, to_all: bool) -> 
 def test_an_interrupted_first_start_can_be_repeated(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    def interrupt(_: object, out: Path) -> None:
+    def interrupt(run: Path, data: object, out: Path, *_: object) -> None:
         (out / "half").mkdir(parents=True)
         raise KeyboardInterrupt
 
     monkeypatch.chdir(ROOT)
     with monkeypatch.context() as patch:
-        patch.setattr(demo, "write_candidate", interrupt)
+        patch.setattr(demo, "promote", interrupt)
         with pytest.raises(KeyboardInterrupt):
             demo.prepare(tmp_path)
     prepared = {"credit_card_clients.csv", "interim", "splits", "vault"}

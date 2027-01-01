@@ -22,8 +22,7 @@ from glassbox.api.problems import FieldProblem, Problem, ProblemError, invalid_r
 from glassbox.api.service import CurrentService, Service
 from glassbox.audit import append
 from glassbox.domain import AccountHistory, Application, CaseState, Decision, Lane, Score
-from glassbox.features import build_features, find_out_of_range, to_raw_columns
-from glassbox.modeling.reference import flag_unusual
+from glassbox.features import find_out_of_range, to_raw_columns
 from glassbox.policy import decide, flag_request
 from glassbox.store import (
     SqlAuditLog,
@@ -178,9 +177,8 @@ def _look_up(service: Service, application: Application) -> AccountHistory:
 
 def _score(service: Service, application: Application, history: AccountHistory) -> Score:
     """Check the ranges and compute the score. The caller has stored nothing yet."""
-    model = service.bundle.model
     raw = to_raw_columns([history])
-    if problems := find_out_of_range(raw, model.registry):
+    if problems := find_out_of_range(raw, service.bundle.model.registry):
         raise invalid_request(
             [
                 FieldProblem(
@@ -192,10 +190,9 @@ def _score(service: Service, application: Application, history: AccountHistory) 
                 for problem in problems
             ]
         )
-    # Before extreme values are cut, because afterwards nothing would be unusual any more
-    [unusual] = flag_unusual(build_features(raw, model.registry), service.bundle.reference)
+    [probability], [unusual] = service.bundle.score(raw)
     return Score(
-        probability=float(model.score(raw)[0]),
+        probability=float(probability),
         bundle_id=service.bundle.manifest.bundle_id,
         flags=unusual | flag_request(application, history.current_limit, service.bundle.policy),
     )

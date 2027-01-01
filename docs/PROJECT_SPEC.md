@@ -441,6 +441,8 @@ bundles/2027-02-14_a1b2c3d/
 
 `glassbox model promote <run_id>` creates a bundle only if all of these pass: performance floor, calibration, fairness gate (9.4), explanation checks (8.5) and replay of 100 sample decisions. It then asks for a typed rationale, which goes into the manifest. MLflow records experiments; the bundle is what runs.
 
+Training leaves a candidate in `runs/<run_id>/`, which the service refuses. A gate that is not evaluated yet, or a model trained on invented customers, makes a bundle "for demo use only", and the service then needs `GLASSBOX_ENV=demo`. The calibration gate passes at an error of at most 0.01, or if a perfectly calibrated model would show the error by chance in as many rows.
+
 ---
 
 ## 7. Decision policy and human oversight

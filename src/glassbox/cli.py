@@ -3,8 +3,9 @@
 import json
 import signal
 import time
+from collections.abc import Sequence
 from pathlib import Path
-from typing import Annotated
+from typing import TYPE_CHECKING, Annotated
 
 import typer
 
@@ -17,6 +18,9 @@ from glassbox.config import (
     load_service_settings,
 )
 from glassbox.data.synthetic import generate_customers, write_customers
+
+if TYPE_CHECKING:
+    from glassbox.modeling.bundle import Gate
 
 # Local variables stay out of error output, because they can hold applicant data.
 app = typer.Typer(no_args_is_help=True, pretty_exceptions_show_locals=False)
@@ -146,6 +150,11 @@ def prepare_data(
     typer.echo(f"All {len(registry.features)} features are within the ranges of the registry.")
 
 
+RunsFolder = Annotated[
+    Path, typer.Option(file_okay=False, help="Folder with the candidates, one per run.")
+]
+
+
 @model.command()
 def baselines(
     source: Annotated[
@@ -203,11 +212,9 @@ def train(
     configs: Annotated[
         Path, typer.Option(file_okay=False, help="Folder with the configuration files.")
     ] = Path("configs"),
-    out: Annotated[
-        Path, typer.Option(file_okay=False, help="Folder that receives the new bundle folder.")
-    ] = Path("bundles"),
+    runs: RunsFolder = Path("runs"),
 ) -> None:
-    """Tune, train, calibrate and measure a model, log it to MLflow and write it as a bundle."""
+    """Tune, train, calibrate and measure a model, log it to MLflow and keep it in `runs/`."""
     # Imported here because the service environment has the command but not scikit-learn.
     from glassbox.modeling.tracking import log_run
     from glassbox.pipeline import CANDIDATE, read_configuration, train_candidate, write_candidate
@@ -215,8 +222,7 @@ def train(
     try:
         folder = load_data_settings(configs / "data.yaml").source(source).folder
         candidate = train_candidate(source, folder, read_configuration(configs))
-        bundle = write_candidate(candidate, out)
-        log_run(
+        run_id = log_run(
             CANDIDATE,
             data=candidate.data,
             source=source,
@@ -225,6 +231,7 @@ def train(
             parameters={"seed": candidate.configuration.model.seed}
             | dict(candidate.result.tuned.parameters),
         )
+        bundle = write_candidate(candidate, runs / run_id)
     except OSError as error:
         typer.echo(f"{error.filename}: cannot be read or written ({error.strerror})", err=True)
         raise typer.Exit(1) from None
@@ -239,6 +246,47 @@ def train(
     for metric, estimate in candidate.gain.items():
         typer.echo(f"  {metric}: {estimate}")
     typer.echo(f"\nWrote {bundle}")
+    typer.echo(f"To check it and let it run: glassbox model promote {run_id}")
+
+
+@model.command()
+def promote(
+    run_id: Annotated[str, typer.Argument(help="The ID that `glassbox model train` printed.")],
+    rationale: Annotated[
+        str | None, typer.Option(help="Why this model may run. Asked for when left out.")
+    ] = None,
+    configs: Annotated[
+        Path, typer.Option(file_okay=False, help="Folder with the configuration files.")
+    ] = Path("configs"),
+    runs: RunsFolder = Path("runs"),
+    out: Annotated[
+        Path, typer.Option(file_okay=False, help="Folder that receives the finished bundle.")
+    ] = Path("bundles"),
+) -> None:
+    """Check every gate, ask for a reason and write the bundle that the service may use."""
+    from glassbox.modeling.dataset import load_dataset
+    from glassbox.modeling.tracking import run_tags
+    from glassbox.promotion import describe_gates, promote
+
+    def ask(gates: "Sequence[Gate]") -> str:
+        typer.echo(describe_gates(gates))
+        return typer.prompt("Why may this model run?") if rationale is None else rationale
+
+    try:
+        tags = run_tags(run_id)
+        if tags["role"] != "candidate":
+            raise ValueError(f"{run_id}: a {tags['role']} is never promoted, only a candidate")
+        registry = load_feature_registry(configs / "features.yaml")
+        source = load_data_settings(configs / "data.yaml").source(tags["source"])
+        limits = load_model_settings(configs / "model.yaml").gates
+        bundle = promote(runs / run_id, load_dataset(source.folder, registry), out, limits, ask)
+    except OSError as error:
+        typer.echo(f"{error.filename}: cannot be read or written ({error.strerror})", err=True)
+        raise typer.Exit(1) from None
+    except ValueError as error:
+        typer.echo(str(error), err=True)
+        raise typer.Exit(1) from None
+    typer.echo(f"Wrote {bundle}")
 
 
 @model.command()

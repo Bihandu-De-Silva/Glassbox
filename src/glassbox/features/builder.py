@@ -106,7 +106,13 @@ def build_features(
     if absent := [column for column in needed if column not in raw.columns]:
         raise ValueError(f"raw columns missing from the input: {', '.join(absent)}")
 
-    features = pd.DataFrame({f.name: _build(raw, f) for f in registry.features}, index=raw.index)
+    # Converted once, because most columns belong to several features
+    categories = {column for f in registry.features if f.dtype == "category" for column in f.source}
+    source = pd.DataFrame(
+        {name: raw[name] if name in categories else _as_float(raw[name]) for name in needed},
+        index=raw.index,
+    )
+    features = pd.DataFrame({f.name: _build(source, f) for f in registry.features}, index=raw.index)
     return features if limits is None else winsorise(features, registry, limits)
 
 
@@ -130,15 +136,15 @@ def winsorise(features: pd.DataFrame, registry: FeatureRegistry, limits: Limits)
     return features.assign(**{name: features[name].clip(*limits[name]) for name in limits})
 
 
-def _build(raw: pd.DataFrame, feature: Feature) -> pd.Series:
-    source = raw[list(feature.source)]
+def _build(columns: pd.DataFrame, feature: Feature) -> pd.Series:
+    source = columns[list(feature.source)]
     if feature.dtype == "category":
         values = _FORMULAS[feature.name](source)
         if not values.dropna().isin(feature.valid_range).all():
             raise ValueError(f"{feature.name}: the input has a value that is not in valid_range")
         # Listing the categories gives one row the same coding as a whole batch.
         return values.astype(pd.CategoricalDtype(list(feature.valid_range)))
-    return _FORMULAS[feature.name](source.apply(_as_float))
+    return _FORMULAS[feature.name](source)
 
 
 def _as_float(column: pd.Series) -> pd.Series:

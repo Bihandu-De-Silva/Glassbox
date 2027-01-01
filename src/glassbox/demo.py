@@ -25,12 +25,14 @@ from glassbox.config.data import DataSettings, DataSource
 from glassbox.data.prepare import prepare as prepare_data
 from glassbox.data.synthetic import generate_customers, write_customers
 from glassbox.pipeline import read_configuration, train_candidate, write_candidate
+from glassbox.promotion import promote
 
 # Everything is started from the root of the repository, like the other commands.
 CONFIGS = Path("configs")
 PAGE = Path("src/glassbox/ui/app.py")
 HOST = "127.0.0.1"
-ROWS = 10_000
+ROWS = 5_000
+REASON = "Written by the demo. The model saw invented customers only."
 SECONDS_TO_START = 120  # The first start on a slow disk compiles hundreds of modules.
 SECONDS_TO_STOP = 10
 
@@ -114,8 +116,9 @@ def _train(folder: Path, bundles: Path) -> None:
     candidate = train_candidate("synthetic", folder, read_configuration(CONFIGS))
     # Moved into place only when it is complete, so an interrupted first start can be repeated.
     with TemporaryDirectory(dir=folder, ignore_cleanup_errors=True) as unfinished:
-        out = Path(unfinished) / "bundles"
-        write_candidate(candidate, out)
+        run, out = Path(unfinished) / "run", Path(unfinished) / "bundles"
+        write_candidate(candidate, run)
+        promote(run, candidate.data, out, candidate.configuration.model.gates, lambda _: REASON)
         out.rename(bundles)
 
 

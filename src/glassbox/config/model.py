@@ -23,6 +23,13 @@ class SearchSettings(_Entry):
     min_gain_to_split: tuple[Annotated[float, Field(ge=0)], ...] = Field(min_length=1)
 
 
+class GateLimits(_Entry):
+    """What a candidate must reach before it may run: spec sections 6.3 and 6.5."""
+
+    min_roc_auc: float = Field(ge=0.5, le=1)
+    max_calibration_error: float = Field(gt=0, le=1)
+
+
 class ModelSettings(_Entry):
     """How LightGBM is trained and tuned."""
 
@@ -31,6 +38,7 @@ class ModelSettings(_Entry):
     max_rounds: int = Field(ge=1)
     early_stopping_rounds: int = Field(ge=1)
     search: SearchSettings
+    gates: GateLimits
 
 
 def load_model_settings(path: Path) -> ModelSettings:

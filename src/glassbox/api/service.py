@@ -10,9 +10,14 @@ from fastapi import Depends, Request
 from pydantic import SecretStr
 from sqlalchemy import Engine
 
-from glassbox.config import ServiceSettings, load_sample_accounts, load_service_settings
+from glassbox.config import (
+    Environment,
+    ServiceSettings,
+    load_sample_accounts,
+    load_service_settings,
+)
 from glassbox.domain import AccountHistory
-from glassbox.modeling.bundle import Bundle, BundleError, load_bundle
+from glassbox.modeling.bundle import Bundle, BundleError, load_bundle, require_usable
 from glassbox.store import create_database_engine
 
 
@@ -29,6 +34,7 @@ def open_service(configs: Path) -> Iterator[Service]:
     """Load the settings and the bundle, or raise an error that keeps the service from starting."""
     settings = load_service_settings(configs / "service.yaml")
     bundle = load_bundle(_bundle_folder(settings))
+    require_usable(bundle, demo=settings.env is Environment.DEMO)
     accounts = load_sample_accounts(configs / "sample_accounts.yaml").accounts
     engine = create_database_engine(settings.database_url.get_secret_value())
     try:
@@ -40,14 +46,16 @@ def open_service(configs: Path) -> Iterator[Service]:
 def _bundle_folder(settings: ServiceSettings) -> Path:
     """Find the one bundle to use. Training another one must not silently change the decisions."""
     folder = settings.bundle_dir
-    names = sorted(path.name for path in folder.iterdir()) if folder.is_dir() else []
+    found = folder.iterdir() if folder.is_dir() else ()
+    # A dot marks a promotion that was interrupted.
+    names = sorted(path.name for path in found if not path.name.startswith("."))
     if settings.bundle_id is not None:
         # Compared with the names, so that the setting cannot point out of the folder.
         if settings.bundle_id not in names:
             raise BundleError(f"{folder}: no bundle with the name in GLASSBOX_BUNDLE_ID")
         return folder / settings.bundle_id
     if not names:
-        raise BundleError(f"{folder}: no bundle. `glassbox model train` creates one")
+        raise BundleError(f"{folder}: no bundle. `glassbox model promote` creates one")
     if len(names) > 1:
         raise BundleError(
             f"{folder}: several bundles. Set GLASSBOX_BUNDLE_ID to one of {', '.join(names)}"

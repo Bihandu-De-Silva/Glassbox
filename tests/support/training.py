@@ -11,10 +11,24 @@ from glassbox.config.data import DataSettings, DataSource
 from glassbox.data.prepare import prepare
 from glassbox.data.synthetic import generate_customers, write_customers
 from glassbox.modeling.dataset import Dataset, load_dataset
-from glassbox.pipeline import Candidate, Configuration, read_configuration, train_candidate
+from glassbox.pipeline import (
+    Candidate,
+    Configuration,
+    read_configuration,
+    train_candidate,
+    write_candidate,
+)
+from glassbox.promotion import promote
 
 ROOT = Path(__file__).parents[2]
 CONFIGS = ROOT / "configs"
+
+
+def promote_candidate(candidate: Candidate, folder: Path) -> Path:
+    """Write the bundle that a service in demo mode may load."""
+    write_candidate(candidate, folder / "run")
+    limits = candidate.configuration.model.gates
+    return promote(folder / "run", candidate.data, folder / "bundles", limits, lambda _: "a test")
 
 
 def quick_settings() -> ModelSettings:

@@ -192,13 +192,19 @@ Each result has a 95% interval and is logged to `mlflow.db`, which Git ignores. 
 uv run mlflow server --backend-store-uri sqlite:///mlflow.db --host 127.0.0.1
 ```
 
-To tune and train the model on them, compare it with both baselines and write it as a bundle in `bundles/`, which Git ignores as well:
+To tune and train the model on them, and compare it with both baselines:
 
 ```bash
 uv run glassbox model train --source synthetic
 ```
 
-Without `--source` it uses the real data, once that is prepared. The search takes less than a minute.
+Without `--source` it uses the real data, once that is prepared. The search takes less than a minute. The result is a candidate in `runs/`, and the last line names the command that checks it:
+
+```bash
+uv run glassbox model promote <run id>
+```
+
+This prints every gate, asks why the model may run and writes a bundle to `bundles/`. Git ignores both folders. Until the fairness gate arrives with M5, every bundle is for demo use only.
 
 To measure what the rules of the project cost, name the bundle. This trains three models that must not be used, and opens the vault with gender and age:
 
@@ -212,7 +218,7 @@ To create the database `glassbox.sqlite3`, which Git ignores too, or bring it up
 uv run alembic upgrade head
 ```
 
-To start the service on `http://127.0.0.1:8000`, with the same audit key and the bundle from above:
+To start the service on `http://127.0.0.1:8000`, with the same audit key, the bundle from above and `GLASSBOX_ENV=demo`:
 
 ```bash
 uv run uvicorn --factory glassbox.api:create_app

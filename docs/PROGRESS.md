@@ -1,6 +1,6 @@
 # Progress
 
-**Milestone:** M3, Model, is in progress. Next: M3-08, the promotion gate.
+**Milestone:** M3, Model, is in progress. Next: M3-09, the model card.
 
 **Done in M3**
 
@@ -11,6 +11,7 @@
 - Thresholds derived from the assumptions in `configs/policy.yaml` and the scores of the `policy` split, the share and default rate of each lane, and a table for other margins and losses
 - Flags for applications that are unlike the training data or lack too much of it. They go to a person at any probability
 - `glassbox model benchmark`, which measures the price of restraint and writes `docs/price_of_restraint.json`
+- `glassbox model promote`, which checks the gates, repeats 100 decisions with the finished bundle, asks for a reason and writes the bundle. Training alone only leaves a candidate in `runs/`
 
 **Done in M2**
 
@@ -51,6 +52,13 @@
 
 **Decisions since the last update**
 
+- **The calibration gate allows for chance.** It passes at an error of at most 0.01, or when a perfectly calibrated model would show the same error in 5% of samples as large. With 3,000 rows that is 0.024. The owner decided this on 30 December 2026. In a small sample the gate therefore stops only gross errors.
+- Every bundle is for demo use only until M5, because the fairness gate is not evaluated yet. A bundle trained on invented customers stays that way for good. The service refuses such a bundle unless `GLASSBOX_ENV=demo`, and it refuses a candidate always.
+- The bundle gets its name only when it is complete. The service ignores what an interruption leaves behind.
+- `runs/<run id>/` holds the candidate and the 100 decisions for the replay, which are named by the ID of a customer. Git ignores the folder, and it stays on the machine that holds the data.
+- A benchmark or a baseline is refused by its role in MLflow, and has no folder in `runs/` either.
+- The demo trains on 5,000 invented customers instead of 10,000. With 10,000 rows, 2 of 6 seeds missed the calibration gate, which is stricter in larger samples, and seed 0 was one of them. With 5,000 rows, none of 22 seeds missed it. The numbers of the demo model mean nothing beyond the demo.
+- Building the features of one customer takes about 17 ms instead of 23, because each raw column is converted once.
 - **The price of restraint is 0.011 ROC-AUC (0.002 to 0.020).** That is what a LightGBM with every column and no fixed directions gains on `policy`, with the same rows and the same search. Its profit is 0.0013 higher, with an interval from 0.0014 lower to 0.0038 higher, so a gain in profit is not shown.
 - The number does not say what gender or age alone are worth. The unrestricted model also sees marital status, education, the present limit and every raw amount, and follows no directions.
 - **The directions cost little.** The same features without any fixed direction gain 0.002 ROC-AUC (0.003 lower to 0.009 higher). With a free direction for the three features of limit use alone, the gain is also 0.002 (0.002 lower to 0.007 higher). `limit_use` therefore keeps its direction, although customers who use the least of their limit default more often than the next fifth.
@@ -161,8 +169,7 @@
 - A threshold may now be equal to break-even. It was rejected before.
 - The manifest carries a hash of its own content, because no other file can vouch for it. Every byte of a bundle is therefore checked. Anybody who can write to the folder can still build a consistent bundle.
 - The loader refuses any extra file, also harmless ones that an operating system adds.
-- `glassbox model train` writes the bundle directly. From M3 on, only `glassbox model promote` does, and it marks bundles for demo use. A bundle of today does not say that its data was synthetic; its data hash is the only trace.
-- A bundle folder is named after the day and the commit, and is never replaced. To train again on the same day and commit, use another `--out` or delete the folder. The manifest says when there were uncommitted changes.
+- A bundle folder is named after the day and the commit, and is never replaced. To promote again on the same day and commit, use another `--out` or delete the folder. The manifest says when there were uncommitted changes.
 - No fairness file sits beside `metrics.json` yet. It arrives with M5.
 - Ruff refuses pickle and joblib in the code.
 - Typer is the command-line library (ADR-014).

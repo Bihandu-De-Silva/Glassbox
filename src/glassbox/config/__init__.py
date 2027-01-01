@@ -4,7 +4,7 @@ from glassbox.config.accounts import SampleAccounts, load_sample_accounts
 from glassbox.config.data import DataSettings, DataSource, SplitSettings, load_data_settings
 from glassbox.config.features import Feature, FeatureRegistry, load_feature_registry
 from glassbox.config.files import ConfigError, parse_yaml
-from glassbox.config.model import ModelSettings, load_model_settings
+from glassbox.config.model import GateLimits, ModelSettings, load_model_settings
 from glassbox.config.policy import PolicyAssumptions, PolicySettings, load_policy_assumptions
 from glassbox.config.service import Environment, ServiceSettings, load_service_settings
 
@@ -15,6 +15,7 @@ __all__ = [
     "Environment",
     "Feature",
     "FeatureRegistry",
+    "GateLimits",
     "ModelSettings",
     "PolicyAssumptions",
     "PolicySettings",

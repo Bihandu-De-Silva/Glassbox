@@ -9,16 +9,15 @@ from alembic.config import Config
 from api_helpers import AUDIT_KEY, CONFIGS, ROOT
 from fastapi.testclient import TestClient
 from sqlalchemy import Engine
-from training import small_candidate
+from training import promote_candidate, small_candidate
 
 from glassbox.api import create_app
-from glassbox.pipeline import write_candidate
 from glassbox.store import create_database_engine
 
 
 @pytest.fixture(scope="session")
 def bundle(tmp_path_factory: pytest.TempPathFactory) -> Path:
-    return write_candidate(small_candidate(), tmp_path_factory.mktemp("bundles"))
+    return promote_candidate(small_candidate(), tmp_path_factory.mktemp("model"))
 
 
 @pytest.fixture
@@ -28,6 +27,7 @@ def database(tmp_path: Path) -> Path:
 
 @pytest.fixture
 def settings(bundle: Path, database: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("GLASSBOX_ENV", "demo")  # Invented customers trained this model.
     monkeypatch.setenv("GLASSBOX_AUDIT_KEY", AUDIT_KEY)
     monkeypatch.setenv("GLASSBOX_BUNDLE_DIR", str(bundle.parent))
     monkeypatch.setenv("GLASSBOX_DATABASE_URL", f"sqlite:///{database.as_posix()}")

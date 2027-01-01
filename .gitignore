@@ -184,6 +184,7 @@ cython_debug/
 /data/*
 !/data/README.md
 /bundles/
+/runs/
 /mlruns/
 /mlflow.db*
 *.sqlite3

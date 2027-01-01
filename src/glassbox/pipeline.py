@@ -3,6 +3,7 @@
 The packages may not all import each other, so the command line and the demo meet them here.
 """
 
+import json
 import platform
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import asdict, dataclass
@@ -11,6 +12,8 @@ from importlib.metadata import version
 from itertools import product
 from pathlib import Path
 from typing import Any
+
+import numpy as np
 
 from glassbox.config import (
     FeatureRegistry,
@@ -42,6 +45,7 @@ from glassbox.modeling.reference import Flags, flag_unusual
 from glassbox.modeling.tracking import log_run
 from glassbox.modeling.train import TrainingResult, train
 from glassbox.policy import decide, derive_policy
+from glassbox.promotion import REPLAY_FILE, REPLAYED, expected_result
 
 CANDIDATE = "lightgbm"
 BENCHMARK_ROLE = "benchmark"  # Never deployable: promotion refuses this role
@@ -192,11 +196,15 @@ def price_restraint(
     }
 
 
-def write_candidate(candidate: Candidate, out: Path) -> Path:
-    """Write the bundle and return its folder."""
+def write_candidate(candidate: Candidate, run: Path) -> Path:
+    """Write the candidate into the folder of its run, and return its own folder.
+
+    Beside it go the decisions of 100 customers, for the replay when it is promoted. They are
+    named by their ID, so a run folder stays on the machine that holds the data.
+    """
     git_sha, uncommitted_changes = git_state()
-    return write_bundle(
-        out,
+    folder = write_bundle(
+        run,
         model=candidate.result.model,
         registry_yaml=candidate.configuration.registry_yaml,
         policy=candidate.policy,
@@ -213,6 +221,27 @@ def write_candidate(candidate: Candidate, out: Path) -> Path:
             },
         ),
     )
+    (run / REPLAY_FILE).write_text(json.dumps(_sample_decisions(candidate)), encoding="utf-8")
+    return folder
+
+
+def _sample_decisions(candidate: Candidate) -> dict[str, Any]:
+    """Take 100 customers and what the model in memory says about them."""
+    features, _ = candidate.data.rows(MEASURED_ON)
+    rows = sorted(
+        np.random.default_rng(candidate.configuration.model.seed).choice(
+            len(features), min(REPLAYED, len(features)), replace=False
+        )
+    )
+    probabilities = candidate.result.model.predict(features)
+    return {
+        str(features.index[row]): expected_result(
+            float(probabilities[row]),
+            candidate.flags[row],
+            decide(float(probabilities[row]), candidate.flags[row], candidate.policy),
+        )
+        for row in rows
+    }
 
 
 def _economics(assumptions: PolicyAssumptions) -> Economics:

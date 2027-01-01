@@ -7,10 +7,13 @@ not prove who made the bundle.
 
 import hashlib
 import json
-from collections.abc import Mapping
+from collections.abc import Callable, Iterator, Mapping
+from contextlib import contextmanager
 from dataclasses import dataclass
 from datetime import datetime
+from enum import StrEnum
 from pathlib import Path
+from tempfile import TemporaryDirectory
 from typing import Annotated, Any
 
 import lightgbm as lgb
@@ -21,8 +24,8 @@ import yaml
 from pydantic import AwareDatetime, BaseModel, ConfigDict, Field
 
 from glassbox.config import FeatureRegistry, PolicySettings, parse_yaml
-from glassbox.features import Limits, build_features
-from glassbox.modeling.reference import TrainingReference
+from glassbox.features import Limits, build_features, winsorise
+from glassbox.modeling.reference import Flags, TrainingReference, flag_unusual
 
 MANIFEST = "manifest.json"
 CONTENT = (
@@ -72,8 +75,34 @@ class Provenance(_Entry):
     versions: dict[str, str]
 
 
+class GateResult(StrEnum):
+    PASSED = "passed"
+    FAILED = "failed"
+    NOT_EVALUATED = "not evaluated"
+
+
+class Gate(_Entry):
+    """One check that a candidate has to pass."""
+
+    name: str
+    value: str
+    limit: str
+    result: GateResult
+
+
+class Promotion(_Entry):
+    """Who may use this bundle, and why somebody decided so."""
+
+    promoted_at: AwareDatetime
+    rationale: str = Field(min_length=1)
+    gates: tuple[Gate, ...] = Field(min_length=1)
+    source: str  # Real or invented customers
+    demo_only: bool
+
+
 class Manifest(Provenance):
     bundle_id: str = Field(min_length=1)
+    promotion: Promotion | None = None  # A candidate has none, and the service refuses it.
     files: dict[str, Sha256]
 
 
@@ -102,6 +131,13 @@ class Bundle:
     policy: PolicySettings
     reference: TrainingReference
 
+    def score(self, raw: pd.DataFrame) -> tuple[npt.NDArray[np.float64], list[Flags]]:
+        """Return the probability and the flags of each raw row. The service calls nothing else."""
+        # Before extreme values are cut, because afterwards nothing would be unusual any more
+        features = build_features(raw, self.model.registry)
+        cut = winsorise(features, self.model.registry, self.model.limits)
+        return self.model.predict(cut), flag_unusual(features, self.reference)
+
 
 def write_bundle(
     out: Path,
@@ -113,7 +149,7 @@ def write_bundle(
     reference: TrainingReference,
     provenance: Provenance,
 ) -> Path:
-    """Write a new bundle folder inside `out` and return its path. Bundles are never replaced."""
+    """Write a new candidate inside `out` and return its folder. The service does not load it."""
     names = [feature.name for feature in model.registry.features]
     if model.booster.feature_name() != names:
         raise BundleError("the model uses other features than the registry allows")
@@ -131,15 +167,45 @@ def write_bundle(
         bundle_id=_bundle_id(provenance.created_at, provenance.git_sha),
         files={name: _sha256(content[name]) for name in CONTENT},
     )
-    folder = out / manifest.bundle_id
-    try:
-        folder.mkdir(parents=True)
-    except FileExistsError:
-        raise BundleError(f"{folder}: already exists, and a bundle is never replaced") from None
-    # The manifest comes last, so an interrupted write leaves a folder that cannot be loaded.
+    with _unfinished(out, manifest.bundle_id) as staged:
+        _write(staged, content, manifest)
+    return out / manifest.bundle_id
+
+
+def finish_bundle(candidate: Path, out: Path, judge: Callable[[Bundle], Promotion]) -> Path:
+    """Copy a candidate into `out` with its promotion, which `judge` decides from the copy.
+
+    The copy gets its name only when it is complete, so an interruption leaves no half of one.
+    """
+    manifest, content = _read_verified(candidate)
+    if manifest.promotion is not None:
+        raise BundleError(f"{candidate}: promoted already")
+    with _unfinished(out, manifest.bundle_id) as staged:
+        _write(staged, content, manifest)
+        promotion = judge(load_bundle(staged))
+        _write(staged, {}, manifest.model_copy(update={"promotion": promotion}))
+        load_bundle(staged)
+    return out / manifest.bundle_id
+
+
+@contextmanager
+def _unfinished(out: Path, name: str) -> Iterator[Path]:
+    """Give a folder to write into, and move it to its place if nothing went wrong."""
+    folder = out / name
+    if folder.exists():
+        raise BundleError(f"{folder}: already exists, and a bundle is never replaced")
+    out.mkdir(parents=True, exist_ok=True)
+    # The service ignores names with a dot, should a power cut leave one behind.
+    with TemporaryDirectory(dir=out, prefix=".unfinished-", ignore_cleanup_errors=True) as place:
+        staged = Path(place) / name
+        staged.mkdir()
+        yield staged
+        staged.rename(folder)
+
+
+def _write(folder: Path, content: Mapping[str, bytes], manifest: Manifest) -> None:
     for name, data in {**content, MANIFEST: _manifest_json(manifest)}.items():
         (folder / name).write_bytes(data)
-    return folder
 
 
 def load_bundle(folder: Path) -> Bundle:
@@ -161,6 +227,19 @@ def load_bundle(folder: Path) -> Bundle:
         )
     model = CreditModel(booster, calibrator, registry, limits)
     return Bundle(manifest, model, policy, reference)
+
+
+def require_usable(bundle: Bundle, *, demo: bool) -> None:
+    """Refuse a bundle that nobody promoted, or that was promoted for the demo only."""
+    promotion = bundle.manifest.promotion
+    if promotion is None:
+        raise BundleError(
+            f"{bundle.manifest.bundle_id}: only a candidate. `glassbox model promote` checks it"
+        )
+    if promotion.demo_only and not demo:
+        raise BundleError(
+            f"{bundle.manifest.bundle_id}: for demo use only, so it needs GLASSBOX_ENV=demo"
+        )
 
 
 def _read_verified(folder: Path) -> tuple[Manifest, dict[str, bytes]]:
