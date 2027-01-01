@@ -10,8 +10,9 @@ from typing import Any
 
 import numpy as np
 import pytest
+from training import make_dataset, quick_settings
 
-from glassbox.config import load_feature_registry, load_model_settings
+from glassbox.config import load_feature_registry
 from glassbox.data.synthetic import generate_customers
 from glassbox.features import build_features
 from glassbox.modeling import bundle as bundles
@@ -20,13 +21,13 @@ from glassbox.modeling.train import TrainingResult, train
 
 CONFIGS = Path(__file__).parents[2] / "configs"
 REGISTRY = load_feature_registry(CONFIGS / "features.yaml")
-CUSTOMERS = generate_customers(rows=3_000, seed=0)
+CUSTOMERS = generate_customers(rows=100, seed=1)
 FILES = [*bundles.CONTENT, bundles.MANIFEST]
 
 
 @pytest.fixture(scope="module")
-def trained() -> TrainingResult:
-    return train(CUSTOMERS, REGISTRY, load_model_settings(CONFIGS / "model.yaml"))
+def trained(tmp_path_factory: pytest.TempPathFactory) -> TrainingResult:
+    return train(make_dataset(tmp_path_factory.mktemp("data")), quick_settings())
 
 
 def write(trained: TrainingResult, out: Path) -> Path:
@@ -35,7 +36,7 @@ def write(trained: TrainingResult, out: Path) -> Path:
         model=trained.model,
         registry_yaml=(CONFIGS / "features.yaml").read_bytes(),
         policy_yaml=(CONFIGS / "policy.yaml").read_bytes(),
-        metrics=trained.metrics,
+        metrics={"roc_auc": 0.7},
         reference_stats=trained.reference_stats,
         provenance=Provenance(
             created_at=datetime(2027, 2, 14, tzinfo=UTC),

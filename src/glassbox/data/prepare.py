@@ -9,13 +9,10 @@ from typing import Any
 from glassbox.config import DataSettings
 from glassbox.data.audit_vault import move_to_vault
 from glassbox.data.clean import clean
+from glassbox.data.files import CLEANING, CUSTOMERS, LINEAGE
 from glassbox.data.raw import count_undocumented, read_checked
 from glassbox.data.splits import MANIFEST, plan_splits, refuse_replacement, write_splits
 from glassbox.validation import TableError
-
-LINEAGE = "lineage.json"
-CLEANING = "cleaning.json"
-CUSTOMERS = "customers.parquet"
 
 
 @dataclass(frozen=True)

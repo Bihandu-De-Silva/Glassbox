@@ -34,7 +34,7 @@ format: ## Fix formatting and simple lint errors
 	uv run ruff check --fix
 	uv run ruff format
 
-# Which source of configs/data.yaml `make data` reads
+# Which source of configs/data.yaml `make data` and `make train` read
 SOURCE ?= real
 
 # Commands from section 16.3 of the spec. Each works from its milestone on.
@@ -44,8 +44,8 @@ demo: ## (M1) Synthetic data, small model, API and UI
 data: ## (M2) Validate, clean and split the real data; SOURCE=synthetic for invented data
 	uv run glassbox data prepare --source $(SOURCE)
 
-train: ## (M3) Train, calibrate, evaluate and log
-	@echo "make train arrives with milestone M3."; exit 1
+train: ## (M3) Tune, train, calibrate, evaluate and log; SOURCE=synthetic for invented data
+	uv run glassbox model train --source $(SOURCE)
 
 audit: ## (M5) Fairness report
 	@echo "make audit arrives with milestone M5."; exit 1

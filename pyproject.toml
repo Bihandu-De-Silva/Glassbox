@@ -142,6 +142,7 @@ script_location = "%(here)s/migrations"
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+pythonpath = ["tests/support"]
 addopts = ["--strict-config", "--strict-markers", "-ra"]
 xfail_strict = true
 

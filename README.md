@@ -192,11 +192,13 @@ Each result has a 95% interval and is logged to `mlflow.db`, which Git ignores. 
 uv run mlflow server --backend-store-uri sqlite:///mlflow.db --host 127.0.0.1
 ```
 
-To train a small model on them and write it as a bundle in `bundles/`, which Git ignores as well:
+To tune and train the model on them, compare it with both baselines and write it as a bundle in `bundles/`, which Git ignores as well:
 
 ```bash
-uv run glassbox model train
+uv run glassbox model train --source synthetic
 ```
+
+Without `--source` it uses the real data, once that is prepared. The search takes less than a minute.
 
 To create the database `glassbox.sqlite3`, which Git ignores too, or bring it up to date, set the audit key described in [configs/README.md](configs/README.md#environment) and run:
 
@@ -229,7 +231,7 @@ uv run glassbox audit anchor
 
 Keep the printed anchor somewhere else and pass it to `verify --anchor` later. Without one, the check cannot notice that the newest entries were removed, or that somebody with both the key and the database file rebuilt the whole chain.
 
-`make` on its own lists every command. `make train`, `make audit` and `make up` are reserved for later milestones, and say so when run.
+`make` on its own lists every command. `make train` trains on the real data, or with `SOURCE=synthetic` on the invented. `make audit` and `make up` are reserved for later milestones, and say so when run.
 
 ## Repository layout
 

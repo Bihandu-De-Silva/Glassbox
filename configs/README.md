@@ -7,7 +7,7 @@ YAML files read through `glassbox.config`. Each arrives with the milestone that 
 | File | Content | From |
 |---|---|---|
 | `features.yaml` | Status and rationale of every raw column; unlisted columns cannot be used | M1 |
-| `model.yaml` | Training settings and seed | M1 |
+| `model.yaml` | Seed, training settings and the values that tuning may combine | M1, M3 |
 | `policy.yaml` | Margin, loss given default and thresholds | M1 |
 | `service.yaml` | Defaults for the values that differ between machines | M1 |
 | `data.yaml` | Raw files, their hash and the folders made from them | M2 |

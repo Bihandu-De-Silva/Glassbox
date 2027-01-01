@@ -1,7 +1,6 @@
 """A temporary database and a small model, trained once for the tests of the API."""
 
 from collections.abc import Iterator
-from datetime import UTC, datetime
 from pathlib import Path
 
 import pytest
@@ -10,35 +9,17 @@ from alembic.config import Config
 from api_helpers import AUDIT_KEY, CONFIGS, ROOT
 from fastapi.testclient import TestClient
 from sqlalchemy import Engine
+from training import make_candidate
 
 from glassbox.api import create_app
-from glassbox.config import load_feature_registry, load_model_settings
-from glassbox.data.synthetic import generate_customers
-from glassbox.modeling.bundle import Provenance, write_bundle
-from glassbox.modeling.train import train
+from glassbox.pipeline import write_candidate
 from glassbox.store import create_database_engine
 
 
 @pytest.fixture(scope="session")
 def bundle(tmp_path_factory: pytest.TempPathFactory) -> Path:
-    registry = load_feature_registry(CONFIGS / "features.yaml")
-    customers = generate_customers(rows=3_000, seed=0)
-    trained = train(customers, registry, load_model_settings(CONFIGS / "model.yaml"))
-    return write_bundle(
-        tmp_path_factory.mktemp("bundles"),
-        model=trained.model,
-        registry_yaml=(CONFIGS / "features.yaml").read_bytes(),
-        policy_yaml=(CONFIGS / "policy.yaml").read_bytes(),
-        metrics=trained.metrics,
-        reference_stats=trained.reference_stats,
-        provenance=Provenance(
-            created_at=datetime(2027, 2, 14, tzinfo=UTC),
-            git_sha="a1b2c3d" + "0" * 33,
-            uncommitted_changes=False,
-            data_sha256="0" * 64,
-            versions={"python": "3.12"},
-        ),
-    )
+    candidate = make_candidate(tmp_path_factory.mktemp("data"))
+    return write_candidate(candidate, tmp_path_factory.mktemp("bundles"))
 
 
 @pytest.fixture

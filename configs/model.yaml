@@ -1,13 +1,17 @@
-# Training settings: spec section 6.
-# A small model on synthetic data. The values are plain starting points, not tuned; M3 tunes them
-# on real data and brings the five splits of spec section 5.5.
+# Training settings: spec section 6. The five splits are in configs/data.yaml.
 seed: 0
 
-# Shares of the rows that the model never sees while it is fitted. The rest trains it.
-calibration_share: 0.2
-evaluation_share: 0.2
-
-rounds: 100
+# LightGBM adds trees until the log loss on `valid` has not improved for this many rounds.
 learning_rate: 0.05
-num_leaves: 7
-min_data_in_leaf: 50
+max_rounds: 2000
+early_stopping_rounds: 50
+
+# A random search on `valid` tries this many combinations of the values below and keeps the one
+# with the lowest log loss. The log loss, because the policy acts on probabilities.
+search:
+  trials: 50
+  num_leaves: [4, 7, 15, 31, 63]
+  min_data_in_leaf: [20, 50, 100, 200, 400]
+  lambda_l2: [0, 1, 10, 50]
+  feature_fraction: [0.5, 0.7, 0.85, 1.0]
+  min_gain_to_split: [0, 0.1, 1]

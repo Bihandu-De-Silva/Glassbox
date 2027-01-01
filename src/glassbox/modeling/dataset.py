@@ -9,7 +9,7 @@ import pandas as pd
 
 from glassbox.config import FeatureRegistry
 from glassbox.data.columns import ID, LABEL
-from glassbox.data.prepare import CUSTOMERS, LINEAGE
+from glassbox.data.files import CUSTOMERS, LINEAGE
 from glassbox.data.splits import MANIFEST, load_split
 from glassbox.features import Limits, build_features, check_features, learn_limits, winsorise
 

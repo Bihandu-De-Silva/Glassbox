@@ -197,9 +197,9 @@ def baselines(
 
 @model.command()
 def train(
-    data: Annotated[
-        Path, typer.Option(dir_okay=False, help="CSV file in the format of UCI.")
-    ] = Path("data/synthetic/credit_card_clients.csv"),
+    source: Annotated[
+        str, typer.Option(help="Which source of configs/data.yaml to use: real or synthetic.")
+    ] = "real",
     configs: Annotated[
         Path, typer.Option(file_okay=False, help="Folder with the configuration files.")
     ] = Path("configs"),
@@ -207,17 +207,23 @@ def train(
         Path, typer.Option(file_okay=False, help="Folder that receives the new bundle folder.")
     ] = Path("bundles"),
 ) -> None:
-    """Train and calibrate a model, and write it as a bundle."""
+    """Tune, train, calibrate and measure a model, log it to MLflow and write it as a bundle."""
     # Imported here because the service environment has the command but not scikit-learn.
-    from glassbox.modeling.train import train_bundle
+    from glassbox.modeling.tracking import log_run
+    from glassbox.pipeline import CANDIDATE, read_configuration, train_candidate, write_candidate
 
     try:
-        bundle, metrics = train_bundle(
-            data=data,
-            settings=load_model_settings(configs / "model.yaml"),
-            registry_file=configs / "features.yaml",
-            policy_file=configs / "policy.yaml",
-            out=out,
+        folder = load_data_settings(configs / "data.yaml").source(source).folder
+        candidate = train_candidate(source, folder, read_configuration(configs))
+        bundle = write_candidate(candidate, out)
+        log_run(
+            CANDIDATE,
+            data=candidate.data,
+            source=source,
+            role="candidate",
+            metrics=candidate.ladder[CANDIDATE],
+            parameters={"seed": candidate.configuration.model.seed}
+            | dict(candidate.result.tuned.parameters),
         )
     except OSError as error:
         typer.echo(f"{error.filename}: cannot be read or written ({error.strerror})", err=True)
@@ -225,9 +231,14 @@ def train(
     except ValueError as error:
         typer.echo(str(error), err=True)
         raise typer.Exit(1) from None
-    typer.echo(f"Wrote {bundle}")
-    for name, value in metrics.items():
-        typer.echo(f"  {name}: {value:.4g}")
+    for name, metrics in candidate.ladder.items():
+        typer.echo(f"\n{name}")
+        for metric, estimate in metrics.items():
+            typer.echo(f"  {metric}: {estimate}")
+    typer.echo("\nlightgbm minus logistic_regression, on the same rows")
+    for metric, estimate in candidate.gain.items():
+        typer.echo(f"  {metric}: {estimate}")
+    typer.echo(f"\nWrote {bundle}")
 
 
 ServiceConfigs = Annotated[

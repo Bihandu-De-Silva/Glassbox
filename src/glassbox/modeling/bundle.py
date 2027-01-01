@@ -106,7 +106,7 @@ def write_bundle(
     model: CreditModel,
     registry_yaml: bytes,
     policy_yaml: bytes,
-    metrics: Mapping[str, float],
+    metrics: Mapping[str, Any],
     reference_stats: Mapping[str, Any],
     provenance: Provenance,
 ) -> Path:

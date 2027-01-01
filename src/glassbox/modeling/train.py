@@ -1,135 +1,92 @@
 """Model fitting. Must never reach `glassbox.data.audit_vault`."""
 
-import hashlib
-import platform
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
-from datetime import UTC, datetime
-from importlib.metadata import version
-from pathlib import Path
 from typing import Any
 
 import lightgbm as lgb
 import numpy as np
-import numpy.typing as npt
 import pandas as pd
 from sklearn.linear_model import LogisticRegression
-from sklearn.metrics import brier_score_loss, log_loss, roc_auc_score
-from sklearn.model_selection import train_test_split
 
-from glassbox.config import (
-    FeatureRegistry,
-    ModelSettings,
-    PolicySettings,
-    parse_yaml,
-)
-from glassbox.data.columns import LABEL
-from glassbox.data.raw import read_columns
-from glassbox.data.records import git_state
-from glassbox.features import build_features, check_features, learn_limits, winsorise
-from glassbox.modeling.bundle import Calibrator, CreditModel, Provenance, write_bundle
+from glassbox.config import FeatureRegistry, ModelSettings
+from glassbox.modeling.bundle import Calibrator, CreditModel
+from glassbox.modeling.dataset import Dataset
 
-PACKAGES = ("lightgbm", "numpy", "pandas", "scikit-learn")
+
+@dataclass(frozen=True)
+class Tuned:
+    """The best model of a random search."""
+
+    booster: lgb.Booster
+    parameters: Mapping[str, float]
+    valid_log_loss: float
 
 
 @dataclass(frozen=True)
 class TrainingResult:
     model: CreditModel
-    metrics: dict[str, float]
+    tuned: Tuned
     reference_stats: dict[str, Any]
 
 
-def train_bundle(
-    *, data: Path, settings: ModelSettings, registry_file: Path, policy_file: Path, out: Path
-) -> tuple[Path, dict[str, float]]:
-    """Train on a CSV file and write a bundle. Return its folder and the metrics."""
-    # Each file is read once, so the bundle describes exactly what was used.
-    registry_yaml, policy_yaml = registry_file.read_bytes(), policy_file.read_bytes()
-    registry = parse_yaml(registry_yaml, FeatureRegistry, str(registry_file))
-    parse_yaml(policy_yaml, PolicySettings, str(policy_file))
-    content = data.read_bytes()
-    git_sha, uncommitted_changes = git_state()
-
-    # Only these columns are read, so gender and age never enter this process.
-    customers = read_columns(content, [LABEL, *registry.allowed_columns])
-    result = train(customers, registry, settings)
-    folder = write_bundle(
-        out,
-        model=result.model,
-        registry_yaml=registry_yaml,
-        policy_yaml=policy_yaml,
-        metrics=result.metrics,
-        reference_stats=result.reference_stats,
-        provenance=Provenance(
-            created_at=datetime.now(UTC),
-            git_sha=git_sha,
-            uncommitted_changes=uncommitted_changes,
-            data_sha256=hashlib.sha256(content).hexdigest(),
-            versions={
-                "python": platform.python_version(),
-                **{package: version(package) for package in PACKAGES},
-            },
-        ),
-    )
-    return folder, result.metrics
-
-
-def train(
-    customers: pd.DataFrame, registry: FeatureRegistry, settings: ModelSettings
-) -> TrainingResult:
-    """Fit on one part of the rows, calibrate on a second and measure on a third."""
-    target = customers[LABEL]
-    if not target.isin([0, 1]).all():
-        raise ValueError(f"{LABEL}: every row needs 0 or 1")
-    fitting, calibration, evaluation = _split(target, settings)
-    extreme = build_features(customers[list(registry.allowed_columns)], registry)
-    check_features(extreme, registry, "features")
-    # From the fitting rows alone, so that nothing about the others reaches the model
-    limits = learn_limits(extreme.loc[fitting], registry)
-    features = winsorise(extreme, registry, limits)
-
-    booster = lgb.train(
-        {
-            "objective": "binary",
-            "learning_rate": settings.learning_rate,
-            "num_leaves": settings.num_leaves,
-            "min_data_in_leaf": settings.min_data_in_leaf,
-            "monotone_constraints": [feature.monotone for feature in registry.features],
-            "seed": settings.seed,
-            # Sums over several threads can differ in the last digits from run to run.
-            "deterministic": True,
-            "force_row_wise": True,
-            "num_threads": 1,
-            "verbosity": -1,
-        },
-        lgb.Dataset(features.loc[fitting], target.loc[fitting]),
-        num_boost_round=settings.rounds,
-    )
+def train(data: Dataset, settings: ModelSettings) -> TrainingResult:
+    """Fit on `train`, tune on `valid` and calibrate on `calib`."""
+    directions = [feature.monotone for feature in data.registry.features]
+    tuned = search(data.rows("train"), data.rows("valid"), directions, settings)
     model = CreditModel(
-        booster,
-        _calibrate(booster, features.loc[calibration], target.loc[calibration]),
-        registry,
-        limits,
+        tuned.booster, _calibrate(tuned.booster, *data.rows("calib")), data.registry, data.limits
     )
-    return TrainingResult(
-        model,
-        _measure(target.loc[evaluation], model.predict(features.loc[evaluation])),
-        _reference_stats(extreme.loc[fitting], registry),
-    )
+    stats = _reference_stats(data.unlimited.loc[data.parts["train"]], data.registry)
+    return TrainingResult(model, tuned, stats)
 
 
-def _split(target: pd.Series, settings: ModelSettings) -> tuple[pd.Index, pd.Index, pd.Index]:
-    """Divide the rows at random, with the same share of defaults in each part."""
-    held_out = settings.calibration_share + settings.evaluation_share
-    fitting, rest = train_test_split(
-        target, test_size=held_out, stratify=target, random_state=settings.seed
+def search(
+    fitting: tuple[pd.DataFrame, pd.Series],
+    checking: tuple[pd.DataFrame, pd.Series],
+    directions: Sequence[int],
+    settings: ModelSettings,
+) -> Tuned:
+    """Try random combinations of the settings and keep the one with the lowest log loss.
+
+    There are no class weights and no resampling: both distort the probabilities that the policy
+    acts on.
+    """
+    choices = settings.search.model_dump(exclude={"trials"})
+    rng = np.random.default_rng(settings.seed)
+    best: Tuned | None = None
+    for _ in range(settings.search.trials):
+        parameters = {name: rng.choice(values).item() for name, values in choices.items()}
+        data = lgb.Dataset(*fitting)
+        booster = lgb.train(
+            {
+                "objective": "binary",
+                "metric": "binary_logloss",
+                "learning_rate": settings.learning_rate,
+                "monotone_constraints": list(directions),
+                "seed": settings.seed,
+                # Sums over several threads can differ in the last digits from run to run.
+                "deterministic": True,
+                "force_row_wise": True,
+                "num_threads": 1,
+                "verbosity": -1,
+                **parameters,
+            },
+            data,
+            num_boost_round=settings.max_rounds,
+            valid_sets=[data.create_valid(*checking)],
+            valid_names=["valid"],
+            callbacks=[lgb.early_stopping(settings.early_stopping_rounds, verbose=False)],
+        )
+        loss = float(booster.best_score["valid"]["binary_logloss"])
+        if best is None or loss < best.valid_log_loss:
+            best = Tuned(booster, {**parameters, "rounds": booster.best_iteration}, loss)
+    assert best is not None  # noqa: S101 - there is at least one trial
+    # Without the trees after the best one, so that the file holds exactly the chosen model
+    chosen = lgb.Booster(
+        model_str=best.booster.model_to_string(num_iteration=best.booster.best_iteration)
     )
-    calibration, evaluation = train_test_split(
-        rest,
-        test_size=settings.evaluation_share / held_out,
-        stratify=rest,
-        random_state=settings.seed,
-    )
-    return fitting.index, calibration.index, evaluation.index
+    return Tuned(chosen, best.parameters, best.valid_log_loss)
 
 
 def _calibrate(booster: lgb.Booster, features: pd.DataFrame, target: pd.Series) -> Calibrator:
@@ -140,20 +97,6 @@ def _calibrate(booster: lgb.Booster, features: pd.DataFrame, target: pd.Series) 
     if slope <= 0:
         raise ValueError("the model does not rank the calibration rows better than chance")
     return Calibrator(slope=slope, intercept=intercept)
-
-
-def _measure(target: pd.Series, probability: npt.NDArray[np.float64]) -> dict[str, float]:
-    """Compare with the best constant prediction, which is the floor for any model."""
-    constant = np.full(len(target), target.mean())
-    return {
-        "evaluation_rows": len(target),
-        "base_rate": float(target.mean()),
-        "roc_auc": float(roc_auc_score(target, probability)),
-        "brier_score": float(brier_score_loss(target, probability)),
-        "brier_score_constant": float(brier_score_loss(target, constant)),
-        "log_loss": float(log_loss(target, probability)),
-        "log_loss_constant": float(log_loss(target, constant)),
-    }
 
 
 def _reference_stats(features: pd.DataFrame, registry: FeatureRegistry) -> dict[str, Any]:

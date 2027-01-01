@@ -1,11 +1,12 @@
 # Progress
 
-**Milestone:** M3, Model, is in progress. Next: M3-03, LightGBM with monotonic constraints.
+**Milestone:** M3, Model, is in progress. Next: M3-04, the comparison of calibration methods.
 
 **Done in M3**
 
 - Fifteen features from all six months of an account. The service looks the history up in `configs/sample_accounts.yaml` and stores it with the application (ADR-019)
 - Metrics with 95% bootstrap intervals, a paired comparison of two models, and `glassbox model baselines`, which measures a constant prediction and a logistic regression and logs both to MLflow
+- `glassbox model train`, or `make train`: LightGBM with a direction for each feature, tuned with 50 random combinations on `valid`, calibrated on `calib`, measured on `policy` beside both baselines, logged and written as a bundle. `--source synthetic` does it with invented customers
 
 **Done in M2**
 
@@ -46,6 +47,13 @@
 
 **Decisions since the last update**
 
+- **LightGBM beats the logistic regression in ranking, but not in profit.** On `policy` of the real data its ROC-AUC is 0.767 (0.745 to 0.786), which is 0.011 more (0.002 to 0.020). That is just above the 0.01 of spec section 6.1. Its log loss is lower by 0.012. Its profit at break-even is lower by 0.0014 (0.0034 lower to 0.0005 higher), so the profit target of section 6.3 is missed, or at least not shown. The model card says so.
+- LightGBM stays the candidate because it also brings the directions and handles missing values. The simpler model is a fair alternative, and the owner may prefer it.
+- Tuning keeps the combination with the lowest log loss, not the highest ROC-AUC, because the policy acts on probabilities.
+- LightGBM runs on one thread, so that the same seed gives the same model. All 50 combinations take about 15 seconds.
+- The bundle holds only the trees up to the best round.
+- `src/glassbox/pipeline.py` joins the offline steps for the command line and the demo. It lies beside the packages, like `demo.py`, because the packages may not import each other.
+- The demo runs the same steps as real data: check, clean, split, tune, calibrate, measure.
 - **Review of the logistic regression, before any work on LightGBM.** On the 3,000 rows of the real `policy` split it reaches a ROC-AUC of 0.757 (0.734 to 0.777) and a PR-AUC of 0.520 (0.482 to 0.564) next to a base rate of 22.1%. Months behind now and the number of months with a delay weigh the most. Approving everybody below break-even would approve 65%, of whom 11.4% default. A few small coefficients have the "wrong" sign, such as a higher share paid, because the features overlap. LightGBM must beat 0.757 by at least 0.01 to justify itself, and its constraints prevent wrong signs.
 - Results are measured on `policy`. It is the only split besides `test` that nothing is fitted or tuned on. Thresholds are chosen on it later, so profit is measured at break-even, which does not depend on data.
 - Equal scores always share a bin of the calibration error. Otherwise a constant prediction would show an error that depends on the order of the rows.
@@ -135,11 +143,9 @@
 - The manifest carries a hash of its own content, because no other file can vouch for it. Every byte of a bundle is therefore checked. Anybody who can write to the folder can still build a consistent bundle.
 - The loader refuses any extra file, also harmless ones that an operating system adds.
 - The sigmoid is fitted on the log-odds, not on the probabilities that scikit-learn's `FrozenEstimator` pattern would use for LightGBM. M3 compares it with scikit-learn and isotonic calibration.
-- Until M3 the rows are divided 60/20/20 into fitting, calibration and evaluation, without early stopping. The five splits of spec section 5.5 need stable IDs, which arrive with the real data.
 - `glassbox model train` writes the bundle directly. From M3 on, only `glassbox model promote` does, and it marks bundles for demo use. A bundle of today does not say that its data was synthetic; its data hash is the only trace.
 - A bundle folder is named after the day and the commit, and is never replaced. To train again on the same day and commit, use another `--out` or delete the folder. The manifest says when there were uncommitted changes.
-- `metrics.json` has no confidence intervals and no fairness file sits beside it yet. They arrive with M3 and M5.
-- On 10,000 synthetic rows the model reaches a ROC-AUC of about 0.78 on 2,000 unseen ones. This says nothing about real customers.
+- No fairness file sits beside `metrics.json` yet. It arrives with M5.
 - Ruff refuses pickle and joblib in the code.
 - Typer is the command-line library (ADR-014).
 - The synthetic file has the 25 columns, the names and the quirks of the real one, so the same code reads both.

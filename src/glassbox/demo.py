@@ -20,9 +20,11 @@ import httpx2
 from alembic import command
 from alembic.config import Config
 
-from glassbox.config import load_model_settings
+from glassbox.config import load_data_settings
+from glassbox.config.data import DataSettings, DataSource
+from glassbox.data.prepare import prepare as prepare_data
 from glassbox.data.synthetic import generate_customers, write_customers
-from glassbox.modeling.train import train_bundle
+from glassbox.pipeline import read_configuration, train_candidate, write_candidate
 
 # Everything is started from the root of the repository, like the other commands.
 CONFIGS = Path("configs")
@@ -103,19 +105,17 @@ def running(settings: dict[str, str]) -> Iterator[Demo]:
 
 
 def _train(folder: Path, bundles: Path) -> None:
-    settings = load_model_settings(CONFIGS / "model.yaml")
-    data = folder / "credit_card_clients.csv"
-    write_customers(generate_customers(ROWS, seed=0), data)
+    file = folder / "credit_card_clients.csv"
+    write_customers(generate_customers(ROWS, seed=0), file)
+    # The same steps as with real data, in the folder of the demo
+    source = DataSource(file=file, folder=folder, how_to_get="The demo creates it")
+    splits = load_data_settings(CONFIGS / "data.yaml").splits
+    prepare_data(DataSettings(sources={"demo": source}, splits=splits), "demo")
+    candidate = train_candidate("synthetic", folder, read_configuration(CONFIGS))
     # Moved into place only when it is complete, so an interrupted first start can be repeated.
     with TemporaryDirectory(dir=folder, ignore_cleanup_errors=True) as unfinished:
         out = Path(unfinished) / "bundles"
-        train_bundle(
-            data=data,
-            settings=settings,
-            registry_file=CONFIGS / "features.yaml",
-            policy_file=CONFIGS / "policy.yaml",
-            out=out,
-        )
+        write_candidate(candidate, out)
         out.rename(bundles)
 
 

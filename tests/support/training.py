@@ -1,0 +1,52 @@
+"""Prepared synthetic customers and quick settings, for every test that needs a trained model."""
+
+from pathlib import Path
+
+import pandas as pd
+
+from glassbox.config import ModelSettings, load_data_settings, load_model_settings
+from glassbox.config.data import DataSettings, DataSource
+from glassbox.data.prepare import prepare
+from glassbox.data.synthetic import generate_customers, write_customers
+from glassbox.modeling.dataset import Dataset, load_dataset
+from glassbox.pipeline import Candidate, Configuration, read_configuration, train_candidate
+
+ROOT = Path(__file__).parents[2]
+CONFIGS = ROOT / "configs"
+
+
+def quick_settings() -> ModelSettings:
+    """The committed settings with a short search."""
+    settings = load_model_settings(CONFIGS / "model.yaml")
+    return settings.model_copy(update={"search": settings.search.model_copy(update={"trials": 3})})
+
+
+def quick_configuration() -> Configuration:
+    committed = read_configuration(CONFIGS)
+    return Configuration(
+        registry_yaml=committed.registry_yaml,
+        policy_yaml=committed.policy_yaml,
+        registry=committed.registry,
+        policy=committed.policy,
+        model=quick_settings(),
+    )
+
+
+def prepare_customers(folder: Path, customers: pd.DataFrame) -> Path:
+    """Check, clean and split a table, and return the folder with the result."""
+    file = folder / "credit_card_clients.csv"
+    write_customers(customers, file)
+    source = DataSource(file=file, folder=folder, how_to_get="made by a test")
+    splits = load_data_settings(CONFIGS / "data.yaml").splits
+    prepare(DataSettings(sources={"synthetic": source}, splits=splits), "synthetic")
+    return folder
+
+
+def make_dataset(folder: Path, rows: int = 6_000) -> Dataset:
+    prepare_customers(folder, generate_customers(rows=rows, seed=0))
+    return load_dataset(folder, quick_configuration().registry)
+
+
+def make_candidate(folder: Path, rows: int = 6_000) -> Candidate:
+    prepare_customers(folder, generate_customers(rows=rows, seed=0))
+    return train_candidate("synthetic", folder, quick_configuration())
