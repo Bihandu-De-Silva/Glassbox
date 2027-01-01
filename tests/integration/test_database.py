@@ -24,6 +24,8 @@ from glassbox.domain import (
     AccountHistory,
     Application,
     CaseState,
+    Contest,
+    ContestState,
     Decision,
     Lane,
     Month,
@@ -35,7 +37,9 @@ from glassbox.policy.states import TRANSITIONS
 from glassbox.store import (
     SqlAuditLog,
     add_application,
+    add_contest,
     add_decision,
+    close_contest,
     create_database_engine,
     get_account_history,
     get_application,
@@ -259,6 +263,8 @@ def test_existing_decision_cannot_be_declined_without_reviewer(engine: Engine) -
 
 
 def test_a_case_takes_only_the_steps_of_the_state_machine(engine: Engine) -> None:
+    for rule in ("decisions_contest_recorded", "decisions_contest_decided"):
+        run(engine, f"DROP TRIGGER {rule}")  # What a contest needs is tested in test_contests.py.
     allowed = {(state, reached) for (state, _), reached in TRANSITIONS.items()}
     change = text("UPDATE decisions SET state = :after WHERE id = :id")
     for number, (before, after) in enumerate(product(CaseState, CaseState)):
@@ -303,6 +309,9 @@ def test_two_people_cannot_both_decide(engine: Engine) -> None:
 
 def test_every_step_is_in_the_audit_log_and_keeps_the_first_reviewer(engine: Engine) -> None:
     decision = make_decision()
+    contest = Contest(
+        decision_id=decision.id, statement="", first_officer="officer-1", created_at=NOON
+    )
     with Session(engine) as session, session.begin():
         add_decision(session, decision)
         for action, by in (
@@ -310,6 +319,11 @@ def test_every_step_is_in_the_audit_log_and_keeps_the_first_reviewer(engine: Eng
             (Action.CONTEST, "applicant"),
             (Action.UPHOLD, "officer-2"),
         ):
+            if action is Action.CONTEST:
+                add_contest(session, contest)
+            if action is Action.UPHOLD:
+                state = ContestState.UPHELD
+                assert close_contest(session, decision.id, officer=by, state=state, now=NOON)
             decision = take_step(session, KEY, decision, action, by=by, now=NOON)
 
     assert (decision.state, decision.reviewer_id) == (CaseState.FINAL_UPHELD, "officer-1")

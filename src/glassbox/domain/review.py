@@ -64,3 +64,34 @@ class ReviewAction(DomainModel):
         if self.kind is ActionKind.PRELIMINARY and (self.category or self.rationale):
             raise ValueError("a preliminary view is only a view")
         return self
+
+
+class ContestState(StrEnum):
+    WAITING = "waiting"
+    OVERTURNED = "overturned"
+    UPHELD = "upheld"
+
+
+# Shown to a person as plain text, and never sent to a language model
+Statement = Annotated[str, StringConstraints(strip_whitespace=True, max_length=2_000)]
+
+
+class Contest(DomainModel):
+    """The request of an applicant that somebody else looks at a decline."""
+
+    decision_id: UUID
+    statement: Statement = Field(repr=False)
+    state: ContestState = ContestState.WAITING
+    first_officer: str
+    second_officer: str | None = None
+    created_at: AwareDatetime
+    decided_at: AwareDatetime | None = None
+
+    @model_validator(mode="after")
+    def _somebody_else_decides(self) -> Self:
+        waiting = self.state is ContestState.WAITING
+        if waiting != (self.second_officer is None) or waiting != (self.decided_at is None):
+            raise ValueError("a contest is decided by a second officer")
+        if self.second_officer == self.first_officer:
+            raise ValueError("the first officer cannot decide the contest")
+        return self

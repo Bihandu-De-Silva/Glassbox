@@ -1,22 +1,21 @@
 """`/v1/reviews`: what an officer sees and when, and how a case is decided."""
 
-from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
-from typing import Any
 from uuid import UUID, uuid4
 
 import pytest
 from api_helpers import (
+    ANNA,
     AUDIT_KEY,
+    BORDERLINE,
     HIGH_RISK,
     LOW_RISK,
+    REASON,
+    Apply,
+    Officer,
     assert_problem,
-    bearer,
-    staff_token,
-    submit,
+    reload,
 )
-from fastapi.testclient import TestClient
-from httpx2 import Response
 from pydantic import SecretStr
 from sqlalchemy import Engine, text
 from sqlalchemy.exc import IntegrityError
@@ -24,82 +23,13 @@ from sqlalchemy.orm import Session
 
 from glassbox.api import reviews
 from glassbox.audit import verify
-from glassbox.domain import ActionKind, CaseState, Decision, Lane, Role, Stage, Verdict
-from glassbox.store import SqlAuditLog, get_decision, get_review_actions
-
-BORDERLINE: dict[str, object] = LOW_RISK | {"requested_limit": 300_000}  # A large raise
-ANNA, BEN = "anna.berg", "ben.roth"
-REASON = "The bills of the last months were paid in full and on time."
+from glassbox.domain import ActionKind, CaseState, Lane, Stage, Verdict
+from glassbox.store import SqlAuditLog, get_review_actions
 
 
 @pytest.fixture(autouse=True)
 def _database_exists(engine: Engine) -> None:
     """Create the tables for every test here."""
-
-
-class Officer:
-    """Somebody who works through the API."""
-
-    def __init__(self, client: TestClient, engine: Engine, name: str = ANNA) -> None:
-        self._client = client
-        self._headers = bearer(staff_token(engine, Role.OFFICER, name))
-
-    def queue(self, query: str = "") -> list[dict[str, Any]]:
-        answer = self._client.get(f"/v1/reviews{query}", headers=self._headers)
-        assert answer.status_code == 200
-        cases: list[dict[str, Any]] = answer.json()
-        return cases
-
-    def get(self, path: str) -> Response:
-        return self._client.get(path, headers=self._headers)
-
-    def open(self, case: UUID) -> dict[str, Any]:
-        answer = self.get(f"/v1/reviews/{case}")
-        assert answer.status_code == 200, answer.text
-        view: dict[str, Any] = answer.json()
-        return view
-
-    def think(self, case: UUID, verdict: str, opened: str | None = None) -> Response:
-        body = {"verdict": verdict, "opened": opened or self.open(case)["opened"]}
-        url = f"/v1/reviews/{case}/preliminary"
-        return self._client.post(url, headers=self._headers, json=body)
-
-    def decide(self, case: UUID, verdict: str, **changes: object) -> Response:
-        body: dict[str, object] = {"verdict": verdict, "category": "repayment_history"}
-        opened = changes.pop("opened", None) or self.open(case)["opened"]
-        body |= {"rationale": REASON, "opened": opened} | changes
-        url = f"/v1/reviews/{case}/decision"
-        return self._client.post(url, headers=self._headers, json=body)
-
-
-@pytest.fixture
-def anna(client: TestClient, engine: Engine) -> Officer:
-    return Officer(client, engine)
-
-
-@pytest.fixture
-def ben(client: TestClient, engine: Engine) -> Officer:
-    return Officer(client, engine, BEN)
-
-
-Apply = Callable[[dict[str, object]], Decision]
-
-
-@pytest.fixture
-def apply(client: TestClient, engine: Engine) -> Apply:
-    def send(body: dict[str, object]) -> Decision:
-        answer = submit(client, body)
-        assert answer.status_code == 201
-        return reload(engine, answer.json()["reference"])
-
-    return send
-
-
-def reload(engine: Engine, reference: str) -> Decision:
-    with Session(engine) as session:
-        decision = get_decision(session, reference)
-    assert decision is not None
-    return decision
 
 
 def event_types(engine: Engine, case: UUID) -> list[str]:

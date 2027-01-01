@@ -1,12 +1,21 @@
 """Interface text exists in both languages, and numbers mean the same in both."""
 
 import re
+from datetime import UTC, datetime
 from pathlib import Path
 
 import pytest
 
 from glassbox.config import load_sample_accounts
-from glassbox.ui.text import LANGUAGES, format_number, load_text, parse_number, rewrite_number
+from glassbox.domain import Category
+from glassbox.ui.text import (
+    LANGUAGES,
+    format_date,
+    format_number,
+    load_text,
+    parse_number,
+    rewrite_number,
+)
 
 LOCALES = Path(__file__).parents[2] / "locales"
 
@@ -85,6 +94,26 @@ def test_a_number_keeps_its_value_when_the_language_changes(written: str) -> Non
 def test_amounts_are_written_in_the_language_of_the_page() -> None:
     assert [format_number(8_500, language) for language in LANGUAGES] == ["8,500", "8.500"]
     assert format_number(-1_234_567.6, "de") == "-1.234.568"
+
+
+def test_dates_are_written_in_the_language_of_the_page() -> None:
+    day = datetime(2027, 3, 5, tzinfo=UTC)
+
+    assert [format_date(day, language) for language in LANGUAGES] == ["5 March 2027", "05.03.2027"]
+
+
+def test_no_page_turns_text_into_html() -> None:
+    """What an applicant writes is shown to officers. A script in it must stay text."""
+    pages = (LOCALES.parent / "src/glassbox/ui").rglob("*.py")
+
+    assert [page.name for page in pages if "unsafe_allow_html" in page.read_text("utf-8")] == []
+
+
+@pytest.mark.parametrize("language", LANGUAGES)
+def test_every_category_has_a_text_for_applicants(language: str) -> None:
+    texts = load_text(language, LOCALES)
+
+    assert {f"because.{category}" for category in Category} <= texts.keys()
 
 
 @pytest.mark.parametrize("language", LANGUAGES)

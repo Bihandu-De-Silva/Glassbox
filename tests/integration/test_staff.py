@@ -51,6 +51,7 @@ EXPECTED = {
     "POST /v1/auth/staff": {ANYBODY},
     "GET /v1/applications/{reference}": {APPLICANT},
     "GET /v1/decisions/{decision_id}/explanation": {APPLICANT, OFFICER, AUDITOR},
+    "POST /v1/decisions/{decision_id}/contest": {APPLICANT},
     "GET /v1/reviews": {OFFICER},
     "GET /v1/reviews/{decision_id}": {OFFICER},
     "POST /v1/reviews/{decision_id}/preliminary": {OFFICER},

@@ -1,6 +1,7 @@
 """Interface text and numbers in the language of the reader."""
 
 import re
+from datetime import datetime
 from pathlib import Path
 from typing import Any
 
@@ -13,6 +14,10 @@ _NUMBER = {
     "en": re.compile(r"-?([0-9]{1,3}(,[0-9]{3})+|[0-9]+)(\.[0-9]{1,2})?"),
     "de": re.compile(r"-?([0-9]{1,3}(\.[0-9]{3})+|[0-9]+)(,[0-9]{1,2})?"),
 }
+# Not from the system, whose language may be another one
+_MONTHS = (
+    "January February March April May June July August September October November December"
+).split()
 _SWAP_SEPARATORS = str.maketrans(",.", ".,")
 
 
@@ -57,3 +62,9 @@ def rewrite_number(written: str, old: str, new: str) -> str:
     if old == new or isinstance(parse_number(written, old), str):
         return written
     return written.translate(_SWAP_SEPARATORS)
+
+
+def format_date(moment: datetime, language: str) -> str:
+    if language == "de":
+        return f"{moment:%d.%m.%Y}"
+    return f"{moment.day} {_MONTHS[moment.month - 1]} {moment.year}"

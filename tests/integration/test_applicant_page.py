@@ -2,18 +2,19 @@
 
 from collections.abc import Callable, Mapping, Sequence
 from contextlib import nullcontext
+from datetime import UTC, datetime
 from typing import Any
 
 import httpx2
 import pytest
-from api_helpers import ACCOUNTS, HIGH_RISK, LOW_RISK, ROOT
+from api_helpers import ACCOUNTS, HIGH_RISK, LOW_RISK, ROOT, Officer, reload
 from fastapi.testclient import TestClient
 from sqlalchemy import Engine, text
 from streamlit.testing.v1 import AppTest
 
 from glassbox.config import Language, load_reason_texts
 from glassbox.ui import client as ui_client
-from glassbox.ui.text import load_text
+from glassbox.ui.text import format_date, load_text
 
 EN = load_text("en", ROOT / "locales")
 DE = load_text("de", ROOT / "locales")
@@ -160,6 +161,7 @@ def test_a_decline_shows_the_outcome_the_reasons_and_the_alternatives(open_page:
     assert [part.value for part in page.subheader] == [
         EN["reasons.heading"],
         EN["alternatives.heading"],
+        EN["contest.heading"],
     ]
 
     # Without asking the service again
@@ -222,6 +224,68 @@ def test_the_real_explanation_of_a_decline_is_shown(
     english = [entry[Language.ENGLISH] for entry in reasons]
     assert any(entry.specific in declined or entry.general in declined for entry in english)
     assert EN["alternatives.unavailable"] not in declined
+
+
+@pytest.mark.parametrize("verdict", ["approve", "decline"])
+def test_an_applicant_asks_for_a_second_look(
+    client: TestClient,
+    engine: Engine,
+    anna: Officer,
+    ben: Officer,
+    open_page: OpenPage,
+    verdict: str,
+) -> None:
+    page = open_page(client)
+    fill_in(page, HIGH_RISK)
+    click(page, "submit")
+    reference, access_code = (block.value for block in page.code)
+    case = reload(engine, reference)
+    assert anna.decide(case.id, "decline", category="credit_use").status_code == 200
+
+    def look() -> AppTest:
+        later = open_page(client)
+        later.text_input(key="reference").set_value(reference)
+        later.text_input(key="access_code").set_value(access_code)
+        click(later, "show_decision")
+        return later
+
+    page = look()
+    assert EN["because.intro"].format(point=EN["because.credit_use"]) in shown(page)
+    if verdict == "approve":  # An empty statement is fine as well.
+        page.text_area(key="statement").set_value("<script>alert(1)</script>")
+    # The fields may change in between. The request still belongs to the case that is shown.
+    page.text_input(key="reference").set_value("GBX-0000-0000")
+    click(page, "contest")
+
+    day = format_date(datetime.now(UTC), "en")
+    assert EN["outcome.in_review.title"] in shown(page)
+    assert EN["contest.waiting"].format(day=day) in shown(page)
+    assert not page.text_area
+    assert ben.decide(case.id, verdict).status_code == 200
+
+    page = look()
+    outcome, result = {
+        "approve": ("approved", "overturned"),
+        "decline": ("not_approved", "upheld"),
+    }[verdict]
+    assert EN[f"outcome.{outcome}.title"] in shown(page)
+    assert EN[f"contest.{result}"].format(day=day) in shown(page)
+    assert not page.text_area
+
+
+def test_a_request_that_got_lost_keeps_the_text(
+    open_page: OpenPage, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    page = open_page(explained("none_found"))
+    look_up(page)
+    page.text_area(key="statement").set_value("I was in hospital.")
+
+    down = breaking(httpx2.ReadTimeout)
+    monkeypatch.setattr(ui_client, "connect", lambda _: nullcontext(down))
+    click(page, "contest")
+
+    assert EN["contest.failed"] in shown(page)
+    assert page.text_area(key="statement").value == "I was in hospital."
 
 
 def test_wrong_answers_are_explained_beside_their_fields(

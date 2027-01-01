@@ -6,12 +6,13 @@ from pathlib import Path
 import pytest
 from alembic import command
 from alembic.config import Config
-from api_helpers import AUDIT_KEY, CONFIGS, ROOT
+from api_helpers import ANNA, AUDIT_KEY, BEN, CONFIGS, ROOT, Apply, Officer, reload, submit
 from fastapi.testclient import TestClient
 from sqlalchemy import Engine
 from training import promote_candidate, small_candidate
 
 from glassbox.api import create_app
+from glassbox.domain import Decision
 from glassbox.store import create_database_engine
 
 
@@ -48,3 +49,23 @@ def engine(database: Path) -> Iterator[Engine]:
 def client(settings: None) -> Iterator[TestClient]:
     with TestClient(create_app(CONFIGS), raise_server_exceptions=False) as client:
         yield client
+
+
+@pytest.fixture
+def anna(client: TestClient, engine: Engine) -> Officer:
+    return Officer(client, engine, ANNA)
+
+
+@pytest.fixture
+def ben(client: TestClient, engine: Engine) -> Officer:
+    return Officer(client, engine, BEN)
+
+
+@pytest.fixture
+def apply(client: TestClient, engine: Engine) -> Apply:
+    def send(body: dict[str, object]) -> Decision:
+        answer = submit(client, body)
+        assert answer.status_code == 201
+        return reload(engine, answer.json()["reference"])
+
+    return send

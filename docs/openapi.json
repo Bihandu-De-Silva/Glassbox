@@ -456,10 +456,116 @@
         }
       }
     },
+    "/v1/decisions/{decision_id}/contest": {
+      "post": {
+        "summary": "Ask another person to look at a decline",
+        "description": "Send the case back to the queue, for somebody who has not decided it before.",
+        "operationId": "contest_decision_v1_decisions__decision_id__contest_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "decision_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Decision Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ContestRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContestView"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The token is missing, wrong or expired",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Only the applicant may do this",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The token does not open such a decision",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "It is not declined, or was contested before",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The statement is too long",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The database is unavailable; nothing was stored",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/reviews": {
       "get": {
         "summary": "See the cases that wait for a person",
-        "description": "Return them by age, the oldest first. The order never depends on the risk.",
+        "description": "Return them by age, the oldest first. The order never depends on the risk.\n\nA contested case is missing for the officer who declined it.",
         "operationId": "list_reviews_v1_reviews_get",
         "security": [
           {
@@ -782,7 +888,7 @@
             }
           },
           "409": {
-            "description": "The case is not waiting for this any more",
+            "description": "The case does not wait for this officer",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -888,7 +994,7 @@
             }
           },
           "409": {
-            "description": "The case is not waiting for this any more",
+            "description": "The case does not wait for this officer",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -1326,6 +1432,17 @@
             "$ref": "#/components/schemas/Outcome",
             "description": "What became of the search for alternatives"
           },
+          "decided_because": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Category"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What the person who decided named as the main point. Missing after an approval"
+          },
           "can_contest": {
             "type": "boolean",
             "title": "Can Contest"
@@ -1340,6 +1457,7 @@
           "reasons",
           "alternatives",
           "search",
+          "decided_because",
           "can_contest"
         ],
         "title": "ApplicantExplanation",
@@ -1405,6 +1523,17 @@
             "format": "uuid",
             "title": "Decision Id",
             "description": "Opens the explanation, once the decision is final"
+          },
+          "contest": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ContestView"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Whether you asked for a second look"
           }
         },
         "additionalProperties": false,
@@ -1412,7 +1541,8 @@
         "required": [
           "reference",
           "status",
-          "decision_id"
+          "decision_id",
+          "contest"
         ],
         "title": "ApplicationView"
       },
@@ -1539,6 +1669,18 @@
               }
             ]
           },
+          "statement": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Statement",
+            "description": "What the applicant wrote when contesting, as text"
+          },
           "preliminary_needed": {
             "type": "boolean",
             "title": "Preliminary Needed",
@@ -1603,6 +1745,7 @@
           "waiting_since",
           "application",
           "history",
+          "statement",
           "preliminary_needed",
           "preliminary",
           "probability",
@@ -1625,6 +1768,64 @@
         ],
         "title": "Category",
         "description": "What decided the case for the officer. An applicant who is declined can read it."
+      },
+      "ContestRequest": {
+        "properties": {
+          "statement": {
+            "type": "string",
+            "maxLength": 2000,
+            "title": "Statement",
+            "description": "Optional; a person reads it"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "statement"
+        ],
+        "title": "ContestRequest"
+      },
+      "ContestState": {
+        "type": "string",
+        "enum": [
+          "waiting",
+          "overturned",
+          "upheld"
+        ],
+        "title": "ContestState"
+      },
+      "ContestView": {
+        "properties": {
+          "state": {
+            "$ref": "#/components/schemas/ContestState"
+          },
+          "made_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Made At"
+          },
+          "decided_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Decided At"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "state",
+          "made_at",
+          "decided_at"
+        ],
+        "title": "ContestView",
+        "description": "What the applicant sees of the request."
       },
       "ContributionView": {
         "properties": {

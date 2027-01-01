@@ -140,3 +140,38 @@ alternatives:
   unavailable: >-
     We cannot show at the moment what would have changed the result.
     The decision and the reasons above stay the same.
+
+# What the person who decided named as the main point. The names are the codes of the service.
+because:
+  intro: "The person who decided named this as the main point: {point}."
+  repayment_history: how the bills were paid in the past months
+  credit_use: how much of the credit limit is in use
+  payment_amount: how much was paid compared with the bills
+  requested_limit: the limit you asked for
+  unclear_data: details that are missing or do not fit together
+  other_circumstances: circumstances outside the history of your account
+
+contest:
+  heading: Second look by another person
+  intro: >-
+    If you disagree, you can ask for a second look. You do not have to give a reason, and it cannot
+    make the result worse. You can ask once.
+  steps:
+    "1": You send the request here.
+    "2": Somebody who was not involved in the first decision looks at your application again.
+    "3": You see the new decision here, with the same reference and access code.
+  statement:
+    label: Is there anything this person should know? (optional)
+    hint: For example, something that the history of your account does not show.
+  send: Ask for a second look
+  sending: Sending your request.
+  failed: >-
+    We do not know whether your request was saved. Your text is still here.
+    Please try again in a few minutes. It will not be saved twice.
+  waiting: >-
+    You asked for a second look on {day}. Somebody who was not involved in the first decision is
+    going to look at your application again.
+  overturned: You asked for a second look on {day}. Another person has looked at your application and approved it.
+  upheld: >-
+    You asked for a second look on {day}. Another person has looked at your application and came to
+    the same result.

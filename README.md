@@ -94,6 +94,7 @@ When something fails, it fails **towards a person, never towards an automatic ou
 | Fairness gate, tested in CI with a model of planted bias, and a [fairness report](docs/fairness_report.md) | ✅ Works; it refuses the model trained on real data |
 | Staff accounts with roles, and one table that says who may call which endpoint | ✅ Works; no limit on sign-in attempts yet |
 | The review API: queue, a view before the score, a decision with a reason | ✅ Works |
+| Contesting a decline, with a second officer | ✅ Works |
 | Review by an officer, letters | ⏳ Planned |
 
 In `src/glassbox/`, `domain`, `config`, `features`, `data`, `modeling`, `explain`, `fairness`, `policy`, `audit`, `store`, `api`, `ui` and the files beside them contain code. The other packages contain only their descriptions for now.

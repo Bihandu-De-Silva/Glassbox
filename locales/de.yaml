@@ -143,3 +143,38 @@ alternatives:
   unavailable: >-
     Wir können gerade nicht anzeigen, was das Ergebnis geändert hätte.
     Die Entscheidung und die Gründe oben bleiben gleich.
+
+# What the person who decided named as the main point. The names are the codes of the service.
+because:
+  intro: "Die Person, die entschieden hat, nennt als wichtigsten Punkt: {point}."
+  repayment_history: wie die Rechnungen in den letzten Monaten bezahlt wurden
+  credit_use: wie viel vom Kreditrahmen genutzt wird
+  payment_amount: wie viel im Vergleich zu den Rechnungen bezahlt wurde
+  requested_limit: der gewünschte Kreditrahmen
+  unclear_data: Angaben, die fehlen oder nicht zusammenpassen
+  other_circumstances: Umstände, die nicht im Verlauf Ihres Kontos stehen
+
+contest:
+  heading: Zweite Prüfung durch eine andere Person
+  intro: >-
+    Wenn Sie nicht einverstanden sind, können Sie eine zweite Prüfung verlangen. Sie müssen das
+    nicht begründen, und das Ergebnis kann dadurch nicht schlechter werden. Das geht einmal.
+  steps:
+    "1": Sie senden die Bitte hier ab.
+    "2": Eine Person, die an der ersten Entscheidung nicht beteiligt war, prüft Ihren Antrag noch einmal.
+    "3": Sie sehen die neue Entscheidung hier, mit derselben Antragsnummer und demselben Zugangscode.
+  statement:
+    label: Gibt es etwas, das diese Person wissen soll? (freiwillig)
+    hint: Zum Beispiel etwas, das im Verlauf Ihres Kontos nicht zu sehen ist.
+  send: Zweite Prüfung verlangen
+  sending: Ihre Bitte wird gesendet.
+  failed: >-
+    Wir wissen nicht, ob Ihre Bitte gespeichert wurde. Ihr Text ist noch da.
+    Bitte versuchen Sie es in ein paar Minuten noch einmal. Sie wird nicht doppelt gespeichert.
+  waiting: >-
+    Sie haben am {day} eine zweite Prüfung verlangt. Eine Person, die an der ersten Entscheidung
+    nicht beteiligt war, prüft Ihren Antrag noch einmal.
+  overturned: Sie haben am {day} eine zweite Prüfung verlangt. Eine andere Person hat Ihren Antrag geprüft und genehmigt.
+  upheld: >-
+    Sie haben am {day} eine zweite Prüfung verlangt. Eine andere Person hat Ihren Antrag geprüft und
+    kommt zum selben Ergebnis.

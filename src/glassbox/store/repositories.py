@@ -14,6 +14,8 @@ from glassbox.domain import (
     AccountHistory,
     Application,
     CaseState,
+    Contest,
+    ContestState,
     Decision,
     Explanation,
     ReviewAction,
@@ -23,6 +25,7 @@ from glassbox.domain import (
 )
 from glassbox.store.models import (
     ApplicationRow,
+    ContestRow,
     DecisionRow,
     ExplanationRow,
     ReviewActionRow,
@@ -219,11 +222,37 @@ def get_review_actions(session: Session, decision_id: UUID) -> list[ReviewAction
     ]
 
 
-def list_waiting(session: Session) -> list[Decision]:
-    """Return every case that waits for a person, the oldest first."""
-    rows = session.scalars(
-        select(DecisionRow)
-        .where(DecisionRow.state.in_([CaseState.IN_REVIEW, CaseState.CONTESTED]))
-        .order_by(DecisionRow.created_at, DecisionRow.reference)
+def add_contest(session: Session, contest: Contest) -> None:
+    session.add(ContestRow(**dict(contest)))
+    session.flush()
+
+
+def get_contest(session: Session, decision_id: UUID) -> Contest | None:
+    row = session.get(ContestRow, decision_id)
+    return None if row is None else _contest(row)
+
+
+def close_contest(
+    session: Session, decision_id: UUID, *, officer: str, state: ContestState, now: datetime
+) -> bool:
+    """Record who decided the contest. Return False if somebody else was faster."""
+    result = session.execute(
+        update(ContestRow)
+        .where(ContestRow.decision_id == decision_id, ContestRow.state == ContestState.WAITING)
+        .values(state=state, second_officer=officer, decided_at=now)
     )
-    return [_decision(row) for row in rows]
+    return bool(result.rowcount)  # type: ignore[attr-defined]
+
+
+def list_waiting(session: Session) -> list[tuple[Decision, Contest | None]]:
+    """Return every case that waits for a person, with the contest if there is one."""
+    rows = session.execute(
+        select(DecisionRow, ContestRow)
+        .outerjoin(ContestRow, ContestRow.decision_id == DecisionRow.id)
+        .where(DecisionRow.state.in_([CaseState.IN_REVIEW, CaseState.CONTESTED]))
+    )
+    return [(_decision(case), _contest(contest) if contest else None) for case, contest in rows]
+
+
+def _contest(row: ContestRow) -> Contest:
+    return Contest.model_validate({name: getattr(row, name) for name in Contest.model_fields})

@@ -64,8 +64,17 @@ def decide(engine: Engine, reference: str, state: str) -> None:
         "contested": ["final_declined", "contested"],
         "final_upheld": ["final_declined", "contested", "final_upheld"],
     }
+    contest = {
+        "contested": "INSERT INTO contests (decision_id, statement, state, first_officer,"
+        " created_at) SELECT id, '', 'waiting', reviewer_id, created_at FROM decisions"
+        " WHERE reference = :r",
+        "final_upheld": "UPDATE contests SET state = 'upheld', second_officer = 'o-2',"
+        " decided_at = created_at",
+    }
     with engine.begin() as connection:
         for step in way[state]:
+            if step in contest:
+                connection.execute(text(contest[step]), {"r": reference})
             connection.execute(
                 text("UPDATE decisions SET state = :s, reviewer_id = 'o-1' WHERE reference = :r"),
                 {"s": step, "r": reference},

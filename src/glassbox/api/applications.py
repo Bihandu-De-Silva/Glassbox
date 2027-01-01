@@ -17,6 +17,7 @@ from glassbox.api.access import (
     hash_idempotency_key,
     new_reference,
 )
+from glassbox.api.contests import ContestView, view_contest
 from glassbox.api.explanations import record_explanation
 from glassbox.api.permissions import CurrentApplicant, no_such_application
 from glassbox.api.problems import FieldProblem, Problem, ProblemError, invalid_request
@@ -30,6 +31,7 @@ from glassbox.store import (
     SqlAuditLog,
     add_application,
     add_decision,
+    get_contest,
     get_decision,
     get_submission,
 )
@@ -60,6 +62,7 @@ class ApplicationView(BaseModel):
     reference: str
     status: PublicStatus
     decision_id: UUID = Field(description="Opens the explanation, once the decision is final")
+    contest: ContestView | None = Field(description="Whether you asked for a second look")
 
 
 @router.post(
@@ -127,10 +130,14 @@ def show_application(
     applicant.require(reference)
     with Session(service.engine) as session:
         decision = get_decision(session, reference)
+        contest = None if decision is None else get_contest(session, decision.id)
     if decision is None:
         raise no_such_application()
     return ApplicationView(
-        reference=reference, status=public_status(decision.state), decision_id=decision.id
+        reference=reference,
+        status=public_status(decision.state),
+        decision_id=decision.id,
+        contest=view_contest(contest) if contest else None,
     )
 
 

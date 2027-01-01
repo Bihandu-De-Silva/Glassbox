@@ -163,7 +163,7 @@ def test_status_after_submission(client: TestClient, body: dict[str, Any], statu
     assert response.status_code == 200
     assert response.headers["cache-control"] == "no-store"
     answer = response.json()
-    assert answer.keys() == {"reference", "status", "decision_id"}
+    assert answer.keys() == {"reference", "status", "decision_id", "contest"}
     assert (answer["reference"], answer["status"]) == (reference, status)
 
 
@@ -182,7 +182,8 @@ def test_every_state_has_a_public_status(client: TestClient, engine: Engine) -> 
 
     shown = {}
     with engine.begin() as connection:  # So that this test can jump to every state
-        connection.execute(text("DROP TRIGGER decisions_state_steps"))
+        for rule in ("state_steps", "contest_recorded", "contest_decided"):
+            connection.execute(text(f"DROP TRIGGER decisions_{rule}"))
     for state in CaseState:
         with engine.begin() as connection:
             change = "UPDATE decisions SET state = :state, reviewer_id = 'officer'"
@@ -345,7 +346,7 @@ def test_contract_describes_errors_as_they_are_sent() -> None:
 
     assert "HTTPValidationError" not in json.dumps(schema)
     view = schema["components"]["schemas"]["ApplicationView"]
-    assert view["properties"].keys() == {"reference", "status", "decision_id"}
+    assert view["properties"].keys() == {"reference", "status", "decision_id", "contest"}
     assert schema["components"]["schemas"]["PublicStatus"]["enum"] == [
         "approved",
         "in_review",

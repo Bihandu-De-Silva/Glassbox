@@ -30,7 +30,17 @@ from glassbox.domain.fairness import (
     GroupMetric,
     Interval,
 )
-from glassbox.domain.review import ActionKind, Category, Rationale, ReviewAction, Stage, Verdict
+from glassbox.domain.review import (
+    ActionKind,
+    Category,
+    Contest,
+    ContestState,
+    Rationale,
+    ReviewAction,
+    Stage,
+    Statement,
+    Verdict,
+)
 from glassbox.domain.staff import STAFF_ROLES, Role, StaffAccount, Username
 
 __all__ = [
@@ -44,6 +54,8 @@ __all__ = [
     "Category",
     "Check",
     "Comparison",
+    "Contest",
+    "ContestState",
     "Contributions",
     "Counterfactual",
     "Decision",
@@ -70,6 +82,7 @@ __all__ = [
     "ScoreFlag",
     "StaffAccount",
     "Stage",
+    "Statement",
     "Username",
     "Verdict",
 ]

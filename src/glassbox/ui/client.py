@@ -3,6 +3,7 @@
 from collections.abc import Mapping, Sequence
 from contextlib import AbstractContextManager
 from dataclasses import dataclass, field
+from datetime import datetime
 from http import HTTPStatus
 from typing import Any, Literal
 from urllib.parse import quote
@@ -67,15 +68,24 @@ class Alternative(BaseModel):
 class Explanation(BaseModel):
     """Why an application was not approved, in one language."""
 
+    decided_because: str | None = None
     reasons: list[Reason]
     alternatives: list[Alternative]
     search: str
+
+
+class Contest(BaseModel):
+    """The request for a second look."""
+
+    state: Literal["waiting", "overturned", "upheld"]
+    made_at: datetime
 
 
 class StatusView(BaseModel):
     reference: str
     status: Literal["approved", "in_review", "not_approved"]
     decision_id: UUID
+    contest: Contest | None = None
 
 
 @dataclass(frozen=True)
@@ -87,6 +97,7 @@ class DecisionView:
     # In every language, so that a switch needs neither the token nor the service again. Empty
     # unless the application was not approved, and also when the reasons cannot be shown now.
     explanations: Mapping[str, Explanation] = field(default_factory=dict)
+    contest: Contest | None = None
 
 
 @dataclass(frozen=True)
@@ -174,28 +185,60 @@ def fetch_decision(
 ) -> DecisionView | Refused | SignInFailed | Unavailable:
     """Sign in, read the status and the explanation. The token is not kept."""
     try:
-        answer = http.post("/v1/auth/applicant", json=dict(credentials))
-        if answer.status_code != HTTPStatus.OK:
-            problem = _Problem.model_validate_json(answer.content)
-            match problem.code:
-                case "invalid_request":
-                    return _refused(problem)
-                case "sign_in_failed":
-                    return SignInFailed()
-                case _:
-                    return Unavailable()
-        token = _Token.model_validate_json(answer.content).token
-        headers = {"Authorization": f"Bearer {token}"}
-        answer = http.get(
-            f"/v1/applications/{quote(credentials['reference'], safe='')}", headers=headers
-        )
-        view = StatusView.model_validate_json(answer.content)
+        headers = _sign_in(http, credentials)
+        if not isinstance(headers, dict):
+            return headers
+        view = _fetch_status(http, credentials, headers)
     except (httpx2.TransportError, ValidationError):
         return Unavailable()
     explanations: Mapping[str, Explanation] = {}
     if view.status == "not_approved":
         explanations = _fetch_explanations(http, view.decision_id, headers, languages)
-    return DecisionView(view.reference, view.status, explanations)
+    return DecisionView(view.reference, view.status, explanations, view.contest)
+
+
+def contest(http: httpx2.Client, credentials: Mapping[str, str], statement: str) -> bool:
+    """Ask for a second look. Return whether it is certain that the request is stored.
+
+    Asking again is safe: the service keeps one request for each decision.
+    """
+    try:
+        headers = _sign_in(http, credentials)
+        if not isinstance(headers, dict):
+            return False
+        case = _fetch_status(http, credentials, headers).decision_id
+        path = f"/v1/decisions/{case}/contest"
+        answer = http.post(path, json={"statement": statement}, headers=headers)
+        if answer.status_code == HTTPStatus.CREATED:
+            return True
+        return _Problem.model_validate_json(answer.content).code == "already_contested"
+    except (httpx2.TransportError, ValidationError):
+        return False
+
+
+def _sign_in(
+    http: httpx2.Client, credentials: Mapping[str, str]
+) -> dict[str, str] | Refused | SignInFailed | Unavailable:
+    """Return the header that opens this one application."""
+    answer = http.post("/v1/auth/applicant", json=dict(credentials))
+    if answer.status_code != HTTPStatus.OK:
+        problem = _Problem.model_validate_json(answer.content)
+        match problem.code:
+            case "invalid_request":
+                return _refused(problem)
+            case "sign_in_failed":
+                return SignInFailed()
+            case _:
+                return Unavailable()
+    token = _Token.model_validate_json(answer.content).token
+    return {"Authorization": f"Bearer {token}"}
+
+
+def _fetch_status(
+    http: httpx2.Client, credentials: Mapping[str, str], headers: Mapping[str, str]
+) -> StatusView:
+    path = f"/v1/applications/{quote(credentials['reference'], safe='')}"
+    return StatusView.model_validate_json(http.get(path, headers=headers).content)
 
 
 def _fetch_explanations(

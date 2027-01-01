@@ -13,7 +13,14 @@ import streamlit as st
 from glassbox.ui import client
 from glassbox.ui.settings import UiSettings
 from glassbox.ui.state import Attempt, new_attempt
-from glassbox.ui.text import LANGUAGES, format_number, load_text, parse_number, rewrite_number
+from glassbox.ui.text import (
+    LANGUAGES,
+    format_date,
+    format_number,
+    load_text,
+    parse_number,
+    rewrite_number,
+)
 
 NUMBERS = ("requested_limit",)
 FIELDS = ("account_id", *NUMBERS)
@@ -245,7 +252,15 @@ def _show_decision(language: str, text: dict[str, str], api_url: str) -> None:
     if credentials is not None:  # An empty one is sent too, and the service names what is missing.
         with st.spinner(text["decision.loading"]), client.connect(api_url) as http:
             state.decision = client.fetch_decision(http, credentials, LANGUAGES)
-        del state.sign_in
+        # Asking for a second look needs them again. The fields may have changed until then.
+        state.opened_with = state.pop("sign_in")
+        st.rerun()
+    if "contesting" in state:
+        with st.spinner(text["contest.sending"]), client.connect(api_url) as http:
+            sent = client.contest(http, state.opened_with, state.pop("contesting"))
+            if sent:
+                state.sign_in = state.opened_with  # Read the new status.
+            state.contest_failed = not sent
         st.rerun()
     match outcome:
         case client.DecisionView():
@@ -253,6 +268,7 @@ def _show_decision(language: str, text: dict[str, str], api_url: str) -> None:
             st.write(f"{text['receipt.reference']} {outcome.reference}")
             if outcome.status == "not_approved":
                 _show_explanation(outcome.explanations.get(language), language, text)
+            _show_contest(outcome, language, text)
         case client.SignInFailed():
             st.error(text["decision.sign_in_failed"])
         case client.Unavailable():
@@ -271,6 +287,8 @@ def _show_explanation(
         st.markdown("\n".join(f"- {reason.text}" for reason in explanation.reasons))
     else:
         st.write(text["reasons.none"])
+    if because := text.get(f"because.{explanation.decided_because}"):
+        st.write(text["because.intro"].format(point=because))
     st.subheader(text["alternatives.heading"])
     if not explanation.alternatives:
         # An answer that this page does not know yet is no reason to claim that nothing helps.
@@ -285,6 +303,30 @@ def _show_explanation(
     )
     st.write(text["alternatives.others"])
     st.write(f"**{text['alternatives.no_promise']}**")
+
+
+def _show_contest(view: client.DecisionView, language: str, text: dict[str, str]) -> None:
+    """Offer a second look, or say what became of it."""
+    if view.contest is not None:
+        st.subheader(text["contest.heading"])
+        day = format_date(view.contest.made_at, language)
+        st.write(text[f"contest.{view.contest.state}"].format(day=day))
+        return
+    if view.status != "not_approved":
+        return
+    st.subheader(text["contest.heading"])
+    st.write(text["contest.intro"])
+    st.markdown("\n".join(f"1. {text[f'contest.steps.{step}']}" for step in range(1, 4)))
+    with st.container(gap="xsmall"):
+        st.text_area(text["contest.statement.label"], key="statement", max_chars=2_000)
+        st.caption(text["contest.statement.hint"])
+    if st.session_state.get("contest_failed"):
+        st.error(text["contest.failed"])
+    st.button(text["contest.send"], key="contest", on_click=_start_contest)
+
+
+def _start_contest() -> None:
+    st.session_state.contesting = st.session_state.statement
 
 
 def _describe(changes: client.Changes, language: str, text: dict[str, str]) -> str:
@@ -305,6 +347,7 @@ def _start_sign_in() -> None:
     written = {name: "".join(state[name].split()).upper() for name in CREDENTIALS}
     state.sign_in = {name: value for name, value in written.items() if value}
     state.pop("decision", None)
+    state.pop("contest_failed", None)
 
 
 def _show_outcome(status: str, text: dict[str, str]) -> None:

@@ -16,6 +16,7 @@ from sqlalchemy import (
     Dialect,
     Enum,
     ForeignKey,
+    ForeignKeyConstraint,
     Index,
     MetaData,
     String,
@@ -26,7 +27,16 @@ from sqlalchemy import (
 )
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
-from glassbox.domain import ActionKind, CaseState, Category, Lane, Outcome, Stage, Verdict
+from glassbox.domain import (
+    ActionKind,
+    CaseState,
+    Category,
+    ContestState,
+    Lane,
+    Outcome,
+    Stage,
+    Verdict,
+)
 
 
 class UtcDateTime(TypeDecorator[datetime]):
@@ -90,6 +100,8 @@ class DecisionRow(Base):
             name="approval_needs_reviewer",
         ),
         CheckConstraint("lane <> 'auto_approve' OR flags = ''", name="flagged_needs_person"),
+        # What a contest refers to
+        Index("ix_decisions_id_reviewer_id", "id", "reviewer_id", unique=True),
     )
 
     id: Mapped[UUID] = mapped_column(primary_key=True)
@@ -180,6 +192,31 @@ class ReviewActionRow(Base):
     rationale: Mapped[str | None] = mapped_column(Text)
     seconds: Mapped[float]
     created_at: Mapped[datetime] = mapped_column(UtcDateTime)
+
+
+class ContestRow(Base):
+    """An applicant's request for a second look. Its statement is personal and can be erased."""
+
+    __tablename__ = "contests"
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["decision_id", "first_officer"], ["decisions.id", "decisions.reviewer_id"]
+        ),
+        CheckConstraint("second_officer <> first_officer", name="second_officer_is_another"),
+        CheckConstraint(
+            "(state = 'waiting') = (second_officer IS NULL)"
+            " AND (state = 'waiting') = (decided_at IS NULL)",
+            name="decided_by_somebody",
+        ),
+    )
+
+    decision_id: Mapped[UUID] = mapped_column(primary_key=True)
+    statement: Mapped[str] = mapped_column(Text)
+    state: Mapped[ContestState] = mapped_column(_one_of(ContestState, "state"))
+    first_officer: Mapped[str] = mapped_column(String(255))
+    second_officer: Mapped[str | None] = mapped_column(String(32))
+    created_at: Mapped[datetime] = mapped_column(UtcDateTime)
+    decided_at: Mapped[datetime | None] = mapped_column(UtcDateTime)
 
 
 class UserRow(Base):

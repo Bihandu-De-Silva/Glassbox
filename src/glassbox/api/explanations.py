@@ -1,6 +1,7 @@
 """Explain a decision: plain sentences for the applicant, all details for the staff."""
 
 import logging
+from collections.abc import Sequence
 from datetime import UTC, datetime
 from enum import StrEnum
 from http import HTTPStatus
@@ -21,13 +22,16 @@ from glassbox.audit import append
 from glassbox.config import Language
 from glassbox.domain import (
     AccountHistory,
+    ActionKind,
     CaseState,
+    Category,
     Counterfactual,
     Decision,
     Explanation,
     Lane,
     Outcome,
     ReasonCode,
+    ReviewAction,
     Role,
     ScoreFlag,
 )
@@ -78,6 +82,9 @@ class ApplicantExplanation(BaseModel):
     reasons: list[ReasonView] = Field(description="Empty after an approval")
     alternatives: list[AlternativeView]
     search: Outcome = Field(description="What became of the search for alternatives")
+    decided_because: Category | None = Field(
+        description="What the person who decided named as the main point. Missing after an approval"
+    )
     can_contest: bool
 
 
@@ -147,9 +154,9 @@ def show_explanation(
     if applicant and public_status(decision.state) is PublicStatus.IN_REVIEW:
         detail = "A person is looking at this application. The reasons follow with the decision."
         raise ProblemError(HTTPStatus.CONFLICT, "decision_not_final", detail)
+    with Session(service.engine) as session:
+        actions = get_review_actions(session, decision.id)
     if isinstance(reader, Staff) and reader.role is Role.OFFICER:
-        with Session(service.engine) as session:
-            actions = get_review_actions(session, decision.id)
         if must_give_view(decision, actions, reader.name):
             raise view_needed()
     explanation = _find(service, decision)
@@ -157,7 +164,7 @@ def show_explanation(
         detail = "The details of this decision are no longer kept."
         raise ProblemError(HTTPStatus.NOT_FOUND, "explanation_not_kept", detail)
     if applicant:
-        return _for_applicant(service, decision, explanation, lang)
+        return _for_applicant(service, decision, explanation, actions, lang)
     return _for_staff(service, decision, explanation, lang)
 
 
@@ -215,11 +222,16 @@ def _create(service: Service, decision: Decision, history: AccountHistory) -> Ex
 
 
 def _for_applicant(
-    service: Service, decision: Decision, explanation: Explanation, language: Language
+    service: Service,
+    decision: Decision,
+    explanation: Explanation,
+    actions: Sequence[ReviewAction],
+    language: Language,
 ) -> ApplicantExplanation:
     status = public_status(decision.state)
     # An approval needs no reasons, also when a person gave it against the proposal.
     approved = status is PublicStatus.APPROVED
+    decided = [action for action in actions if action.kind is ActionKind.DECISION]
     return ApplicantExplanation(
         reference=decision.reference,
         status=status,
@@ -227,6 +239,7 @@ def _for_applicant(
         reasons=[] if approved else _reasons(service, explanation, language),
         alternatives=[] if approved else _alternatives(explanation),
         search=Outcome.NOT_NEEDED if approved else explanation.outcome,
+        decided_because=None if approved or not decided else decided[-1].category,
         can_contest=decision.state is CaseState.FINAL_DECLINED,
     )
 

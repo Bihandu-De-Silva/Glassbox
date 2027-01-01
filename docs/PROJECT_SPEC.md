@@ -778,10 +778,12 @@ Applicant view of a final decline:
     {"changes": {"latest_payment": {"from": 500, "to": 2500}}, "note": "other_details_unchanged"}
   ],
   "search": "found",
+  "decided_because": "repayment_history",
   "can_contest": true
 }
 ```
 
+- The reasons explain what the model weighed. `decided_because` is the category that the officer chose. The officer's own words stay with the staff.
 - `search` says what became of the search for alternatives: `found`, `none_found`, `none_found_in_time`, `not_needed` after an approval, or `unavailable` when it failed. The reasons are given in every case.
 - An applicant who asks before the decision is final gets 409 with the code `decision_not_final`. The staff can see the explanation at any time, with the probability, lane, flags and contributions.
 - `GET /v1/applications/{ref}` names the decision, so that the applicant can ask for its explanation.
@@ -797,7 +799,7 @@ SQLite in WAL mode, through SQLAlchemy and Alembic. Only the API process writes.
 | `decisions` | Reference, probability, flags, lane, state, bundle ID, policy version, reviewer | `CHECK`: declined, contested or upheld requires reviewer, and so does approving outside `AUTO_APPROVE`; `AUTO_APPROVE` allows no flag |
 | `explanations` | Contributions, reasons, counterfactuals, what became of the search, whether the latest status decides | Erasable; goes with its application |
 | `review_actions` | Preliminary view, decision, category, rationale, seconds taken | Insert only; one decision for each look at a case, one view for each officer |
-| `contests` | Applicant statement, state, second officer | |
+| `contests` | Applicant statement, state, first and second officer | One for each decision, only after a decline; `CHECK`: the second officer is another person; the statement is erasable |
 | `letters` | Language, final text, writer, prompt version, check results | |
 | `audit_events` | Sequence, time, type, decision ID, payload HMAC, previous hash, hash | Insert only |
 | `users` | Username, password hash, role, whether it is locked or a demo account, version of the password | `CHECK`: officer, auditor or admin |

@@ -10,6 +10,11 @@ repos:
         entry: "Data files must stay out of Git. Only small synthetic ones in tests/fixtures/ are allowed:"
         files: '(?i)\.(csv|parquet)(\.(bz2|gz|xz|zip|zst))?$'
         exclude: ^tests/fixtures/
+      - id: no-html-from-text
+        name: no unsafe_allow_html, so that text from users stays text
+        language: pygrep
+        entry: unsafe_allow_html
+        files: ^src/
 
   - repo: https://github.com/pre-commit/pre-commit-hooks
     rev: 3e8a8703264a2f4a69428a0aa4dcb512790b2c8c # frozen: v6.0.0
