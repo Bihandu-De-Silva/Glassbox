@@ -31,6 +31,7 @@ class Service:
     accounts: Mapping[str, AccountHistory]
     reason_texts: ReasonTexts
     demo: bool
+    bundles: Path  # Where those that made earlier decisions are, too
 
 
 @contextmanager
@@ -44,7 +45,9 @@ def open_service(configs: Path) -> Iterator[Service]:
     reason_texts = load_reason_texts(configs.parent / "locales" / "reason_codes.yaml")
     engine = create_database_engine(settings.database_url.get_secret_value())
     try:
-        yield Service(bundle, engine, settings.audit_key, accounts, reason_texts, demo)
+        yield Service(
+            bundle, engine, settings.audit_key, accounts, reason_texts, demo, settings.bundle_dir
+        )
     finally:
         engine.dispose()
 

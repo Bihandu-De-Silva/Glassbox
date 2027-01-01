@@ -97,6 +97,11 @@ def append(
     return event
 
 
+def records(key: SecretStr, payload_hmac: str, payload: Mapping[str, object]) -> bool:
+    """Say whether this content is the one that an event was written about."""
+    return hmac.compare_digest(payload_hmac, _keyed_hash(key, canonical_bytes(payload)))
+
+
 def verify(log: AuditLog, key: SecretStr, anchor: Anchor | None = None) -> Verification:
     """Follow the chain from its first entry, and stop at the first one that is not in order.
 

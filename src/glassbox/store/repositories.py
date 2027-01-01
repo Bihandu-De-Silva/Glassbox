@@ -256,3 +256,11 @@ def list_waiting(session: Session) -> list[tuple[Decision, Contest | None]]:
 
 def _contest(row: ContestRow) -> Contest:
     return Contest.model_validate({name: getattr(row, name) for name in Contest.model_fields})
+
+
+def list_decisions(session: Session, *, reference: str | None, limit: int) -> list[Decision]:
+    """Return the one with this reference, or the latest ones."""
+    statement = select(DecisionRow).order_by(DecisionRow.created_at.desc(), DecisionRow.reference)
+    if reference is not None:
+        statement = statement.where(DecisionRow.reference == reference)
+    return [_decision(row) for row in session.scalars(statement.limit(limit))]

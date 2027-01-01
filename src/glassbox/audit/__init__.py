@@ -6,7 +6,16 @@ from glassbox.audit.chain import (
     BrokenEntry,
     Verification,
     append,
+    records,
     verify,
 )
 
-__all__ = ["Anchor", "AuditLog", "BrokenEntry", "Verification", "append", "verify"]
+__all__ = [
+    "Anchor",
+    "AuditLog",
+    "BrokenEntry",
+    "Verification",
+    "append",
+    "records",
+    "verify",
+]

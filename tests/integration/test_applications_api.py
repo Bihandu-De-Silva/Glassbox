@@ -32,10 +32,11 @@ from typer.testing import CliRunner
 
 from glassbox.api import applications as endpoint
 from glassbox.api import create_app
+from glassbox.api.permissions import ANYBODY, PERMISSIONS
 from glassbox.audit import verify
 from glassbox.cli import app as command_line
 from glassbox.config import ConfigError
-from glassbox.domain import AccountHistory, Application, CaseState, Lane, ScoreFlag
+from glassbox.domain import AccountHistory, Application, CaseState, Lane, Role, ScoreFlag
 from glassbox.modeling.bundle import BundleError, CreditModel, load_bundle
 from glassbox.store import SqlAuditLog, get_account_history, get_application, get_decision
 
@@ -531,15 +532,26 @@ def test_answer_has_no_room_for_internal_values() -> None:
     assert answer["properties"].keys() == {"reference", "access_code", "status"}
     assert answer["additionalProperties"] is False
     assert schemas["SubmissionStatus"]["enum"] == ["approved", "in_review"]
-    # Everything except what only the staff can open
-    staff_only = {"StaffExplanation", "ContributionView", "CaseState", "Lane", "ScoreFlag"}
-    assert staff_only <= schemas.keys()
-    for name, schema in schemas.items():
-        used = set(re.findall("#/components/schemas/([A-Za-z]+)", json.dumps(schema)))
-        assert name in staff_only or not used & staff_only
-    names = json.dumps({n: s for n, s in schemas.items() if n not in staff_only}).lower()
-    for internal in ("probability", "threshold", "t_low", "t_high", *Lane):
-        assert internal not in names
+
+
+def test_no_answer_for_applicants_has_room_for_internal_values() -> None:
+    description = create_app(CONFIGS).openapi()
+    schemas = description["components"]["schemas"]
+    ours = [path for path, who in PERMISSIONS.items() if who == ANYBODY or Role.APPLICANT in who]
+    texts = [json.dumps(description["paths"][path][method.lower()]) for method, path in ours]
+    # The one endpoint that both use; test_explanations_api.py checks who gets which answer.
+    seen = {"StaffExplanation"}
+    found: dict[str, str] = {}
+    while texts:
+        for name in re.findall("#/components/schemas/([A-Za-z]+)", texts.pop()):
+            if name not in seen:
+                seen.add(name)
+                found[name] = json.dumps(schemas[name]).lower()
+                texts.append(json.dumps(schemas[name]))
+
+    assert {"Submission", "ApplicationView", "ApplicantExplanation", "ContestView"} <= found.keys()
+    for internal in ("probability", "threshold", "t_low", "t_high", "log_odds", *Lane):
+        assert [name for name, text in found.items() if internal in text] == []
 
 
 def test_unique_rules_of_the_database_hold(client: TestClient, engine: Engine) -> None:

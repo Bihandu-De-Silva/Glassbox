@@ -96,6 +96,7 @@ When something fails, it fails **towards a person, never towards an automatic ou
 | The review API: queue, a view before the score, a decision with a reason | ✅ Works |
 | Contesting a decline, with a second officer | ✅ Works |
 | Pages for officers: queue, case, decision, in English and German | ✅ Works; German is a draft |
+| Replaying a decision with the model of then, through the API or `glassbox replay` | ✅ Works |
 | Letters | ⏳ Planned |
 
 In `src/glassbox/`, `domain`, `config`, `features`, `data`, `modeling`, `explain`, `fairness`, `policy`, `audit`, `store`, `api`, `ui` and the files beside them contain code. The other packages contain only their descriptions for now.

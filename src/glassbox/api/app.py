@@ -11,6 +11,7 @@ from fastapi.openapi.utils import get_openapi
 from glassbox.api import problems
 from glassbox.api.accounts import router as accounts
 from glassbox.api.applications import router as applications
+from glassbox.api.audits import router as audits
 from glassbox.api.auth import router as auth
 from glassbox.api.contests import router as contests
 from glassbox.api.explanations import router as explanations
@@ -40,6 +41,7 @@ def create_app(configs: Path = Path("configs")) -> FastAPI:
     app.include_router(health)
     app.include_router(contests)
     app.include_router(reviews)
+    app.include_router(audits)
     app.include_router(staff)
     problems.install(app)
 

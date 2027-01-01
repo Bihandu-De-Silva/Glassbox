@@ -11,6 +11,7 @@ import pandas as pd
 
 from glassbox.config.features import FeatureRegistry, ReasonGroup
 from glassbox.domain import Contributions, Reason, ReasonCode
+from glassbox.features import build_features, winsorise
 from glassbox.modeling.bundle import CreditModel
 
 MOST_REASONS = 4
@@ -92,3 +93,9 @@ _FACTS: Mapping[ReasonGroup, Callable[[pd.Series], bool]] = {
     ReasonGroup.CREDIT_USE: lambda row: bool(row["limit_use"] >= 0.5),
     ReasonGroup.PAYMENT_AMOUNT: lambda row: bool(row["paid_share"] < 0.5),
 }
+
+
+def reasons_of(raw: pd.DataFrame, model: CreditModel) -> tuple[Reason, ...]:
+    """Find the reasons for one account from its raw columns, without looking for alternatives."""
+    features = winsorise(build_features(raw, model.registry), model.registry, model.limits)
+    return find_reasons(contributions(model, features), features, model.registry)

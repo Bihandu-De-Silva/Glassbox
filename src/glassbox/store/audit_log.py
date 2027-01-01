@@ -1,6 +1,7 @@
 """Keep the audit chain in the `audit_events` table."""
 
 from collections.abc import Iterator
+from uuid import UUID
 
 from sqlalchemy import exists, false, func, select, update
 from sqlalchemy.exc import OperationalError
@@ -43,6 +44,23 @@ class SqlAuditLog:
         statement = select(AuditEventRow.sequence).order_by(AuditEventRow.sequence)
         for sequence in self._session.scalars(statement).all():
             yield sequence, self._read(sequence)
+
+    def events_of(self, decision_id: UUID) -> list[AuditEvent]:
+        """Return the events of one decision in order, without any that cannot be read."""
+        statement = (
+            select(AuditEventRow.sequence)
+            .where(AuditEventRow.decision_id == decision_id)
+            .order_by(AuditEventRow.sequence)
+        )
+        events = [self._read(sequence) for sequence in self._session.scalars(statement).all()]
+        return [event for event in events if event is not None]
+
+    def payloads_of(self, decision_id: UUID) -> dict[str, list[str]]:
+        """Return the keyed hashes of what was recorded about a decision, by type of event."""
+        hashes: dict[str, list[str]] = {}
+        for event in self.events_of(decision_id):
+            hashes.setdefault(event.type, []).append(event.payload_hmac)
+        return hashes
 
     def _read(self, sequence: int) -> AuditEvent | None:
         """Read one entry, or return nothing if it holds what this class would not have written."""

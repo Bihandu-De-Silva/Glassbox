@@ -1006,6 +1006,288 @@
         }
       }
     },
+    "/v1/audit/decisions": {
+      "get": {
+        "summary": "Find a decision",
+        "description": "Return the one with this reference, or the latest 50.",
+        "operationId": "list_records_v1_audit_decisions_get",
+        "parameters": [
+          {
+            "name": "reference",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 64
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "examples": [
+                "GBX-7K2M-9QPD"
+              ],
+              "title": "Reference"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/DecisionLine"
+                  },
+                  "title": "Response List Records V1 Audit Decisions Get"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The token is missing, wrong or expired",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Only an auditor may do this",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The database is unavailable",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/audit/decisions/{decision_id}": {
+      "get": {
+        "summary": "See how a decision came about",
+        "description": "Return the inputs, the model and the policy, the score, the reasons and what people did.",
+        "operationId": "show_record_v1_audit_decisions__decision_id__get",
+        "parameters": [
+          {
+            "name": "decision_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Decision Id"
+            }
+          },
+          {
+            "name": "lang",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/Language",
+              "description": "Language of the reasons",
+              "default": "en"
+            },
+            "description": "Language of the reasons"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DecisionRecord"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The token is missing, wrong or expired",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Only an auditor may do this",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The database is unavailable",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "There is no such decision",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/audit/decisions/{decision_id}/replay": {
+      "post": {
+        "summary": "Compute it again",
+        "description": "Use the model and the policy of then, and compare. The replay itself is recorded.",
+        "operationId": "replay_decision_v1_audit_decisions__decision_id__replay_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "decision_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Decision Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Replay"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The token is missing, wrong or expired",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Only an auditor may do this",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The database is unavailable",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "There is no such decision",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/audit/verify": {
+      "get": {
+        "summary": "Check the audit log",
+        "description": "Follow the whole chain, and name the first entry that is not in order.",
+        "operationId": "verify_log_v1_audit_verify_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChainCheck"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The token is missing, wrong or expired",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Only an auditor may do this",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The database is unavailable",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/users": {
       "get": {
         "summary": "See all staff accounts",
@@ -1344,6 +1626,14 @@
         "title": "AccountHistory",
         "description": "How an account was used. Nothing is optional: a missing fact would look harmless.\n\nOnly what is true of any account is checked here. The ranges the model was validated on\nbelong to the feature registry."
       },
+      "ActionKind": {
+        "type": "string",
+        "enum": [
+          "preliminary",
+          "decision"
+        ],
+        "title": "ActionKind"
+      },
       "Alive": {
         "properties": {
           "status": {
@@ -1545,6 +1835,20 @@
           "contest"
         ],
         "title": "ApplicationView"
+      },
+      "Aspect": {
+        "type": "string",
+        "enum": [
+          "stored_record",
+          "stored_reasons",
+          "probability",
+          "flags",
+          "lane",
+          "policy_version",
+          "reasons"
+        ],
+        "title": "Aspect",
+        "description": "What can differ."
       },
       "CaseDecidedProblem": {
         "properties": {
@@ -1769,6 +2073,111 @@
         "title": "Category",
         "description": "What decided the case for the officer. An applicant who is declined can read it."
       },
+      "ChainCheck": {
+        "properties": {
+          "passed": {
+            "type": "boolean",
+            "title": "Passed"
+          },
+          "checked": {
+            "type": "integer",
+            "title": "Checked",
+            "description": "How many entries are in order"
+          },
+          "last_hash": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Hash",
+            "description": "Compare it with one that is stored elsewhere"
+          },
+          "broken": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Entry"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The first entry that is not in order"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "passed",
+          "checked",
+          "last_hash",
+          "broken"
+        ],
+        "title": "ChainCheck"
+      },
+      "Contest": {
+        "properties": {
+          "decision_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Decision Id"
+          },
+          "statement": {
+            "type": "string",
+            "maxLength": 2000,
+            "title": "Statement"
+          },
+          "state": {
+            "$ref": "#/components/schemas/ContestState",
+            "default": "waiting"
+          },
+          "first_officer": {
+            "type": "string",
+            "title": "First Officer"
+          },
+          "second_officer": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Second Officer"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "decided_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Decided At"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "decision_id",
+          "statement",
+          "first_officer",
+          "created_at"
+        ],
+        "title": "Contest",
+        "description": "The request of an applicant that somebody else looks at a decline."
+      },
       "ContestRequest": {
         "properties": {
           "statement": {
@@ -1883,6 +2292,161 @@
         ],
         "title": "DecidedBy"
       },
+      "DecisionLine": {
+        "properties": {
+          "decision_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Decision Id"
+          },
+          "reference": {
+            "type": "string",
+            "title": "Reference"
+          },
+          "lane": {
+            "$ref": "#/components/schemas/Lane"
+          },
+          "state": {
+            "$ref": "#/components/schemas/CaseState"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "decision_id",
+          "reference",
+          "lane",
+          "state",
+          "created_at"
+        ],
+        "title": "DecisionLine"
+      },
+      "DecisionRecord": {
+        "properties": {
+          "decision_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Decision Id"
+          },
+          "reference": {
+            "type": "string",
+            "title": "Reference"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "state": {
+            "$ref": "#/components/schemas/CaseState"
+          },
+          "lane": {
+            "$ref": "#/components/schemas/Lane"
+          },
+          "probability": {
+            "type": "number",
+            "title": "Probability"
+          },
+          "flags": {
+            "items": {
+              "$ref": "#/components/schemas/ScoreFlag"
+            },
+            "type": "array",
+            "title": "Flags"
+          },
+          "bundle_id": {
+            "type": "string",
+            "title": "Bundle Id"
+          },
+          "policy_version": {
+            "type": "string",
+            "title": "Policy Version"
+          },
+          "application": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Application"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Missing once it has been erased"
+          },
+          "history": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AccountHistory"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "explanation": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/StaffExplanation"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "actions": {
+            "items": {
+              "$ref": "#/components/schemas/ReviewAction"
+            },
+            "type": "array",
+            "title": "Actions",
+            "description": "What people thought and decided, in order"
+          },
+          "contest": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Contest"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "events": {
+            "items": {
+              "$ref": "#/components/schemas/EventLine"
+            },
+            "type": "array",
+            "title": "Events",
+            "description": "Its entries in the audit log, in order"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "decision_id",
+          "reference",
+          "created_at",
+          "state",
+          "lane",
+          "probability",
+          "flags",
+          "bundle_id",
+          "policy_version",
+          "application",
+          "history",
+          "explanation",
+          "actions",
+          "contest",
+          "events"
+        ],
+        "title": "DecisionRecord",
+        "description": "Everything that is kept about one decision."
+      },
       "DelayReduction": {
         "properties": {
           "from": {
@@ -1908,6 +2472,89 @@
         ],
         "title": "DelayReduction",
         "description": "Fewer months behind with the payments."
+      },
+      "Difference": {
+        "properties": {
+          "aspect": {
+            "$ref": "#/components/schemas/Aspect"
+          },
+          "recorded": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Recorded",
+            "description": "Missing where only a hash was recorded"
+          },
+          "computed": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Computed"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "aspect",
+          "recorded",
+          "computed"
+        ],
+        "title": "Difference"
+      },
+      "Entry": {
+        "properties": {
+          "sequence": {
+            "type": "integer",
+            "title": "Sequence"
+          },
+          "reason": {
+            "type": "string",
+            "title": "Reason"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "sequence",
+          "reason"
+        ],
+        "title": "Entry"
+      },
+      "EventLine": {
+        "properties": {
+          "sequence": {
+            "type": "integer",
+            "title": "Sequence"
+          },
+          "type": {
+            "type": "string",
+            "title": "Type"
+          },
+          "occurred_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Occurred At"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "sequence",
+          "type",
+          "occurred_at"
+        ],
+        "title": "EventLine",
+        "description": "One entry of the audit log. The log holds only a keyed hash of the content."
       },
       "FieldProblem": {
         "properties": {
@@ -2031,6 +2678,16 @@
           "password"
         ],
         "title": "NewStaff"
+      },
+      "Obstacle": {
+        "type": "string",
+        "enum": [
+          "erased",
+          "bundle_missing",
+          "bundle_changed"
+        ],
+        "title": "Obstacle",
+        "description": "Why a decision cannot be replayed."
       },
       "Outcome": {
         "type": "string",
@@ -2183,6 +2840,136 @@
           "text"
         ],
         "title": "ReasonView"
+      },
+      "Replay": {
+        "properties": {
+          "decision_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Decision Id"
+          },
+          "outcome": {
+            "$ref": "#/components/schemas/ReplayOutcome"
+          },
+          "obstacle": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Obstacle"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "differences": {
+            "items": {
+              "$ref": "#/components/schemas/Difference"
+            },
+            "type": "array",
+            "title": "Differences"
+          },
+          "bundle_id": {
+            "type": "string",
+            "title": "Bundle Id",
+            "description": "The bundle that made the decision"
+          },
+          "replayed_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Replayed At"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "decision_id",
+          "outcome",
+          "bundle_id",
+          "replayed_at"
+        ],
+        "title": "Replay"
+      },
+      "ReplayOutcome": {
+        "type": "string",
+        "enum": [
+          "match",
+          "mismatch",
+          "not_possible"
+        ],
+        "title": "ReplayOutcome"
+      },
+      "ReviewAction": {
+        "properties": {
+          "decision_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Decision Id"
+          },
+          "stage": {
+            "$ref": "#/components/schemas/Stage"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/ActionKind"
+          },
+          "officer": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9._-]{2,31}$",
+            "title": "Officer",
+            "examples": [
+              "jonas.weber"
+            ]
+          },
+          "verdict": {
+            "$ref": "#/components/schemas/Verdict"
+          },
+          "category": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Category"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "rationale": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 2000,
+                "minLength": 10
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rationale"
+          },
+          "seconds": {
+            "type": "number",
+            "minimum": 0.0,
+            "title": "Seconds",
+            "description": "Since the officer last opened the case"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "decision_id",
+          "stage",
+          "kind",
+          "officer",
+          "verdict",
+          "seconds",
+          "created_at"
+        ],
+        "title": "ReviewAction",
+        "description": "One entry about what an officer thought or decided. It is never changed."
       },
       "ReviewDecision": {
         "properties": {

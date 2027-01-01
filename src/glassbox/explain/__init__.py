@@ -9,6 +9,7 @@ from glassbox.explain.reasons import (
     find_reasons,
     latest_status_decides,
     latest_status_share,
+    reasons_of,
 )
 
 __all__ = [
@@ -21,4 +22,5 @@ __all__ = [
     "find_reasons",
     "latest_status_decides",
     "latest_status_share",
+    "reasons_of",
 ]

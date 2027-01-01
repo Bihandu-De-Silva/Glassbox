@@ -21,6 +21,7 @@ from glassbox.api.contests import ContestView, view_contest
 from glassbox.api.explanations import record_explanation
 from glassbox.api.permissions import CurrentApplicant, no_such_application
 from glassbox.api.problems import FieldProblem, Problem, ProblemError, invalid_request
+from glassbox.api.replay import recorded_content
 from glassbox.api.service import CurrentService, Service
 from glassbox.api.status import PublicStatus, public_status
 from glassbox.audit import append
@@ -233,11 +234,7 @@ def _record(
             SqlAuditLog(session),
             service.audit_key,
             event_type="decision_recorded",
-            payload={
-                "application": application.model_dump(mode="json"),
-                "account_history": history.model_dump(mode="json"),
-                "decision": decision.model_dump(mode="json"),
-            },
+            payload=recorded_content(application, history, decision),
             occurred_at=decision.created_at,
             decision_id=decision.id,
         )

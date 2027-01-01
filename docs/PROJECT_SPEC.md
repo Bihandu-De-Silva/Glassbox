@@ -748,7 +748,8 @@ At least 60 cases, half in each language: 30 normal, 15 edge cases (one reason, 
 | `GET /v1/reviews/{id}` | officer | One case: the facts, and the score once this officer may see it |
 | `POST /v1/reviews/{id}/preliminary` | officer | Record a view before seeing the score |
 | `POST /v1/reviews/{id}/decision` | officer | Approve or decline with rationale |
-| `GET /v1/audit/decisions/{id}` | auditor | Timeline |
+| `GET /v1/audit/decisions` | auditor | The latest decisions, or the one with a reference |
+| `GET /v1/audit/decisions/{id}` | auditor | Inputs, versions, score, reasons, human actions and log entries in order |
 | `POST /v1/audit/decisions/{id}/replay` | auditor | Recompute and compare |
 | `GET /v1/audit/verify` | auditor | Check the hash chain |
 | `GET /healthz`, `GET /readyz` | public | Alive; bundle and database ready |
@@ -804,9 +805,11 @@ SQLite in WAL mode, through SQLAlchemy and Alembic. Only the API process writes.
 | `audit_events` | Sequence, time, type, decision ID, payload HMAC, previous hash, hash | Insert only |
 | `users` | Username, password hash, role, whether it is locked or a demo account, version of the password | `CHECK`: officer, auditor or admin |
 
-### 11.4 Audit chain
+### 11.4 Audit chain and replay
 
 Each event stores `hash = HMAC(key, previous_hash + canonical_event)`. Database triggers reject updates and deletes on `audit_events`. Personal content stays in erasable tables, and the chain holds only keyed hashes of it, so deleting an applicant's data does not break the chain.
+
+A replay has two parts. It hashes what is stored now and compares that with the entry in the log, which finds a changed input even when the result stays the same. Then it loads the bundle that made the decision, with its own policy, and compares probability, flags, lane, policy version and reasons. The answer is `match`, `mismatch` with each difference, or `not_possible` when the application is erased or the bundle is missing or damaged. Alternatives are not compared, because their search has a time limit. Each replay is an entry in the log. Bundles of earlier models must therefore stay in the folder, with `GLASSBOX_BUNDLE_ID` naming the active one.
 
 The canonical event is JSON with sorted keys, no spaces, ASCII only and times in UTC with microseconds. It holds the sequence number, type, decision ID, time and payload HMAC. The first event follows a hash of 64 zeros.
 

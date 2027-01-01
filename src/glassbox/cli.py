@@ -7,6 +7,7 @@ from collections.abc import Iterator, Sequence
 from contextlib import contextmanager
 from pathlib import Path
 from typing import TYPE_CHECKING, Annotated
+from uuid import UUID
 
 import typer
 from pydantic import ValidationError
@@ -529,6 +530,42 @@ def print_anchor(configs: ServiceConfigs = Path("configs")) -> None:
         typer.echo("The audit log is empty, so there is nothing to anchor.", err=True)
         raise typer.Exit(1)
     typer.echo(str(last))
+
+
+@app.command("replay")
+def replay_decision(
+    decision_id: Annotated[UUID, typer.Argument(help="The id, as the audit page shows it.")],
+    configs: ServiceConfigs = Path("configs"),
+) -> None:
+    """Compute a stored decision again with the model of then, and show what differs."""
+    from glassbox.api.replay import replay
+
+    with _database(configs) as (engine, settings):
+        result = replay(
+            engine, settings.audit_key, settings.bundle_dir, decision_id, by=COMMAND_LINE
+        )
+    if result is None:
+        typer.echo("There is no decision with this id.", err=True)
+        raise typer.Exit(1)
+    typer.echo(f"{result.outcome}: decided with {result.bundle_id}")
+    if result.obstacle:
+        typer.echo(f"It cannot be replayed: {_OBSTACLES[result.obstacle]}", err=True)
+        raise typer.Exit(2)
+    for difference in result.differences:
+        text = f"  {difference.aspect}: not what the audit log recorded"
+        if difference.recorded is not None:
+            text = f"  {difference.aspect}: recorded {difference.recorded or 'nothing'}"
+            text += f", computed {difference.computed or 'nothing'}"
+        typer.echo(text, err=True)
+    if result.differences:
+        raise typer.Exit(1)
+
+
+_OBSTACLES = {
+    "erased": "the application has been erased.",
+    "bundle_missing": "its bundle is not in the folder of the bundles.",
+    "bundle_changed": "its bundle was changed or cannot be read.",
+}
 
 
 def _verified(configs: Path, anchor: Anchor | None = None) -> Verification:

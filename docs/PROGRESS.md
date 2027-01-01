@@ -1,6 +1,6 @@
 # Progress
 
-**Milestone:** M6, Oversight. Next: M6-06, replaying a decision.
+**Milestone:** M6, Oversight. Next: M6-07, the pages for auditors.
 
 **Done in M6**
 
@@ -9,6 +9,7 @@
 - The review API: a queue that is sorted by age and never by risk, a view before the score for borderline cases, and a decision with a category and a written reason. The decision, the step of the case and the audit events are one transaction. When a colleague was faster, the answer shows what they decided
 - Contesting a decline: `POST /v1/decisions/{id}/contest` and a form on "My decision", without having to give a reason. The case goes back to the queue, but not for the officer who declined it. The service and the database both refuse that officer. The applicant also reads which point the officer named as decisive
 - The pages for officers at `/staff`, in English and German: sign-in, the queue with filters, and a case in the order facts, own view, what the model says, decision. Nothing is preselected, and approving takes as many steps as declining. A case that a colleague has decided shows who, when and why. What an applicant wrote is shown as plain text
+- Replay: `POST /v1/audit/decisions/{id}/replay` and `glassbox replay <id>` compute a decision again with the model and the policy of then, and compare the stored inputs with the audit log. A test replays 100 decisions about invented customers, and all match. The timeline of a decision and the check of the audit log are endpoints for auditors
 
 **Done in M5**
 
