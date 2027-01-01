@@ -106,6 +106,7 @@ def test_every_endpoint_declares_who_may_call_it() -> None:
     assert {f"{method} {path}" for method, path in PERMISSIONS} == set(EXPECTED)
 
 
+@pytest.mark.oversight
 @pytest.mark.parametrize("endpoint", EXPECTED)
 def test_each_role_can_call_what_it_may_and_nothing_else(
     client: TestClient, engine: Engine, endpoint: str

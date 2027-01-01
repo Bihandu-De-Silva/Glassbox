@@ -1,7 +1,6 @@
 """Contesting a decline: once, without a reason, and decided by somebody else."""
 
-from typing import Any
-from uuid import UUID, uuid4
+from uuid import uuid4
 
 import pytest
 from api_helpers import (
@@ -12,19 +11,17 @@ from api_helpers import (
     HIGH_RISK,
     LOW_RISK,
     Apply,
+    Customer,
     Officer,
     assert_problem,
-    bearer,
     reload,
 )
 from fastapi.testclient import TestClient
-from httpx2 import Response
 from pydantic import SecretStr
 from sqlalchemy import Engine, text
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from glassbox.api.tokens import create_token
 from glassbox.audit import verify
 from glassbox.domain import CaseState, Decision
 from glassbox.store import SqlAuditLog, get_contest, get_review_actions
@@ -35,29 +32,6 @@ SCRIPT = "<script>alert('hello')</script> I was in hospital."
 @pytest.fixture(autouse=True)
 def _database_exists(engine: Engine) -> None:
     """Create the tables for every test here."""
-
-
-class Customer:
-    """The applicant behind one decision."""
-
-    def __init__(self, client: TestClient, decision: Decision) -> None:
-        self._client = client
-        self._decision = decision
-        now = decision.created_at
-        self._headers = bearer(create_token(SecretStr(AUDIT_KEY), decision.reference, now))
-
-    def contest(self, statement: object = "", case: UUID | None = None) -> Response:
-        url = f"/v1/decisions/{case or self._decision.id}/contest"
-        return self._client.post(url, headers=self._headers, json={"statement": statement})
-
-    def status(self) -> dict[str, Any]:
-        url = f"/v1/applications/{self._decision.reference}"
-        answer: dict[str, Any] = self._client.get(url, headers=self._headers).json()
-        return answer
-
-    def explanation(self) -> Response:
-        url = f"/v1/decisions/{self._decision.id}/explanation"
-        return self._client.get(url, headers=self._headers)
 
 
 @pytest.fixture
@@ -72,6 +46,7 @@ def customer(client: TestClient, declined: Decision) -> Customer:
     return Customer(client, declined)
 
 
+@pytest.mark.oversight
 @pytest.mark.parametrize(
     ("verdict", "status", "contest"),
     [("approve", "approved", "overturned"), ("decline", "not_approved", "upheld")],
@@ -127,6 +102,7 @@ def waiting_before(engine: Engine, case: Decision) -> str:
     return reload(engine, case.reference).created_at.isoformat()
 
 
+@pytest.mark.oversight
 def test_the_first_officer_cannot_decide_the_contest(
     customer: Customer, declined: Decision, anna: Officer, ben: Officer, engine: Engine
 ) -> None:

@@ -88,7 +88,7 @@ When something fails, it fails **towards a person, never towards an automatic ou
 | Audit chain that names the first entry somebody changed, removed, inserted or reordered | ✅ Works |
 | `POST /v1/applications`, which scores, decides and records in one transaction | ✅ Works, without rate limits |
 | Applicant sign-in, and a status that only this applicant can open | ✅ Works |
-| Page in English and German where an applicant applies and sees the decision, its reasons and what would have changed it | ✅ Works; nobody can be declined in the demo until officers exist |
+| Page in English and German where an applicant applies and sees the decision, its reasons and what would have changed it | ✅ Works |
 | `make demo`, which starts all of this with one command and synthetic data | ✅ Works |
 | Reasons and alternatives, checked on 500 real cases before a model may run | ✅ Works; the German sentences need a native speaker |
 | Fairness gate, tested in CI with a model of planted bias, and a [fairness report](docs/fairness_report.md) | ✅ Works; it refuses the model trained on real data |
@@ -116,7 +116,7 @@ Work goes one milestone at a time, starting with a thin version of the whole sys
 | **M3** Model | Calibrated model, bundle and model card | ✅ Built |
 | **M4** Explanations | Reason codes and counterfactuals | ✅ Built |
 | **M5** Fairness | Audit, mitigation study and working gate | ✅ Built |
-| **M6** Oversight | Review, contest and replay | Planned |
+| **M6** Oversight | Review, contest and replay | ✅ Built |
 | **M7** Letters | English and German letters with checks | Planned |
 | **M8** Hardening | Security, containers and public demo | Planned |
 | **M9** Monitoring and v1.0 | Drift reports, final documents and release | Planned |
@@ -155,6 +155,64 @@ The first start installs the environment and trains a small model. When the comm
 Both have a limit of 50000 now. A request of more than 75000 goes to a person in both cases, because the score says nothing about a much higher limit ([ADR-018](docs/adr/018-card-customer-asks-for-a-limit.md)).
 
 Ctrl+C stops everything. The demo keeps its own key, model and database in `data/demo/`, which Git ignores, and never touches your `.env` file, your bundles or your database. The next start uses them again, so earlier applications are still there. Delete `data/demo/` to start afresh, for example after changing a file in `configs/` or updating the code. If another program uses port 8000 or 8501, the demo takes a free one and prints it.
+
+#### As an officer
+
+Open the address for staff that the demo prints, normally `http://127.0.0.1:8501/staff`, and sign in as `officer.one` with the password `glassbox-demo`. The accounts and this password exist [in the demo only](tests/integration/test_staff.py).
+
+1. The queue shows the oldest case first, and [never sorts by risk](tests/integration/test_reviews_api.py).
+2. A borderline case shows the facts and asks for your view. Only then does it [show what the model says](tests/integration/test_reviews_api.py).
+3. You decide, name the main point and write why. Nothing is preselected.
+4. After a decline, the applicant can ask for a second look on "My decision", with the reference and the access code. The case comes back to the queue, but [not for you](tests/integration/test_contests.py): sign in as `officer.two`.
+
+<img src="docs/images/officer_case.png" width="500" alt="A case as an officer sees it: the facts of six months, the estimated risk with three reasons, the note that the system only proposes a decline, and an empty form for the decision">
+
+#### As an auditor
+
+Sign in as `auditor`. Choose a decision to read everything that happened to it in order, and let the service [compute it again](tests/integration/test_audits_api.py) with the model and the rules of that time. The other sections check the audit log, show the active model with its limits, and show [whether people really decide](src/glassbox/policy/oversight.py) or only confirm.
+
+<img src="docs/images/auditor_record.png" width="500" alt="The record of one decision: the second computation matches, one officer declined, the applicant asked for a second look, and another officer approved">
+
+#### Commands for the running demo
+
+The demo has its own key and database, so a command needs to know where they are. Open a second terminal in the same folder.
+
+**macOS, Linux or WSL2**
+
+```bash
+export GLASSBOX_ENV=demo GLASSBOX_AUDIT_KEY="$(cat data/demo/audit.key)"
+export GLASSBOX_BUNDLE_DIR=data/demo/bundles GLASSBOX_DATABASE_URL=sqlite:///data/demo/glassbox.sqlite3
+```
+
+**Windows PowerShell**
+
+```powershell
+$env:GLASSBOX_ENV = "demo"; $env:GLASSBOX_AUDIT_KEY = Get-Content data/demo/audit.key
+$env:GLASSBOX_BUNDLE_DIR = "data/demo/bundles"; $env:GLASSBOX_DATABASE_URL = "sqlite:///data/demo/glassbox.sqlite3"
+```
+
+Then, in both:
+
+```text
+uv run glassbox ops pause-auto --reason "Many approvals look wrong today."
+uv run glassbox ops resume-auto --reason "The cause was found and repaired."
+uv run glassbox audit verify
+uv run glassbox replay NUMBER
+```
+
+After the first command, the application that was approved above [goes to a person](tests/integration/test_emergency_stop.py), and staff see a banner. An auditor finds the `NUMBER` of a decision in its record. Close this terminal afterwards, because these settings win over your `.env` file.
+
+### What proves it
+
+| Claim | Proof |
+|---|---|
+| The service never answers with a decline, and nobody but an officer can cause one | [test_oversight_proof.py](tests/integration/test_oversight_proof.py) |
+| The domain types and the database refuse a decline without a person too | [test_domain.py](tests/unit/test_domain.py), [test_database.py](tests/integration/test_database.py) |
+| The officer who declined cannot decide the second look | [test_contests.py](tests/integration/test_contests.py) |
+| Each role can call its own endpoints and no others | [test_staff.py](tests/integration/test_staff.py) |
+| 100 of 100 decisions come out the same when they are computed again | [test_audits_api.py](tests/integration/test_audits_api.py) |
+
+`uv run pytest -m oversight` runs these tests in about a minute. CI runs them with all others.
 
 ### Set up for development
 

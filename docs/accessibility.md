@@ -1,6 +1,6 @@
 # Accessibility
 
-The checklist is in section 13.4 of the [specification](PROJECT_SPEC.md#134-accessibility-checklist). This file records what the applicant page does not meet, or what nobody has checked yet.
+The checklist is in section 13.4 of the [specification](PROJECT_SPEC.md#134-accessibility-checklist). This file records what the pages do not meet, or what nobody has checked yet.
 
 ## Known gaps
 
@@ -19,9 +19,10 @@ All of them come from Streamlit, which gives no control over these parts.
 - Text of hints, warnings and errors has a contrast of at least 4.5:1
 - Nothing is cut off sideways at a width of 360 px, on the decision with reasons and alternatives too
 - Every outcome is said in words. The colour of its box adds nothing
+- With the keyboard alone: seeing a decision and asking for a second look, deciding a borderline case from sign-in to the saved decision, and computing a decision again as an auditor. The two views of an applicant are one stop: the arrow keys and Enter change between them
 
 ## Not checked yet
 
 - Use with a screen reader
-- Use with the keyboard alone, from start to end
+- Sending an application with the keyboard alone, and the other pages for auditors
 - 200% zoom

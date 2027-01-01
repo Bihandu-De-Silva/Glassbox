@@ -145,6 +145,9 @@ testpaths = ["tests"]
 pythonpath = ["tests/support"]
 addopts = ["--strict-config", "--strict-markers", "-ra"]
 xfail_strict = true
+markers = [
+  "oversight: proves that no decline exists without a person, and that contests get another one",
+]
 
 [tool.coverage.run]
 source = ["glassbox"]

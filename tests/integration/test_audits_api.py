@@ -127,6 +127,7 @@ def test_an_unknown_decision_is_not_found(client: TestClient, engine: Engine) ->
 # Replay
 
 
+@pytest.mark.oversight
 def test_a_hundred_decisions_match(
     client: TestClient,
     engine: Engine,

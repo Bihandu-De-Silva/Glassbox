@@ -103,3 +103,26 @@ class Officer:
         body |= {"rationale": REASON, "opened": opened} | changes
         url = f"/v1/reviews/{case}/decision"
         return self._client.post(url, headers=self._headers, json=body)
+
+
+class Customer:
+    """The applicant behind one decision."""
+
+    def __init__(self, client: TestClient, decision: Decision) -> None:
+        self._client = client
+        self._decision = decision
+        now = decision.created_at
+        self.headers = bearer(create_token(SecretStr(AUDIT_KEY), decision.reference, now))
+
+    def contest(self, statement: object = "", case: UUID | None = None) -> Response:
+        url = f"/v1/decisions/{case or self._decision.id}/contest"
+        return self._client.post(url, headers=self.headers, json={"statement": statement})
+
+    def status(self) -> dict[str, Any]:
+        url = f"/v1/applications/{self._decision.reference}"
+        answer: dict[str, Any] = self._client.get(url, headers=self.headers).json()
+        return answer
+
+    def explanation(self) -> Response:
+        url = f"/v1/decisions/{self._decision.id}/explanation"
+        return self._client.get(url, headers=self.headers)

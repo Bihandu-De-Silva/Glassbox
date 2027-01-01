@@ -115,6 +115,7 @@ def test_score_serialises_flags_in_a_stable_order() -> None:
     ]
 
 
+@pytest.mark.oversight
 @pytest.mark.parametrize(
     "state", [CaseState.FINAL_DECLINED, CaseState.CONTESTED, CaseState.FINAL_UPHELD]
 )
@@ -126,6 +127,7 @@ def test_decline_without_reviewer_is_rejected(lane: Lane, state: CaseState) -> N
     assert make_decision(lane=lane, state=state, reviewer_id="officer-1").state is state
 
 
+@pytest.mark.oversight
 def test_only_the_automatic_lane_is_approved_without_a_reviewer() -> None:
     approved = CaseState.FINAL_APPROVED
 
@@ -144,6 +146,7 @@ def test_flagged_score_is_never_approved_automatically(flag: ScoreFlag) -> None:
     assert make_decision(score=score, lane=Lane.BORDERLINE).lane is Lane.BORDERLINE
 
 
+@pytest.mark.oversight
 def test_copying_a_decision_cannot_bypass_the_reviewer_rule() -> None:
     decision = make_decision()
 

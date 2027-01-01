@@ -36,6 +36,7 @@ def test_an_end_state_is_never_left(state: CaseState) -> None:
             next_state(state, action)
 
 
+@pytest.mark.oversight
 def test_every_way_to_a_decline_passes_a_review() -> None:
     before = {start for start, _, end in ALLOWED if end == "final_declined"}
 
@@ -46,6 +47,7 @@ def test_every_way_to_a_decline_passes_a_review() -> None:
     }
 
 
+@pytest.mark.oversight
 @pytest.mark.parametrize("lane", Lane)
 def test_the_system_approves_or_asks_a_person(lane: Lane) -> None:
     state = next_state(CaseState.SCORED, first_action(lane))

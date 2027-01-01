@@ -1,6 +1,6 @@
 # Progress
 
-**Milestone:** M6, Oversight. Next: M6-10, the proof from end to end.
+**Milestone:** M7, Letters. Next: M7-01, complete letters from templates.
 
 **Done in M6**
 
@@ -13,6 +13,7 @@
 - The pages for auditors: find a decision, read what happened in order, compute it again, check the audit log, and see the active model with its performance, its fairness for each group and its limits. Nothing can be edited. Every chart has a sentence and a table, small groups are named as too small, and the page says that fairness was measured offline
 - Figures about the human reviews: how often a proposal is overruled, how long a case takes, and how often the decision equals the first view. Auditors see them for all officers together, officers only their own. After 50 confirmations in a row, both are told, without blaming anybody, and the audit log records it
 - The emergency stop: `glassbox ops pause-auto` sends every new application to a person, without a restart. A switch that cannot be read counts as on
+- The proof from end to end: one test follows a case from the application to the replay, `uv run pytest -m oversight` collects the tests of the core claim, and the README shows the work of officers and auditors
 
 **Done in M5**
 

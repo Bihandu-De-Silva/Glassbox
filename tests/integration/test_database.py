@@ -243,6 +243,7 @@ def test_error_text_does_not_repeat_what_was_submitted(engine: Engine) -> None:
 # Decisions
 
 
+@pytest.mark.oversight
 @pytest.mark.parametrize("state", ["final_declined", "contested", "final_upheld"])
 @pytest.mark.parametrize("reviewer", [None, ""])
 def test_decline_without_reviewer_is_rejected(
@@ -252,6 +253,7 @@ def test_decline_without_reviewer_is_rejected(
         insert(engine, "decisions", DECISION | {"state": state, "reviewer_id": reviewer})
 
 
+@pytest.mark.oversight
 def test_existing_decision_cannot_be_declined_without_reviewer(engine: Engine) -> None:
     insert(engine, "decisions", DECISION)
 
@@ -262,6 +264,7 @@ def test_existing_decision_cannot_be_declined_without_reviewer(engine: Engine) -
     assert run(engine, "SELECT state FROM decisions") == "final_declined"
 
 
+@pytest.mark.oversight
 def test_a_case_takes_only_the_steps_of_the_state_machine(engine: Engine) -> None:
     for rule in ("decisions_contest_recorded", "decisions_contest_decided"):
         run(engine, f"DROP TRIGGER {rule}")  # What a contest needs is tested in test_contests.py.
@@ -332,6 +335,7 @@ def test_every_step_is_in_the_audit_log_and_keeps_the_first_reviewer(engine: Eng
         assert verify(SqlAuditLog(session), KEY).broken is None
 
 
+@pytest.mark.oversight
 def test_database_and_domain_agree_on_every_combination(engine: Engine) -> None:
     combinations = product(Lane, CaseState, [None, "officer-1"], [None, *ScoreFlag])
     for number, (lane, state, reviewer, flag) in enumerate(combinations):

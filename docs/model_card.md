@@ -2,11 +2,11 @@
 
 What the model is for, how good it is, and where it should not be trusted. `glassbox model report` writes the tables from the metrics of the bundle, and a test compares them, so no number in them is typed by hand.
 
-> **State on 31 December 2026: in progress.** The fairness gate refuses the model, and the review by a person is not finished. The `test` split has not been opened. The final results come from it, once, before version 1.0.
+> **State on 31 December 2026: in progress.** The fairness gate refuses the model. The `test` split has not been opened. The final results come from it, once, before version 1.0.
 
 ## Purpose
 
-The model estimates the probability that a card customer misses the next payment. A separate policy turns it into one of three recommendations. It may approve by itself, but it can only *propose* a decline, which a person decides ([ADR-005](adr/005-no-automated-declines.md)).
+The model estimates the probability that a card customer misses the next payment. A separate policy turns it into one of three recommendations. It may approve by itself, but it can only *propose* a decline, which a person decides ([ADR-005](adr/005-no-automated-declines.md)). `glassbox ops pause-auto` stops the automatic approvals at once.
 
 - **For:** showing how a credit decision can be explained, challenged, audited and reproduced
 - **Not for:** real lending, any decision about a real person, or conclusions about applicants in Germany or the EU
@@ -218,7 +218,6 @@ Gender alone and age alone stay within the limit. Both together do not. The pred
 ## Not finished
 
 - **A model that treats groups equally enough** to be promoted. The fairness gate is finished, and this model does not pass it
-- **Human review** (M6): an officer cannot decide a case yet
 - **Final results** (M9): one look at the `test` split
 
 ## Files

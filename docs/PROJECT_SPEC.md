@@ -1181,7 +1181,7 @@ The working rules in Appendix A apply to every milestone. Each one ends with the
 #### M6. Oversight
 
 - **Build:** the state machine, staff authentication and roles, the queue, preliminary view, decision, contest, second-officer rule, replay, override metrics, the auditor page, the emergency stop.
-- **Done when:** a decline without a reviewer is impossible through the API and directly in the database; the same officer cannot decide a contest; 100 replays match.
+- **Done when:** a decline without a reviewer is impossible through the API and directly in the database; the same officer cannot decide a contest; 100 replays match. `uv run pytest -m oversight` runs the tests that prove it.
 
 **Approach:** Read sections 2, 7, 11, 12.4, 13.2 and 17.3 (M6). Write tests for every allowed and forbidden transition first, then the role-by-endpoint matrix test.
 
