@@ -79,5 +79,6 @@ def test_the_report_copies_the_metrics_and_draws_the_chart(
     write_report(bundle, tmp_path)
 
     published = json.loads((tmp_path / METRICS_FILE).read_text(encoding="utf-8"))
+    assert published.pop("model_sha256") == load_bundle(bundle).manifest.files["model.txt"]
     assert published == json.loads((bundle / "metrics.json").read_bytes())
     assert (tmp_path / CHART_FILE).read_text(encoding="utf-8").startswith("<svg")

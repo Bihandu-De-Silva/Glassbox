@@ -1,6 +1,6 @@
 # Progress
 
-**Milestone:** M3, Model, is in progress. Next: M3-09, the model card.
+**Milestone:** M3, Model, is built. Next: M4, Explanations.
 
 **Done in M3**
 
@@ -12,6 +12,7 @@
 - Flags for applications that are unlike the training data or lack too much of it. They go to a person at any probability
 - `glassbox model benchmark`, which measures the price of restraint and writes `docs/price_of_restraint.json`
 - `glassbox model promote`, which checks the gates, repeats 100 decisions with the finished bundle, asks for a reason and writes the bundle. Training alone only leaves a candidate in `runs/`
+- The model card, `docs/model_card.md`. `glassbox model report` writes its tables from the metrics of the bundle, and a test compares them
 
 **Done in M2**
 
@@ -52,6 +53,8 @@
 
 **Decisions since the last update**
 
+- The model card shows results on `policy`. The `test` split stays closed until the release candidate, and the card says so.
+- `docs/model_metrics.json`, `docs/price_of_restraint.json` and `docs/reliability.svg` are committed. They hold aggregates only, as the licence of the data allows. After a change that affects the model, run `train`, `promote`, `benchmark` and `report` again. The report refuses numbers of two different models.
 - **The calibration gate allows for chance.** It passes at an error of at most 0.01, or when a perfectly calibrated model would show the same error in 5% of samples as large. With 3,000 rows that is 0.024. The owner decided this on 30 December 2026. In a small sample the gate therefore stops only gross errors.
 - Every bundle is for demo use only until M5, because the fairness gate is not evaluated yet. A bundle trained on invented customers stays that way for good. The service refuses such a bundle unless `GLASSBOX_ENV=demo`, and it refuses a candidate always.
 - The bundle gets its name only when it is complete. The service ignores what an interruption leaves behind.

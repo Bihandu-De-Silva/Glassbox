@@ -77,8 +77,9 @@ When something fails, it fails **towards a person, never towards an automatic ou
 | Feature registry that denies by default, and one builder for training and service | ✅ Works, with 15 features from six months |
 | Synthetic card customers from the command line | ✅ Works |
 | `make data`: check, clean, put gender and age aside, and split | ✅ Works on the real file |
-| Small calibrated model, in a bundle that is refused after any change | ✅ Works, on synthetic data only |
-| Policy that can approve or propose a decline, but never decline | ✅ Works, with placeholder thresholds |
+| Calibrated model on real data, with a [model card](docs/model_card.md) and the price of restraint | ✅ Works; one target is missed, and the card says which |
+| `glassbox model promote`, which checks the gates and writes the only bundles the service accepts | ✅ Works, for demo use only until the fairness gate exists |
+| Policy that can approve or propose a decline, but never decline | ✅ Works, with thresholds derived from stated assumptions |
 | Database that refuses a decline without a reviewer and a change to an audit event | ✅ Works |
 | Audit chain that names the first entry somebody changed, removed, inserted or reordered | ✅ Works |
 | `POST /v1/applications`, which scores, decides and records in one transaction | ✅ Works, without explanations or rate limits |
@@ -87,7 +88,7 @@ When something fails, it fails **towards a person, never towards an automatic ou
 | `make demo`, which starts all of this with one command and synthetic data | ✅ Works |
 | Explanations, review by an officer, letters | ⏳ Planned |
 
-In `src/glassbox/`, `domain`, `config`, `features`, `data`, `modeling`, `policy`, `audit`, `store`, `api`, `ui`, `cli.py` and `demo.py` contain code. The other packages contain only their descriptions for now.
+In `src/glassbox/`, `domain`, `config`, `features`, `data`, `modeling`, `policy`, `audit`, `store`, `api`, `ui`, `cli.py`, `demo.py`, `pipeline.py`, `promotion.py` and `report.py` contain code. The other packages contain only their descriptions for now.
 
 ### Roadmap
 
@@ -98,7 +99,7 @@ Work goes one milestone at a time, starting with a thin version of the whole sys
 | **M0** Foundation | Professional repository with automated checks | ✅ Built |
 | **M1** Walking skeleton | Apply, score, decide and record, on synthetic data | ✅ Built |
 | **M2** Data | Real data validated, split and documented | ✅ Built |
-| **M3** Model | Calibrated model, bundle and model card | Planned |
+| **M3** Model | Calibrated model, bundle and model card | ✅ Built |
 | **M4** Explanations | Reason codes and counterfactuals | Planned |
 | **M5** Fairness | Audit, mitigation study and working gate | Planned |
 | **M6** Oversight | Review, contest and replay | Planned |
@@ -204,7 +205,9 @@ Without `--source` it uses the real data, once that is prepared. The search take
 uv run glassbox model promote <run id>
 ```
 
-This prints every gate, asks why the model may run and writes a bundle to `bundles/`. Git ignores both folders. Until the fairness gate arrives with M5, every bundle is for demo use only.
+`make train` and this command on the real data gave the numbers in the [model card](docs/model_card.md). `glassbox model benchmark` and `glassbox model report` update them after a change.
+
+`promote` prints every gate, asks why the model may run and writes a bundle to `bundles/`. Git ignores both folders. Until the fairness gate arrives with M5, every bundle is for demo use only.
 
 To measure what the rules of the project cost, name the bundle. This trains three models that must not be used, and opens the vault with gender and age:
 
@@ -248,7 +251,7 @@ Keep the printed anchor somewhere else and pass it to `verify --anchor` later. W
 ## Repository layout
 
 ```text
-src/glassbox/     One package per module, the command line in cli.py and the demo in demo.py; allowed imports are set in pyproject.toml
+src/glassbox/     One package per module, the command line in cli.py, the demo in demo.py and the offline steps in pipeline.py, promotion.py and report.py; allowed imports are set in pyproject.toml
 tests/            Unit, property, security and integration tests, with a folder ready for end to end
 configs/          Data, features, model, policy, fairness and letters (from M1)
 notebooks/        Exploration of the training data, stored without outputs
@@ -310,6 +313,7 @@ The limits of this dataset shape what the project can claim:
 - [Project specification](docs/PROJECT_SPEC.md): the source of truth
 - [Architecture decision records](docs/adr/README.md): what was decided, and what it costs
 - [Data card](docs/data_card.md): where the data comes from, how it is prepared and what it cannot show
+- [Model card](docs/model_card.md): what the model is for, how good it is and where it should not be trusted
 - [Accessibility](docs/accessibility.md): what is still missing on the pages
 - [Progress](docs/PROGRESS.md): where the work stands
 

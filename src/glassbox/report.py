@@ -11,18 +11,162 @@ from typing import Any
 METRICS_FILE = "model_metrics.json"
 PRICE_FILE = "price_of_restraint.json"
 CHART_FILE = "reliability.svg"
+CARD_FILE = "model_card.md"
+_METRICS = (
+    ("roc_auc", "ROC-AUC", ".3f"),
+    ("pr_auc", "PR-AUC", ".3f"),
+    ("brier_score", "Brier score", ".4f"),
+    ("log_loss", "Log loss", ".4f"),
+    ("calibration_error", "Calibration error", ".4f"),
+    ("expected_profit", "Expected profit", ".4f"),
+    ("approval_rate", "Approved below break-even", ".1%"),
+    ("default_rate_among_approved", "Default rate among these", ".1%"),
+)
+_CALIBRATION = ("calibration_error", "brier_score", "log_loss")
+_LANES = {
+    "auto_approve": "Approved automatically",
+    "borderline": "Borderline",
+    "decline_proposed": "Proposed for decline",
+}
 
 
 def write_report(bundle: Path, docs: Path) -> list[Path]:
-    """Copy the metrics into the documentation and draw what is made from them."""
+    """Copy the metrics into the documentation and draw and fill in what is made from them."""
     metrics = json.loads((bundle / "metrics.json").read_text(encoding="utf-8"))
+    manifest = json.loads((bundle / "manifest.json").read_text(encoding="utf-8"))
+    metrics["model_sha256"] = manifest["files"]["model.txt"]
     files = {
         METRICS_FILE: json.dumps(metrics, indent=2, sort_keys=True) + "\n",
         CHART_FILE: draw_reliability(metrics["reliability"]),
     }
+    if (docs / CARD_FILE).exists():
+        prices = json.loads((docs / PRICE_FILE).read_text(encoding="utf-8"))
+        card = (docs / CARD_FILE).read_text(encoding="utf-8")
+        files[CARD_FILE] = fill_card(card, metrics, prices)
     for name, text in files.items():
         (docs / name).write_text(text, encoding="utf-8", newline="\n")
     return [docs / name for name in files]
+
+
+def fill_card(card: str, metrics: Mapping[str, Any], prices: Mapping[str, Any]) -> str:
+    """Replace every table of the model card. The text around them is written by hand."""
+    if prices["candidate_model_sha256"] != metrics["model_sha256"]:
+        raise ValueError(f"{PRICE_FILE} belongs to another model. Run `glassbox model benchmark`")
+    tables = {
+        "ladder": _ladder(metrics, prices),
+        "restraint": _restraint(prices),
+        "calibration": _calibration(metrics),
+        "reliability": _reliability(metrics),
+        "lanes": _lanes(metrics),
+        "sensitivity": _sensitivity(metrics),
+    }
+    for name, table in tables.items():
+        begin, end = f"<!-- table: {name} -->\n", f"<!-- end: {name} -->"
+        if card.count(begin) != 1 or card.count(end) != 1:
+            raise ValueError(f"{CARD_FILE}: needs one place for the table {name}")
+        before, rest = card.split(begin)
+        card = before + begin + table + end + rest.split(end)[1]
+    return card
+
+
+def _ladder(metrics: Mapping[str, Any], prices: Mapping[str, Any]) -> str:
+    steps = {**metrics["ladder"], "unrestricted": prices["benchmarks"]["unrestricted"]["metrics"]}
+    order = ("constant", "logistic_regression", "lightgbm", "unrestricted")
+    rows = [
+        [label, *(_interval(steps[step].get(metric), form) for step in order)]
+        for metric, label, form in _METRICS
+    ]
+    return _table(
+        ["Metric", "Constant", "Logistic regression", "**LightGBM (candidate)**", "Unrestricted"],
+        rows,
+    )
+
+
+def _restraint(prices: Mapping[str, Any]) -> str:
+    labels = {
+        "unrestricted": "Every column, no directions",
+        "same_features_free_directions": "Same features, no directions",
+        "same_features_free_limit_use": "Same features, no direction for limit use",
+    }
+    rows = [
+        [
+            label,
+            *(
+                _interval(prices["benchmarks"][name]["minus_candidate"][metric], "+.4f")
+                for metric in ("roc_auc", "pr_auc", "expected_profit")
+            ),
+        ]
+        for name, label in labels.items()
+    ]
+    return _table(["Model without the rule", "ROC-AUC", "PR-AUC", "Expected profit"], rows)
+
+
+def _calibration(metrics: Mapping[str, Any]) -> str:
+    rows = [
+        [
+            name,
+            *(f"{found['metrics'][metric]['value']:.4f}" for metric in _CALIBRATION),
+            f"{found['distinct_scores']:,}",
+        ]
+        for name, found in sorted(metrics["calibration"].items())
+    ]
+    return _table(["Method", "Error", "Brier score", "Log loss", "Distinct scores"], rows)
+
+
+def _reliability(metrics: Mapping[str, Any]) -> str:
+    rows = [
+        [f"{one['rows']}", f"{one['predicted']:.1%}", _interval(one["observed"], ".1%")]
+        for one in metrics["reliability"]
+    ]
+    return _table(["Customers", "Predicted", "Observed"], rows)
+
+
+def _lanes(metrics: Mapping[str, Any]) -> str:
+    rows = [
+        [
+            label,
+            f"{metrics['lanes'][lane]['share']:.1%}",
+            _interval(metrics["lanes"][lane]["default_rate"], ".1%"),
+        ]
+        for lane, label in _LANES.items()
+    ]
+    return _table(["Lane", "Share of cases", "Default rate"], rows)
+
+
+def _sensitivity(metrics: Mapping[str, Any]) -> str:
+    rows = [
+        [
+            f"{row['margin']:.0%}",
+            f"{row['loss_given_default']:.0%}",
+            f"{row['break_even']:.3f}",
+            f"{row['t_low']:.3f} to {row['t_high']:.3f}",
+            *(f"{row['shares'][lane]:.0%}" for lane in _LANES),
+            _interval(row["default_rate_among_approved"], ".1%"),
+        ]
+        for row in metrics["sensitivity"]
+    ]
+    return _table(
+        [
+            "Assumed margin",
+            "Assumed loss",
+            "Break-even",
+            "Thresholds",
+            *_LANES.values(),
+            "Default rate among approved",
+        ],
+        rows,
+    )
+
+
+def _interval(found: Mapping[str, float] | None, form: str) -> str:
+    if found is None:
+        return "none"
+    return f"{found['value']:{form}} ({found['low']:{form}} to {found['high']:{form}})"
+
+
+def _table(head: Sequence[str], rows: Sequence[Sequence[str]]) -> str:
+    lines = [head, ["---"] * len(head), *rows]
+    return "".join(f"| {' | '.join(line)} |\n" for line in lines)
 
 
 def write_price(prices: Mapping[str, Any], docs: Path) -> Path:
