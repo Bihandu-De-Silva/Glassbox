@@ -1,11 +1,12 @@
 """Calls to the HTTP API, and what each answer means for the applicant."""
 
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from contextlib import AbstractContextManager
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from http import HTTPStatus
 from typing import Any, Literal
 from urllib.parse import quote
+from uuid import UUID
 
 import httpx2
 from pydantic import BaseModel, Field, TypeAdapter, ValidationError
@@ -43,9 +44,49 @@ class Receipt(BaseModel):
     status: Literal["approved", "in_review"]
 
 
+class Reason(BaseModel):
+    text: str
+
+
+class Change(BaseModel):
+    before: float = Field(alias="from")
+    to: float
+
+
+class Changes(BaseModel):
+    """What would have been different. Everything else stays as it was."""
+
+    latest_payment: Change | None = None
+    months_late: Change | None = None
+
+
+class Alternative(BaseModel):
+    changes: Changes
+
+
+class Explanation(BaseModel):
+    """Why an application was not approved, in one language."""
+
+    reasons: list[Reason]
+    alternatives: list[Alternative]
+    search: str
+
+
 class StatusView(BaseModel):
     reference: str
     status: Literal["approved", "in_review", "not_approved"]
+    decision_id: UUID
+
+
+@dataclass(frozen=True)
+class DecisionView:
+    """What the applicant asked to see."""
+
+    reference: str
+    status: Literal["approved", "in_review", "not_approved"]
+    # In every language, so that a switch needs neither the token nor the service again. Empty
+    # unless the application was not approved, and also when the reasons cannot be shown now.
+    explanations: Mapping[str, Explanation] = field(default_factory=dict)
 
 
 @dataclass(frozen=True)
@@ -128,10 +169,10 @@ def submit(
             return Unsure()
 
 
-def fetch_status(
-    http: httpx2.Client, credentials: Mapping[str, str]
-) -> StatusView | Refused | SignInFailed | Unavailable:
-    """Sign in and read the status. The token is not kept."""
+def fetch_decision(
+    http: httpx2.Client, credentials: Mapping[str, str], languages: Sequence[str]
+) -> DecisionView | Refused | SignInFailed | Unavailable:
+    """Sign in, read the status and the explanation. The token is not kept."""
     try:
         answer = http.post("/v1/auth/applicant", json=dict(credentials))
         if answer.status_code != HTTPStatus.OK:
@@ -144,13 +185,33 @@ def fetch_status(
                 case _:
                     return Unavailable()
         token = _Token.model_validate_json(answer.content).token
+        headers = {"Authorization": f"Bearer {token}"}
         answer = http.get(
-            f"/v1/applications/{quote(credentials['reference'], safe='')}",
-            headers={"Authorization": f"Bearer {token}"},
+            f"/v1/applications/{quote(credentials['reference'], safe='')}", headers=headers
         )
-        return StatusView.model_validate_json(answer.content)
+        view = StatusView.model_validate_json(answer.content)
     except (httpx2.TransportError, ValidationError):
         return Unavailable()
+    explanations: Mapping[str, Explanation] = {}
+    if view.status == "not_approved":
+        explanations = _fetch_explanations(http, view.decision_id, headers, languages)
+    return DecisionView(view.reference, view.status, explanations)
+
+
+def _fetch_explanations(
+    http: httpx2.Client, decision_id: UUID, headers: Mapping[str, str], languages: Sequence[str]
+) -> Mapping[str, Explanation]:
+    """Return all languages or none. The outcome is worth showing without them."""
+    path = f"/v1/decisions/{decision_id}/explanation"
+    try:
+        return {
+            language: Explanation.model_validate_json(
+                http.get(path, params={"lang": language}, headers=headers).content
+            )
+            for language in languages
+        }
+    except (httpx2.TransportError, ValidationError):
+        return {}
 
 
 def _refused(problem: _Problem) -> Refused:

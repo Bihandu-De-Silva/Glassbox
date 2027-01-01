@@ -2,7 +2,7 @@
 
 page:
   title: Glassbox Credit
-  intro: Hier können Sie einen neuen Kreditrahmen für Ihre Kreditkarte beantragen oder den Stand Ihres Antrags ansehen.
+  intro: Hier können Sie einen neuen Kreditrahmen für Ihre Kreditkarte beantragen oder die Entscheidung über Ihren Antrag ansehen.
   language: Language / Sprache
   language_name: Deutsch
   demo_banner: Demo, synthetische Daten. Hier gibt es keine echten Kreditkarten. Bitte geben Sie nur erfundene Angaben ein.
@@ -85,23 +85,23 @@ receipt:
   access_code: "Ihr Zugangscode:"
   keep: >-
     Bitte schreiben oder kopieren Sie beides jetzt ab. Wir zeigen den Zugangscode nur dieses eine
-    Mal und können ihn nicht noch einmal senden. Sie brauchen beides, um den Stand Ihres Antrags
+    Mal und können ihn nicht noch einmal senden. Sie brauchen beides, um die Entscheidung
     zu sehen.
   kept: Ich habe beides aufbewahrt
-  come_back: Mit Antragsnummer und Zugangscode können Sie den Stand jederzeit ansehen.
+  come_back: Mit Antragsnummer und Zugangscode können Sie die Entscheidung jederzeit ansehen.
   new: Einen weiteren Antrag stellen
 
-status:
-  tab: Stand ansehen
-  heading: Stand Ihres Antrags ansehen
+decision:
+  tab: Meine Entscheidung
+  heading: Meine Entscheidung
   intro: Bitte geben Sie die Antragsnummer und den Zugangscode ein, die Sie beim Antrag erhalten haben.
-  show: Stand anzeigen
+  show: Entscheidung anzeigen
   loading: Ihr Antrag wird gesucht.
   sign_in_failed: >-
     Wir haben keinen Antrag mit dieser Antragsnummer und diesem Zugangscode gefunden.
     Bitte prüfen Sie, ob Sie sich vertippt haben.
   unavailable: >-
-    Der Dienst ist gerade nicht erreichbar. Wir können den Stand deshalb nicht anzeigen.
+    Der Dienst ist gerade nicht erreichbar. Wir können Ihre Entscheidung deshalb nicht anzeigen.
     An Ihrem Antrag ändert das nichts. Bitte versuchen Sie es in einigen Minuten noch einmal.
 
 outcome:
@@ -114,3 +114,32 @@ outcome:
   not_approved:
     title: Nicht genehmigt
     detail: Ein Mensch hat Ihren Antrag angesehen und nicht genehmigt.
+
+# Steht unter „Nicht genehmigt“. Die Sätze der Gründe selbst stehen in reason_codes.yaml.
+reasons:
+  heading: Was dagegen sprach
+  intro: "Diese Punkte aus dem Verlauf Ihres Kontos sprachen am meisten gegen eine Genehmigung:"
+  none: Im Verlauf Ihres Kontos ist kein einzelner Punkt aufgefallen.
+  unavailable: >-
+    Wir können die Gründe gerade nicht anzeigen. An der Entscheidung ändert das nichts.
+    Bitte versuchen Sie es in einigen Minuten noch einmal.
+
+alternatives:
+  heading: Was das Ergebnis geändert hätte
+  intro: "Mit jeder einzelnen dieser Änderungen wäre Ihr Antrag sofort genehmigt worden:"
+  latest_payment: eine letzte Zahlung von {to} statt {before}
+  months_late: "{to} Monate im Rückstand statt {before}"
+  and: " und "
+  others: Alles andere wäre gleich geblieben.
+  no_promise: Das ist keine Zusage für einen späteren Antrag.
+  none_found: >-
+    Wir haben höhere Zahlungen im letzten Monat und weniger Monate im Rückstand ausprobiert. Keine
+    dieser Änderungen hätte für eine Genehmigung gereicht. Auch die Monate davor zählen, ebenso der
+    Wunsch nach einem viel höheren Kreditrahmen.
+  none_found_in_time: >-
+    Wir haben höhere Zahlungen im letzten Monat und weniger Monate im Rückstand ausprobiert,
+    konnten aber in der Zeit nicht alle prüfen. Bisher haben wir keine Änderung gefunden, die
+    gereicht hätte. Es kann eine geben.
+  unavailable: >-
+    Wir können gerade nicht anzeigen, was das Ergebnis geändert hätte.
+    Die Entscheidung und die Gründe oben bleiben gleich.

@@ -2,7 +2,7 @@
 
 page:
   title: Glassbox Credit
-  intro: Ask for a new limit for your credit card here, or see the status of an application you have already sent.
+  intro: Ask for a new limit for your credit card here, or see the decision on an application you have already sent.
   language: Language / Sprache
   language_name: English
   demo_banner: Demo, synthetic data. Nothing here is a real credit card, so please enter invented details only.
@@ -84,22 +84,22 @@ receipt:
   access_code: "Your access code:"
   keep: >-
     Please write down or copy both now. We show the access code only this once and cannot send it
-    to you again. You need both to see the status of your application.
+    to you again. You need both to see the decision.
   kept: I have kept both
-  come_back: You can come back at any time and see the status with your reference and access code.
+  come_back: You can come back at any time and see the decision with your reference and access code.
   new: Start another application
 
-status:
-  tab: See the status
-  heading: See the status of your application
+decision:
+  tab: My decision
+  heading: My decision
   intro: Please enter the reference and the access code you received when you applied.
-  show: Show the status
+  show: Show my decision
   loading: Looking up your application.
   sign_in_failed: >-
     We found no application with this reference and access code. Please check both for typing
     mistakes.
   unavailable: >-
-    The service is not available at the moment, so we cannot show the status.
+    The service is not available at the moment, so we cannot show your decision.
     This does not change your application. Please try again in a few minutes.
 
 outcome:
@@ -112,3 +112,31 @@ outcome:
   not_approved:
     title: Not approved
     detail: A person has looked at your application and did not approve it.
+
+# Shown below "Not approved". The sentences of the reasons themselves are in reason_codes.yaml.
+reasons:
+  heading: What counted against it
+  intro: "These points from the history of your account counted most against approval:"
+  none: No single point from the history of your account stood out.
+  unavailable: >-
+    We cannot show the reasons at the moment. The decision itself does not change.
+    Please try again in a few minutes.
+
+alternatives:
+  heading: What would have changed the result
+  intro: "With any one of these changes, your application would have been approved at once:"
+  latest_payment: a latest payment of {to} instead of {before}
+  months_late: "{to} months behind instead of {before}"
+  and: ", and "
+  others: Everything else would have stayed as it was.
+  no_promise: This is not a promise for a future application.
+  none_found: >-
+    We tried larger payments in the latest month and fewer months behind. None of these changes
+    would have been enough for approval. Earlier months count as well, and so does a request for a
+    much higher limit.
+  none_found_in_time: >-
+    We tried larger payments in the latest month and fewer months behind, but could not try them
+    all in time. So far, we found no change that would have been enough. There may be one.
+  unavailable: >-
+    We cannot show at the moment what would have changed the result.
+    The decision and the reasons above stay the same.

@@ -17,7 +17,8 @@ All of them come from Streamlit, which gives no control over these parts.
 - The page language is set to `en` or `de`
 - Every input has a label, and the headings are in order
 - Text of hints, warnings and errors has a contrast of at least 4.5:1
-- Nothing is cut off sideways at a width of 360 px
+- Nothing is cut off sideways at a width of 360 px, on the decision with reasons and alternatives too
+- Every outcome is said in words. The colour of its box adds nothing
 
 ## Not checked yet
 

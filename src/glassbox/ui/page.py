@@ -17,7 +17,7 @@ from glassbox.ui.text import LANGUAGES, format_number, load_text, parse_number, 
 
 NUMBERS = ("requested_limit",)
 FIELDS = ("account_id", *NUMBERS)
-TABS = ("apply.tab", "status.tab")
+TABS = ("apply.tab", "decision.tab")
 CREDENTIALS = ("reference", "access_code")
 
 # Streamlit's own hints in a field, such as "Press Enter to apply", exist in English only.
@@ -46,14 +46,14 @@ def show_page() -> None:
     st.title(text["page.title"])
     st.write(text["page.intro"])
 
-    apply, status = st.tabs([text[name] for name in TABS], key="tab", on_change="rerun")
+    apply, decision = st.tabs([text[name] for name in TABS], key="tab", on_change="rerun")
     with apply:
         if "receipt" in state:
             _show_receipt(state.receipt, text)
         else:
             _show_form(language, text, str(settings.api_url))
-    with status:
-        _show_status(text, str(settings.api_url))
+    with decision:
+        _show_decision(language, text, str(settings.api_url))
 
 
 def _choose_language() -> tuple[str, dict[str, str]]:
@@ -231,38 +231,80 @@ def _forget_receipt() -> None:
         st.session_state.pop(name, None)
 
 
-def _show_status(text: dict[str, str], api_url: str) -> None:
+def _show_decision(language: str, text: dict[str, str], api_url: str) -> None:
     state = st.session_state
-    outcome = state.get("status_outcome")
+    outcome = state.get("decision")
     problems = outcome.fields if isinstance(outcome, client.Refused) else {}
-    st.header(text["status.heading"])
-    st.write(text["status.intro"])
+    st.header(text["decision.heading"])
+    st.write(text["decision.intro"])
     for name in CREDENTIALS:
         _show_input(name, problems, text, max_chars=64)
-    st.button(text["status.show"], type="primary", key="show_status", on_click=_start_status)
+    st.button(text["decision.show"], type="primary", key="show_decision", on_click=_start_sign_in)
 
-    credentials = state.get("status_request")
+    credentials = state.get("sign_in")
     if credentials is not None:  # An empty one is sent too, and the service names what is missing.
-        with st.spinner(text["status.loading"]), client.connect(api_url) as http:
-            state.status_outcome = client.fetch_status(http, credentials)
-        del state.status_request
+        with st.spinner(text["decision.loading"]), client.connect(api_url) as http:
+            state.decision = client.fetch_decision(http, credentials, LANGUAGES)
+        del state.sign_in
         st.rerun()
     match outcome:
-        case client.StatusView():
+        case client.DecisionView():
             _show_outcome(outcome.status, text)
             st.write(f"{text['receipt.reference']} {outcome.reference}")
+            if outcome.status == "not_approved":
+                _show_explanation(outcome.explanations.get(language), language, text)
         case client.SignInFailed():
-            st.error(text["status.sign_in_failed"])
+            st.error(text["decision.sign_in_failed"])
         case client.Unavailable():
-            st.error(text["status.unavailable"])
+            st.error(text["decision.unavailable"])
 
 
-def _start_status() -> None:
+def _show_explanation(
+    explanation: client.Explanation | None, language: str, text: dict[str, str]
+) -> None:
+    if explanation is None:
+        st.warning(text["reasons.unavailable"])
+        return
+    st.subheader(text["reasons.heading"])
+    if explanation.reasons:
+        st.write(text["reasons.intro"])
+        st.markdown("\n".join(f"- {reason.text}" for reason in explanation.reasons))
+    else:
+        st.write(text["reasons.none"])
+    st.subheader(text["alternatives.heading"])
+    if not explanation.alternatives:
+        # An answer that this page does not know yet is no reason to claim that nothing helps.
+        st.write(text.get(f"alternatives.{explanation.search}", text["alternatives.unavailable"]))
+        return
+    st.write(text["alternatives.intro"])
+    st.markdown(
+        "\n".join(
+            f"- {_describe(alternative.changes, language, text)}"
+            for alternative in explanation.alternatives
+        )
+    )
+    st.write(text["alternatives.others"])
+    st.write(f"**{text['alternatives.no_promise']}**")
+
+
+def _describe(changes: client.Changes, language: str, text: dict[str, str]) -> str:
+    """Put one alternative into words, with both changes in one line if there are two."""
+    parts = {"latest_payment": changes.latest_payment, "months_late": changes.months_late}
+    return text["alternatives.and"].join(
+        text[f"alternatives.{name}"].format(
+            before=format_number(change.before, language), to=format_number(change.to, language)
+        )
+        for name, change in parts.items()
+        if change is not None
+    )
+
+
+def _start_sign_in() -> None:
     state = st.session_state
     # Both are printed in capitals and without spaces, but people type and copy them differently.
     written = {name: "".join(state[name].split()).upper() for name in CREDENTIALS}
-    state.status_request = {name: value for name, value in written.items() if value}
-    state.pop("status_outcome", None)
+    state.sign_in = {name: value for name, value in written.items() if value}
+    state.pop("decision", None)
 
 
 def _show_outcome(status: str, text: dict[str, str]) -> None:

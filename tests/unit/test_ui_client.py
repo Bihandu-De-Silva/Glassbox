@@ -9,6 +9,7 @@ import pytest
 from glassbox.ui import client
 from glassbox.ui.client import NotSaved, Receipt, Refused, Unavailable, Unsure
 from glassbox.ui.state import new_attempt
+from glassbox.ui.text import LANGUAGES
 
 RECEIPT = {"reference": "GBX-7K2M-9QPD", "access_code": "A" * 32, "status": "approved"}
 CREDENTIALS = {"reference": "GBX-7K2M-9QPD", "access_code": "A" * 32}
@@ -86,7 +87,7 @@ def test_an_attempt_ends_when_the_service_was_never_reached() -> None:
     ],
 )
 def test_a_status_that_cannot_be_read_is_unavailable(service: httpx2.Client) -> None:
-    assert client.fetch_status(service, CREDENTIALS) == Unavailable()
+    assert client.fetch_decision(service, CREDENTIALS, LANGUAGES) == Unavailable()
 
 
 def test_the_status_is_unavailable_when_it_fails_after_the_sign_in() -> None:
@@ -95,7 +96,29 @@ def test_the_status_is_unavailable_when_it_fails_after_the_sign_in() -> None:
             return httpx2.Response(200, json={"token": "t", "expires_in": 900})
         return httpx2.Response(503, json={"code": "database_unavailable", "errors": []})
 
-    assert client.fetch_status(http(answer), CREDENTIALS) == Unavailable()
+    assert client.fetch_decision(http(answer), CREDENTIALS, LANGUAGES) == Unavailable()
+
+
+@pytest.mark.parametrize(
+    "answer",
+    [
+        httpx2.Response(503, json={"code": "database_unavailable", "errors": []}),
+        httpx2.Response(409, json={"code": "decision_not_final", "errors": []}),
+        httpx2.Response(200, text="cut off"),
+    ],
+)
+def test_an_outcome_is_shown_without_reasons_that_cannot_be_read(answer: httpx2.Response) -> None:
+    decision_id = "3f2b0c1e-0000-4000-8000-000000000000"
+    view = {"reference": "GBX-7K2M-9QPD", "status": "not_approved", "decision_id": decision_id}
+
+    def service(request: httpx2.Request) -> httpx2.Response:
+        if request.method == "POST":
+            return httpx2.Response(200, json={"token": "t", "expires_in": 900})
+        return answer if "explanation" in request.url.path else httpx2.Response(200, json=view)
+
+    found = client.fetch_decision(http(service), CREDENTIALS, LANGUAGES)
+
+    assert found == client.DecisionView("GBX-7K2M-9QPD", "not_approved")
 
 
 def test_secrets_stay_out_of_logs() -> None:
