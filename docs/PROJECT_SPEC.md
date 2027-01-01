@@ -626,6 +626,8 @@ Compare on the `policy` split and plot the primary gap against expected profit.
 
 Write down what was chosen, what it cost, and who might reasonably disagree.
 
+`glassbox model mitigate <bundle>` repeats the study. **No option that the service may use brings the gap below the limit,** so the baseline stays and is refused by the gate ([ADR-020](adr/020-keep-the-model-and-the-limits.md)).
+
 ### 9.4 The gate
 
 ```yaml

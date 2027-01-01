@@ -390,6 +390,40 @@ def benchmark(
     typer.echo(f"\nWrote {file}")
 
 
+@model.command()
+def mitigate(
+    bundle: Annotated[
+        Path, typer.Argument(file_okay=False, help="Folder of the bundle, promoted or not.")
+    ],
+    source: Annotated[
+        str, typer.Option(help="Which source of configs/data.yaml to use: real or synthetic.")
+    ] = "real",
+    configs: Annotated[
+        Path, typer.Option(file_okay=False, help="Folder with the configuration files.")
+    ] = Path("configs"),
+    docs: Annotated[
+        Path, typer.Option(file_okay=False, help="Folder that receives the published results.")
+    ] = Path("docs"),
+) -> None:
+    """Compare ways to reduce unfairness. This opens the vault with gender and age."""
+    from glassbox.pipeline import compare_mitigations, read_configuration
+    from glassbox.report import write_mitigations
+
+    try:
+        folder = load_data_settings(configs / "data.yaml").source(source).folder
+        limits = load_fairness_limits(configs / "fairness.yaml")
+        study = compare_mitigations(source, folder, bundle, read_configuration(configs), limits)
+        files = write_mitigations(study, docs)
+    except OSError as error:
+        typer.echo(f"{error.filename}: cannot be read or written ({error.strerror})", err=True)
+        raise typer.Exit(1) from None
+    except ValueError as error:
+        typer.echo(str(error), err=True)
+        raise typer.Exit(1) from None
+    for file in files:
+        typer.echo(f"Wrote {file}")
+
+
 @model.command("compare-dice")
 def compare_dice(
     bundle: Annotated[Path, typer.Argument(file_okay=False, help="Folder of the bundle.")],

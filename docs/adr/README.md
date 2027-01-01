@@ -23,3 +23,4 @@ Each record explains one decision: the context, the choice, the alternatives and
 | [017](017-default-of-credit-card-clients.md) | Default of Credit Card Clients instead of Home Credit | Accepted |
 | [018](018-card-customer-asks-for-a-limit.md) | A card customer asks for a credit limit | Accepted |
 | [019](019-sample-accounts-supply-the-history.md) | Invented sample accounts supply the account history | Accepted |
+| [020](020-keep-the-model-and-the-limits.md) | Keep the model as it is, and the fairness limits too | Accepted |

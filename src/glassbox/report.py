@@ -5,11 +5,13 @@ Everything here is an aggregate. The files are committed, and a test compares th
 
 import json
 from collections.abc import Mapping, Sequence
+from math import ceil, floor
 from pathlib import Path
 from typing import Any
 
 from glassbox.domain import FairnessReport
 from glassbox.explain.checks import CHECKS
+from glassbox.fairness.mitigation import BASELINE, OPTIONS
 from glassbox.fairness.published import FAIRNESS_FILE, PublishedFairness
 from glassbox.modeling.bundle import load_bundle
 from glassbox.promotion import REJECTED_FILE
@@ -19,6 +21,9 @@ PRICE_FILE = "price_of_restraint.json"
 CHART_FILE = "reliability.svg"
 DICE_FILE = "dice_comparison.json"
 CARD_FILE = "model_card.md"
+MITIGATION_FILE = "mitigation.json"
+MITIGATION_CHART = "mitigation.svg"
+MITIGATION_RECORD = "adr/020-keep-the-model-and-the-limits.md"
 _METRICS = (
     ("roc_auc", "ROC-AUC", ".3f"),
     ("pr_auc", "PR-AUC", ".3f"),
@@ -95,13 +100,18 @@ def fill_card(card: str, metrics: Mapping[str, Any], prices: Mapping[str, Any]) 
         "explanations": _explanations(metrics["explanations"]),
         "alternatives": _alternatives(metrics["explanations"]),
     }
+    return fill_tables(card, tables, CARD_FILE)
+
+
+def fill_tables(text: str, tables: Mapping[str, str], file: str) -> str:
+    """Put each table between its two marks. The text around them stays."""
     for name, table in tables.items():
         begin, end = f"<!-- table: {name} -->\n", f"<!-- end: {name} -->"
-        if card.count(begin) != 1 or card.count(end) != 1:
-            raise ValueError(f"{CARD_FILE}: needs one place for the table {name}")
-        before, rest = card.split(begin)
-        card = before + begin + table + end + rest.split(end)[1]
-    return card
+        if text.count(begin) != 1 or text.count(end) != 1:
+            raise ValueError(f"{file}: needs one place for the table {name}")
+        before, rest = text.split(begin)
+        text = before + begin + table + end + rest.split(end)[1]
+    return text
 
 
 def _ladder(metrics: Mapping[str, Any], prices: Mapping[str, Any]) -> str:
@@ -235,6 +245,119 @@ def _interval(found: Mapping[str, float] | None, form: str) -> str:
 def _table(head: Sequence[str], rows: Sequence[Sequence[str]]) -> str:
     lines = [head, ["---"] * len(head), *rows]
     return "".join(f"| {' | '.join(line)} |\n" for line in lines)
+
+
+def write_mitigations(study: Mapping[str, Any], docs: Path) -> list[Path]:
+    """Write the study of ways to reduce unfairness, its chart and the table in its record."""
+    files = [write_results(study, docs / MITIGATION_FILE), docs / MITIGATION_CHART]
+    files[1].write_text(draw_mitigations(study), encoding="utf-8", newline="\n")
+    record = docs / MITIGATION_RECORD
+    if record.exists():
+        text = fill_tables(
+            record.read_text(encoding="utf-8"), mitigation_tables(study), record.name
+        )
+        record.write_text(text, encoding="utf-8", newline="\n")
+        files.append(record)
+    return files
+
+
+def mitigation_tables(study: Mapping[str, Any]) -> dict[str, str]:
+    """Describe every option, with what it gains and what it costs."""
+    rows = []
+    for name, option in OPTIONS.items():
+        found = study["options"][name]
+        gap = found["gaps"]["gender_and_age"]
+        rows.append(
+            [
+                option.title,
+                _interval(gap and gap["difference"], ".3f"),
+                "" if name == BASELINE else _interval(found["gap_minus_baseline"], "+.3f"),
+                _interval(found["expected_profit"], ".4f"),
+                "" if name == BASELINE else _interval(found["profit_minus_baseline"], "+.4f"),
+                option.needs_groups,
+                "**No**" if option.obstacle else "Yes",
+            ]
+        )
+    head = ["Option", "Gap", "Change", "Expected profit", "Change"]
+    return {"mitigation": _table([*head, "Needs gender or age", "Usable"], rows)}
+
+
+def draw_mitigations(study: Mapping[str, Any]) -> str:
+    """Draw the gap against the profit. Every point has its name beside it."""
+    left, top, width, height = 64, 88, 560, 300
+    shown = [
+        (option, found["gaps"]["gender_and_age"]["difference"], found["expected_profit"])
+        for name, option in OPTIONS.items()
+        for found in [study["options"][name]]
+        if found["gaps"]["gender_and_age"]
+    ]
+    gaps = [value for _, gap, _ in shown for value in gap.values()] + [0, study["limit"]]
+    x_step, y_step = 0.05, 0.01
+    profits = [value for *_, profit in shown for value in profit.values()] + [0, y_step]
+    x_low, x_high = floor(min(gaps) / x_step), ceil(max(gaps) / x_step)
+    y_low, y_high = floor(min(profits) / y_step), ceil(max(profits) / y_step)
+
+    def x(value: float) -> float:
+        return round(left + width * (value / x_step - x_low) / (x_high - x_low), 1)
+
+    def y(value: float) -> float:
+        return round(top + height * (y_high - value / y_step) / (y_high - y_low), 1)
+
+    marks = []
+    for step in range(y_low, y_high + 1):
+        at = y(step * y_step)
+        marks.append(
+            f'<line x1="{left}" x2="{left + width}" y1="{at}" y2="{at}" stroke="#e5e5e5"/>\n'
+            f'<text x="{left - 8}" y="{at + 4:.1f}" text-anchor="end">{step * y_step:.2f}</text>'
+        )
+    marks += [
+        f'<text x="{x(step * x_step)}" y="{top + height + 20}" text-anchor="middle">'
+        f"{step * x_step * 100:.0f}</text>"
+        for step in range(x_low, x_high + 1)
+    ]
+    limit = x(study["limit"])
+    marks.append(
+        f'<line x1="{limit}" x2="{limit}" y1="{top}" y2="{top + height}" stroke="#666666" '
+        f'stroke-dasharray="4 4"/>\n<text x="{limit}" y="{top - 8}" text-anchor="middle">'
+        "Limit</text>"
+    )
+    for _, gap, profit in shown:  # Below all points
+        across, up = x(gap["value"]), y(profit["value"])
+        marks.append(
+            f'<path d="M{x(gap["low"])} {up}H{x(gap["high"])}M{across} {y(profit["low"])}'
+            f'V{y(profit["high"])}" stroke="#257de0" stroke-opacity="0.35" fill="none"/>'
+        )
+    for number, (option, gap, profit) in enumerate(shown, start=1):
+        across, up = x(gap["value"]), y(profit["value"])
+        inside, ring = ("#ffffff", "#257de0") if option.obstacle else ("#257de0", "#ffffff")
+        marks.append(
+            f'<circle cx="{across}" cy="{up}" r="6" fill="{inside}" stroke="{ring}" '
+            f'stroke-width="2"/>\n<text x="{across + 6}" y="{up - 9:.1f}" fill="#191919" '
+            f'font-weight="600">{number}</text>'
+        )
+    below = top + height + 72
+    for number, (option, *_) in enumerate(shown, start=1):
+        note = " (hollow: must not be used)" if option.obstacle else ""
+        marks.append(
+            f'<text x="{left}" y="{below + 18 * number}">{number}  {option.title}{note}</text>'
+        )
+    total_width, total_height = left + width + 32, below + 18 * len(shown) + 16
+    return (
+        f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {total_width} {total_height}" '
+        f'width="{total_width}" height="{total_height}" font-family="system-ui, sans-serif" '
+        'font-size="12" fill="#666666" role="img" aria-labelledby="title">\n'
+        '<title id="title">Largest gap between groups and expected profit of each option</title>\n'
+        f'<rect width="{total_width}" height="{total_height}" fill="#ffffff"/>\n'
+        '<text x="16" y="24" font-size="15" font-weight="600" fill="#191919">'
+        "What each option gains and costs</text>\n"
+        '<text x="16" y="44">Further left is more equal, further up earns more. '
+        "The lines are 95% intervals</text>\n"
+        + "\n".join(marks)
+        + f'\n<text x="{left + width / 2}" y="{top + height + 44}" text-anchor="middle">'
+        "Largest gap in approval among customers who repaid, in percentage points</text>\n"
+        f'<text transform="translate(16 {top + height / 2}) rotate(-90)" text-anchor="middle">'
+        "Expected profit</text>\n</svg>\n"
+    )
 
 
 def write_results(results: Mapping[str, Any], file: Path) -> Path:

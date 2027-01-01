@@ -1,0 +1,266 @@
+{
+  "candidate_model_sha256": "3f1f9f95833c19a92de23db5a50ca9f1bde3ba9918c4e65524f5292721955efa",
+  "limit": 0.05,
+  "measured_on": "policy",
+  "options": {
+    "baseline": {
+      "details": {},
+      "expected_profit": {
+        "high": 0.027666666666666673,
+        "low": 0.017082500000000007,
+        "value": 0.02261666666666667
+      },
+      "gap_minus_baseline": {
+        "high": 0.0,
+        "low": 0.0,
+        "value": 0.0
+      },
+      "gaps": {
+        "age": {
+          "difference": {
+            "high": 0.08683298403491509,
+            "low": 0.002466011577685437,
+            "value": 0.04724358248512006
+          },
+          "highest": "30 to 44",
+          "lowest": "under 30"
+        },
+        "gender": {
+          "difference": {
+            "high": 0.06169078780107104,
+            "low": -0.014387334185794687,
+            "value": 0.02291972894768468
+          },
+          "highest": "women",
+          "lowest": "men"
+        },
+        "gender_and_age": {
+          "difference": {
+            "high": 0.15347249757638765,
+            "low": 0.012091381918818159,
+            "value": 0.07956145755402022
+          },
+          "highest": "women 30 to 44",
+          "lowest": "men under 30"
+        }
+      },
+      "gate": "failed",
+      "largest_calibration_gap": 0.03133716944415179,
+      "profit_minus_baseline": {
+        "high": 0.0,
+        "low": 0.0,
+        "value": 0.0
+      }
+    },
+    "exponentiated_gradient": {
+      "details": {
+        "models_in_the_mix": 2,
+        "share": 0.9677957862916051
+      },
+      "expected_profit": {
+        "high": 0.02883333333333334,
+        "low": 0.019250000000000003,
+        "value": 0.024350000000000004
+      },
+      "gap_minus_baseline": {
+        "high": 0.01370507755397366,
+        "low": -0.03537103506002275,
+        "value": -0.011216608722439902
+      },
+      "gaps": {
+        "age": {
+          "difference": {
+            "high": 0.09771052109578537,
+            "low": -0.0043335636920806215,
+            "value": 0.04603580562659848
+          },
+          "highest": "30 to 44",
+          "lowest": "45 and over"
+        },
+        "gender": {
+          "difference": {
+            "high": 0.06045960675072736,
+            "low": -0.01858098296102408,
+            "value": 0.020610884617873526
+          },
+          "highest": "women",
+          "lowest": "men"
+        },
+        "gender_and_age": {
+          "difference": {
+            "high": 0.14389145833696598,
+            "low": 0.0014773930125875387,
+            "value": 0.06834484883158032
+          },
+          "highest": "women 30 to 44",
+          "lowest": "men under 30"
+        }
+      },
+      "gate": "failed",
+      "largest_calibration_gap": 0.0288287163661591,
+      "profit_minus_baseline": {
+        "high": 0.0033666666666666636,
+        "low": 0.00011625000000000119,
+        "value": 0.0017333333333333333
+      }
+    },
+    "reweighed": {
+      "details": {
+        "highest_weight": 1.1883746510329425,
+        "lowest_weight": 0.8171220815752461
+      },
+      "expected_profit": {
+        "high": 0.027618749999999997,
+        "low": 0.01758333333333334,
+        "value": 0.022783333333333336
+      },
+      "gap_minus_baseline": {
+        "high": 0.05063639281129654,
+        "low": -0.004224605325213199,
+        "value": 0.021344012674382684
+      },
+      "gaps": {
+        "age": {
+          "difference": {
+            "high": 0.09250646705693535,
+            "low": 0.009468841560939056,
+            "value": 0.052932095478226304
+          },
+          "highest": "30 to 44",
+          "lowest": "under 30"
+        },
+        "gender": {
+          "difference": {
+            "high": 0.07452273478299803,
+            "low": -0.003237401902118642,
+            "value": 0.03451710717290224
+          },
+          "highest": "women",
+          "lowest": "men"
+        },
+        "gender_and_age": {
+          "difference": {
+            "high": 0.17013327571890935,
+            "low": 0.033896842745100325,
+            "value": 0.1009054702284029
+          },
+          "highest": "women 30 to 44",
+          "lowest": "men under 30"
+        }
+      },
+      "gate": "failed",
+      "largest_calibration_gap": 0.030864936667879442,
+      "profit_minus_baseline": {
+        "high": 0.0014833333333333332,
+        "low": -0.0011666666666666668,
+        "value": 0.00016666666666666566
+      }
+    },
+    "threshold_optimizer": {
+      "details": {},
+      "expected_profit": {
+        "high": 0.028533333333333338,
+        "low": 0.018616250000000004,
+        "value": 0.023683333333333334
+      },
+      "gap_minus_baseline": {
+        "high": 0.06011586308024574,
+        "low": -0.14477193002584243,
+        "value": -0.03944322383936061
+      },
+      "gaps": {
+        "age": {
+          "difference": {
+            "high": 0.0656329158399189,
+            "low": -0.03224233806499941,
+            "value": 0.016714095313569488
+          },
+          "highest": "30 to 44",
+          "lowest": "45 and over"
+        },
+        "gender": {
+          "difference": {
+            "high": 0.041369485882722136,
+            "low": -0.03820943539762402,
+            "value": 0.001486072977045616
+          },
+          "highest": "men",
+          "lowest": "women"
+        },
+        "gender_and_age": {
+          "difference": {
+            "high": 0.11527600800397321,
+            "low": -0.030991124140556055,
+            "value": 0.04011823371465961
+          },
+          "highest": "men 30 to 44",
+          "lowest": "men 45 and over"
+        }
+      },
+      "gate": "failed",
+      "largest_calibration_gap": 0.03133716944415179,
+      "profit_minus_baseline": {
+        "high": 0.0030845833333333294,
+        "low": -0.0012166666666666645,
+        "value": 0.0010666666666666637
+      }
+    },
+    "without_proxies": {
+      "details": {
+        "removed": {
+          "average_limit_use": 0.5678339390005239,
+          "payment_to_limit": 0.563432530250489,
+          "payment_to_limit_six_months": 0.5650220878385745
+        }
+      },
+      "expected_profit": {
+        "high": 0.028567083333333333,
+        "low": 0.018499166666666667,
+        "value": 0.023716666666666674
+      },
+      "gap_minus_baseline": {
+        "high": 0.06781780396411856,
+        "low": 0.005140072710915222,
+        "value": 0.035047088852704245
+      },
+      "gaps": {
+        "age": {
+          "difference": {
+            "high": 0.10193266466285607,
+            "low": 0.01825173480127634,
+            "value": 0.061079203070047994
+          },
+          "highest": "30 to 44",
+          "lowest": "under 30"
+        },
+        "gender": {
+          "difference": {
+            "high": 0.07608632463506367,
+            "low": -0.0018727024880296928,
+            "value": 0.03792143920274382
+          },
+          "highest": "women",
+          "lowest": "men"
+        },
+        "gender_and_age": {
+          "difference": {
+            "high": 0.18739335228649653,
+            "low": 0.0480502614204992,
+            "value": 0.11460854640672447
+          },
+          "highest": "women 30 to 44",
+          "lowest": "men under 30"
+        }
+      },
+      "gate": "failed",
+      "largest_calibration_gap": 0.03056461892204439,
+      "profit_minus_baseline": {
+        "high": 0.002766666666666664,
+        "low": -0.0003504166666666696,
+        "value": 0.0011000000000000038
+      }
+    }
+  },
+  "rows": 3000,
+  "source": "real"
+}

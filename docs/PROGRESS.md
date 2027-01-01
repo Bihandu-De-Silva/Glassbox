@@ -1,6 +1,6 @@
 # Progress
 
-**Milestone:** M5, Fairness. Next: M5-05, ways to reduce unfairness.
+**Milestone:** M5, Fairness. Next: M5-06, the fairness report.
 
 **Done in M5**
 
@@ -8,6 +8,7 @@
 - Group metrics by gender, by age and by both together: five metrics with 95% intervals, the largest difference of each, and the ratio of approval rates. Groups with fewer than 200 people or 50 defaults are named and not measured. The results agree with Fairlearn
 - The fairness gate: `glassbox model promote` compares the groups with the limits in `configs/fairness.yaml` and with the active model. A failure names the metric and the groups and leaves no bundle. A warning needs a written answer, which travels with the bundle
 - The CI job `fairness-gate`: a fair model must pass, a model with planted bias must fail, and the published `docs/fairness.json` must match its model, its hash and the limits
+- `glassbox model mitigate`, which compares five ways to treat groups more equally, and ADR-020, which keeps the model and the limits. No option that the service may use passes the gate
 
 **Done in M4**
 
@@ -71,6 +72,8 @@
 **Decisions since the last update**
 
 - **The real model does not pass the fairness gate.** Of the customers of `policy` who repaid, it would approve 66.5% of the men under 30 and 74.5% of the women from 30 to 44. This gap of 8.0 points (1.2 to 15.3) is above the limit of 5, and `valid` and `calib` show about the same. Its calibration also misses the limit for three groups. Gender alone (2.3 points) and age alone (4.7) stay below. The limits were not changed, so the model stays a candidate.
+- **No usable way to reduce unfairness passes the gate (ADR-020).** The best of them, an exponentiated gradient, lowers the gap from 8.0 to 6.8 points, which could be chance. Removing the strongest proxies makes it larger. Thresholds per group reach 4.0 points, but need gender and age at every decision.
+- The options of the study are recorded in MLflow with the role `mitigation`, which the promotion refuses. The study returns numbers and never a model.
 - The published report lives in `docs/fairness.json`, beside the other published results. It says that the model was refused, and the CI job is green all the same: the job is about the gate and the honesty of the report. A report that calls such a model promoted turns it red.
 - `glassbox model report runs/<run id>` publishes the results of a refused model, as `bundles/<name>` does for a promoted one.
 - Each check is written in `fairness.json` with its limit and its groups. A refused candidate gets `rejected.json`, because an unfavourable result is a result too.

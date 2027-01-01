@@ -21,4 +21,4 @@ Every applicant faces the same thresholds. Fairlearn's `ThresholdOptimizer` is u
 
 - The application form never asks for gender or age.
 - Two applicants with the same inputs get the same recommendation.
-- Some reachable reduction of the gap is given up. The mitigation study shows how much.
+- Some reachable reduction of the gap is given up. The mitigation study shows how much ([ADR-020](020-keep-the-model-and-the-limits.md)).

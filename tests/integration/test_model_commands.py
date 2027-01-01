@@ -19,6 +19,7 @@ from glassbox import promotion as promoting
 from glassbox.cli import app
 from glassbox.config import load_feature_registry
 from glassbox.data import splits
+from glassbox.fairness.mitigation import OPTIONS
 from glassbox.modeling.bundle import BundleError, load_bundle
 from glassbox.modeling.dataset import PARTS, load_dataset
 from glassbox.modeling.train import search
@@ -152,6 +153,29 @@ def test_the_price_of_restraint_is_published_and_the_vault_logs_its_opening(
     with closing(sqlite3.connect(workplace / "mlflow.db")) as database:
         roles = database.execute("SELECT value FROM tags WHERE key = 'role'").fetchall()
     assert roles.count(("benchmark",)) == 4
+
+
+def test_ways_to_reduce_unfairness_are_compared_and_never_promoted(workplace: Path) -> None:
+    run("model", "train", "--source", "synthetic", "--runs", "for_study")
+    [folder] = (workplace / "for_study").glob("*/20*")
+
+    output = run("model", "mitigate", str(folder), "--source", "synthetic", "--docs", ".")
+
+    assert "Wrote mitigation.svg" in output
+    options = json.loads((workplace / "mitigation.json").read_bytes())["options"]
+    assert set(options) == set(OPTIONS)
+    assert options["baseline"]["profit_minus_baseline"]["value"] == 0
+    assert len(options["without_proxies"]["details"]["removed"]) == 3
+    assert 0 < options["exponentiated_gradient"]["details"]["share"] <= 1
+    opened = openings(workplace / "data/synthetic")[-1]
+    assert opened["reason"] == "study of ways to reduce unfairness"
+    with closing(sqlite3.connect(workplace / "mlflow.db")) as database:
+        found = database.execute(
+            "SELECT run_uuid FROM tags WHERE key = 'role' AND value = 'mitigation'"
+        ).fetchall()
+    assert len(found) == len(OPTIONS)
+    for (run_id,) in found:
+        assert "a mitigation is never promoted" in run("model", "promote", run_id, code=1)
 
 
 def test_the_comparison_with_dice_is_published(workplace: Path) -> None:

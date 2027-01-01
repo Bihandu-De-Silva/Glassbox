@@ -1,4 +1,5 @@
 # Limits of the fairness gate: spec section 9.4. They are targets of this project, not legal ones.
+# Changing a limit needs a new ADR. ADR-020 kept them after the first real result.
 # A model that exceeds one of the first three is not promoted, and the point estimate decides. If
 # only the 95% interval reaches beyond a limit, somebody has to acknowledge the warning in writing.
 equal_opportunity_difference_max: 0.05 # Approval among people who repaid, between any two groups

@@ -20,6 +20,7 @@ import numpy as np
 import pandas as pd
 
 from glassbox.config import (
+    FairnessLimits,
     FeatureRegistry,
     ModelSettings,
     PolicyAssumptions,
@@ -38,6 +39,7 @@ from glassbox.explain.dice_comparison import (
     latest_inputs,
     summarise,
 )
+from glassbox.fairness.mitigation import OPTIONS, study_options
 from glassbox.modeling.baselines import LOGISTIC, predict_baselines
 from glassbox.modeling.benchmark import run_benchmarks
 from glassbox.modeling.bundle import Bundle, CreditModel, Provenance, load_bundle, write_bundle
@@ -61,6 +63,7 @@ from glassbox.promotion import REPLAY_FILE, REPLAYED, expected_result
 
 CANDIDATE = "lightgbm"
 BENCHMARK_ROLE = "benchmark"  # Never deployable: promotion refuses this role
+MITIGATION_ROLE = "mitigation"  # The same: what is chosen has to come from the training
 MEASURED_ON = "policy"  # The only split besides `test` that nothing is fitted or tuned on
 MARGINS = (0.05, 0.10, 0.15)
 LOSSES = (0.30, 0.45, 0.60)
@@ -213,6 +216,43 @@ def price_restraint(
         "candidate_model_sha256": bundle.manifest.files["model.txt"],
         "benchmarks": results,
     }
+
+
+def compare_mitigations(
+    source: str, folder: Path, model: Path, configuration: Configuration, limits: FairnessLimits
+) -> dict[str, Any]:
+    """Compare ways to reduce unfairness with a finished model. Aggregates only."""
+    bundle = load_bundle(model)
+    data = load_dataset(folder, bundle.model.registry)
+    if bundle.manifest.data_sha256 != data.data_sha256:
+        raise ValueError("the bundle was trained on other data")
+    parameters = json.loads((model / "metrics.json").read_bytes())["tuning"]
+    settings = configuration.model
+    results = study_options(
+        bundle,
+        data,
+        folder / "vault",
+        parameters,
+        settings,
+        limits,
+        source=source,
+        part=MEASURED_ON,
+    )
+    for name, option in results["options"].items():
+        gap = option["gaps"]["gender_and_age"]
+        found = {"expected_profit": Estimate(**option["expected_profit"])}
+        if gap:
+            found["equal_opportunity_gap"] = Estimate(**gap["difference"])
+        # In this role no option can be promoted, whether the service could use it or not.
+        log_run(
+            name,
+            data=data,
+            source=source,
+            role=MITIGATION_ROLE,
+            metrics=found,
+            parameters={"seed": settings.seed, "obstacle": OPTIONS[name].obstacle or "none"},
+        )
+    return results
 
 
 def compare_with_dice(source: str, folder: Path, bundle: Path, cases: int) -> dict[str, Any]:

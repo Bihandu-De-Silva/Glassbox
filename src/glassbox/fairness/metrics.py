@@ -36,6 +36,8 @@ class Predictions:
     probability: Floats
     lanes: Sequence[Lane]
     break_even: float
+    # Only for the study of thresholds per group, where one bar does not explain who is approved
+    approved: npt.NDArray[np.bool_] | None = None
 
     def __post_init__(self) -> None:
         if not len(self.target) == len(self.probability) == len(self.lanes):
@@ -97,7 +99,11 @@ def _sums(
 ) -> tuple[Floats, list[tuple[Attribute, str]]]:
     """Return one column per group and sum. The total of a column is that sum."""
     bad = predictions.target.astype("float64")
-    approved = (predictions.probability < predictions.break_even).astype("float64")
+    approved = (
+        predictions.probability < predictions.break_even
+        if predictions.approved is None
+        else predictions.approved
+    ).astype("float64")
     reviewed = np.array([lane is not Lane.AUTO_APPROVE for lane in predictions.lanes], "float64")
     each = np.column_stack(
         [np.ones(len(bad)), bad, approved, approved * bad, predictions.probability, reviewed]

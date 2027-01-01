@@ -2,6 +2,7 @@
 
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
+from typing import Any
 
 import lightgbm as lgb
 import numpy as np
@@ -46,32 +47,21 @@ def search(
     checking: tuple[pd.DataFrame, pd.Series],
     directions: Sequence[int],
     settings: ModelSettings,
+    weights: pd.Series | None = None,
 ) -> Tuned:
     """Try random combinations of the settings and keep the one with the lowest log loss.
 
     There are no class weights and no resampling: both distort the probabilities that the policy
-    acts on.
+    acts on. `weights` exists for the study of ways to reduce unfairness, and nothing else.
     """
     choices = settings.search.model_dump(exclude={"trials"})
     rng = np.random.default_rng(settings.seed)
     best: Tuned | None = None
     for _ in range(settings.search.trials):
         parameters = {name: rng.choice(values).item() for name, values in choices.items()}
-        data = lgb.Dataset(*fitting)
+        data = lgb.Dataset(*fitting, weight=weights)
         booster = lgb.train(
-            {
-                "objective": "binary",
-                "metric": "binary_logloss",
-                "learning_rate": settings.learning_rate,
-                "monotone_constraints": list(directions),
-                "seed": settings.seed,
-                # Sums over several threads can differ in the last digits from run to run.
-                "deterministic": True,
-                "force_row_wise": True,
-                "num_threads": 1,
-                "verbosity": -1,
-                **parameters,
-            },
+            _parameters(directions, settings, parameters),
             data,
             num_boost_round=settings.max_rounds,
             valid_sets=[data.create_valid(*checking)],
@@ -87,6 +77,37 @@ def search(
         model_str=best.booster.model_to_string(num_iteration=best.booster.best_iteration)
     )
     return Tuned(chosen, best.parameters, best.valid_log_loss)
+
+
+def fit_once(
+    data: lgb.Dataset,
+    tuned: Mapping[str, float],
+    directions: Sequence[int],
+    settings: ModelSettings,
+) -> lgb.Booster:
+    """Train with settings that a search has already found."""
+    parameters = {name: value for name, value in tuned.items() if name != "rounds"}
+    return lgb.train(
+        _parameters(directions, settings, parameters), data, num_boost_round=int(tuned["rounds"])
+    )
+
+
+def _parameters(
+    directions: Sequence[int], settings: ModelSettings, tuned: Mapping[str, float]
+) -> dict[str, Any]:
+    return {
+        "objective": "binary",
+        "metric": "binary_logloss",
+        "learning_rate": settings.learning_rate,
+        "monotone_constraints": list(directions),
+        "seed": settings.seed,
+        # Sums over several threads can differ in the last digits from run to run.
+        "deterministic": True,
+        "force_row_wise": True,
+        "num_threads": 1,
+        "verbosity": -1,
+        **tuned,
+    }
 
 
 def calibrate(booster: lgb.Booster, features: pd.DataFrame, target: pd.Series) -> Calibrator:
