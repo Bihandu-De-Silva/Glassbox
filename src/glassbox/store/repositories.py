@@ -5,12 +5,13 @@ caller, because an application, its decision and the audit event are saved toget
 """
 
 from datetime import datetime
+from uuid import UUID
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from glassbox.domain import AccountHistory, Application, Decision, Score, ScoreFlag
-from glassbox.store.models import ApplicationRow, DecisionRow
+from glassbox.domain import AccountHistory, Application, Decision, Explanation, Score, ScoreFlag
+from glassbox.store.models import ApplicationRow, DecisionRow, ExplanationRow
 
 
 def add_decision(session: Session, decision: Decision) -> None:
@@ -33,8 +34,15 @@ def add_decision(session: Session, decision: Decision) -> None:
 
 def get_decision(session: Session, reference: str) -> Decision | None:
     row = session.scalar(select(DecisionRow).where(DecisionRow.reference == reference))
-    if row is None:
-        return None
+    return None if row is None else _decision(row)
+
+
+def get_decision_by_id(session: Session, decision_id: UUID) -> Decision | None:
+    row = session.get(DecisionRow, decision_id)
+    return None if row is None else _decision(row)
+
+
+def _decision(row: DecisionRow) -> Decision:
     return Decision(
         id=row.id,
         reference=row.reference,
@@ -111,3 +119,26 @@ def get_submission(
     if decision is None:
         raise LookupError(f"{row.reference} has an application but no decision")
     return Application.model_validate(row.submitted), decision
+
+
+def add_explanation(
+    session: Session, reference: str, explanation: Explanation, *, created_at: datetime
+) -> None:
+    """Save why a decision came out as it did. The application must be added first."""
+    session.add(
+        ExplanationRow(
+            reference=reference, created_at=created_at, **explanation.model_dump(mode="json")
+        )
+    )
+    session.flush()
+
+
+def get_explanation(session: Session, reference: str) -> Explanation | None:
+    """Return the explanation, or nothing if there is none or it has been erased."""
+    row = session.get(ExplanationRow, reference)
+    if row is None:
+        return None
+    return Explanation.model_validate({name: getattr(row, name) for name in _EXPLANATION_FIELDS})
+
+
+_EXPLANATION_FIELDS = tuple(Explanation.model_fields)

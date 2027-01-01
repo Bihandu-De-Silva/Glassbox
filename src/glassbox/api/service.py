@@ -12,7 +12,9 @@ from sqlalchemy import Engine
 
 from glassbox.config import (
     Environment,
+    ReasonTexts,
     ServiceSettings,
+    load_reason_texts,
     load_sample_accounts,
     load_service_settings,
 )
@@ -27,6 +29,7 @@ class Service:
     engine: Engine
     audit_key: SecretStr
     accounts: Mapping[str, AccountHistory]
+    reason_texts: ReasonTexts
 
 
 @contextmanager
@@ -36,9 +39,10 @@ def open_service(configs: Path) -> Iterator[Service]:
     bundle = load_bundle(_bundle_folder(settings))
     require_usable(bundle, demo=settings.env is Environment.DEMO)
     accounts = load_sample_accounts(configs / "sample_accounts.yaml").accounts
+    reason_texts = load_reason_texts(configs.parent / "locales" / "reason_codes.yaml")
     engine = create_database_engine(settings.database_url.get_secret_value())
     try:
-        yield Service(bundle, engine, settings.audit_key, accounts)
+        yield Service(bundle, engine, settings.audit_key, accounts, reason_texts)
     finally:
         engine.dispose()
 

@@ -162,7 +162,9 @@ def test_status_after_submission(client: TestClient, body: dict[str, Any], statu
 
     assert response.status_code == 200
     assert response.headers["cache-control"] == "no-store"
-    assert response.json() == {"reference": reference, "status": status}
+    answer = response.json()
+    assert answer.keys() == {"reference", "status", "decision_id"}
+    assert (answer["reference"], answer["status"]) == (reference, status)
 
 
 STATUS = {
@@ -335,7 +337,7 @@ def test_contract_describes_errors_as_they_are_sent() -> None:
 
     assert "HTTPValidationError" not in json.dumps(schema)
     view = schema["components"]["schemas"]["ApplicationView"]
-    assert view["properties"].keys() == {"reference", "status"}
+    assert view["properties"].keys() == {"reference", "status", "decision_id"}
     assert schema["components"]["schemas"]["PublicStatus"]["enum"] == [
         "approved",
         "in_review",

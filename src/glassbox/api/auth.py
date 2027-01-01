@@ -3,6 +3,7 @@
 import hmac
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
+from enum import StrEnum
 from http import HTTPStatus
 from typing import Annotated, Any
 
@@ -20,7 +21,16 @@ from glassbox.store import get_access_code_hash
 LIFETIME = timedelta(minutes=15)
 
 _ALGORITHM = "HS256"
-_ROLE = "applicant"  # Staff tokens, from M6 on, name another role and are refused here.
+
+
+class Role(StrEnum):
+    """Who holds a token. Nothing issues one to the staff before M6."""
+
+    APPLICANT = "applicant"
+    OFFICER = "officer"
+    AUDITOR = "auditor"
+    ADMIN = "admin"  # Manages users and sees no case
+
 
 router = APIRouter(prefix="/v1/auth")
 
@@ -48,8 +58,19 @@ class Applicant:
 
     def require(self, reference: str) -> None:
         """Refuse any other application, in the same words as one that does not exist."""
-        if reference != self.reference:
+        if not self.opens(reference):
             raise no_such_application()
+
+    def opens(self, reference: str) -> bool:
+        return reference == self.reference
+
+
+@dataclass(frozen=True)
+class Staff:
+    """Somebody who may see the details of every case."""
+
+    name: str
+    role: Role
 
 
 def no_such_application() -> ProblemError:
@@ -81,8 +102,10 @@ def sign_in_applicant(
     )
 
 
-def create_token(secret: SecretStr, reference: str, now: datetime) -> str:
-    claims = {"sub": reference, "role": _ROLE, "iat": now, "exp": now + LIFETIME}
+def create_token(
+    secret: SecretStr, subject: str, now: datetime, role: Role = Role.APPLICANT
+) -> str:
+    claims = {"sub": subject, "role": role.value, "iat": now, "exp": now + LIFETIME}
     return jwt.encode(claims, _signing_key(secret), algorithm=_ALGORITHM)
 
 
@@ -91,29 +114,50 @@ def _signing_key(secret: SecretStr) -> bytes:
     return hmac.digest(secret.get_secret_value().encode(), b"token-signing-key", "sha256")
 
 
-def _get_applicant(
-    service: CurrentService,
-    credentials: Annotated[
-        HTTPAuthorizationCredentials | None, Depends(HTTPBearer(auto_error=False))
-    ],
-) -> Applicant:
+Credentials = Annotated[HTTPAuthorizationCredentials | None, Depends(HTTPBearer(auto_error=False))]
+
+
+def _get_applicant(service: CurrentService, credentials: Credentials) -> Applicant:
+    subject, role = _read_token(service.audit_key, credentials)
+    if role != Role.APPLICANT:
+        raise _not_signed_in()
+    return Applicant(subject)
+
+
+def _get_reader(service: CurrentService, credentials: Credentials) -> Applicant | Staff:
+    """Accept the applicant and the staff who look at cases, and nobody else."""
+    subject, role = _read_token(service.audit_key, credentials)
+    if role == Role.APPLICANT:
+        return Applicant(subject)
+    if role in (Role.OFFICER, Role.AUDITOR):
+        return Staff(subject, Role(role))
+    raise _not_signed_in()
+
+
+CurrentApplicant = Annotated[Applicant, Depends(_get_applicant)]
+CurrentReader = Annotated[Applicant | Staff, Depends(_get_reader)]
+
+
+def _read_token(
+    audit_key: SecretStr, credentials: HTTPAuthorizationCredentials | None
+) -> tuple[str, str]:
+    """Return who the token was issued to, and the role it carries."""
     try:
         claims: dict[str, Any] = jwt.decode(
             credentials.credentials if credentials else "",
-            _signing_key(service.audit_key),
+            _signing_key(audit_key),
             algorithms=[_ALGORITHM],
             options={"require": ["sub", "role", "iat", "exp"]},
         )
     except jwt.InvalidTokenError:
-        claims = {}
-    if claims.get("role") != _ROLE:
-        minutes = int(LIFETIME.total_seconds() / 60)
-        detail = f"Sign in with your reference and access code. It lasts {minutes} minutes."
-        raise _unauthorized("not_signed_in", detail)
-    return Applicant(claims["sub"])
+        raise _not_signed_in() from None
+    return claims["sub"], claims["role"]
 
 
-CurrentApplicant = Annotated[Applicant, Depends(_get_applicant)]
+def _not_signed_in() -> ProblemError:
+    minutes = int(LIFETIME.total_seconds() / 60)
+    detail = f"Sign in with your reference and access code. It lasts {minutes} minutes."
+    return _unauthorized("not_signed_in", detail)
 
 
 def _unauthorized(code: str, detail: str) -> ProblemError:

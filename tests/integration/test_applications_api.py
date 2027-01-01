@@ -43,7 +43,7 @@ pytestmark = pytest.mark.usefixtures("settings")
 
 
 def counts(engine: Engine) -> dict[str, int]:
-    tables = ("applications", "decisions", "audit_events")
+    tables = ("applications", "decisions", "explanations", "audit_events")
     with engine.connect() as connection:
         return {
             table: connection.scalar(text(f"SELECT count(*) FROM {table}"))  # noqa: S608
@@ -52,7 +52,13 @@ def counts(engine: Engine) -> dict[str, int]:
 
 
 def rows(number: int) -> dict[str, int]:
-    return {"applications": number, "decisions": number, "audit_events": number}
+    """What so many applications leave behind. The decision and its explanation are both events."""
+    return {
+        "applications": number,
+        "decisions": number,
+        "explanations": number,
+        "audit_events": 2 * number,
+    }
 
 
 def use_accounts(client: TestClient, accounts: dict[str, AccountHistory]) -> None:
@@ -120,9 +126,11 @@ def test_application_is_decided_and_recorded(
         assert decision.policy_version == load_bundle(bundle).policy.version
         log = SqlAuditLog(session)
         assert verify(log, SecretStr(AUDIT_KEY)).broken is None
-        ((_, event),) = log.events()
-    assert event is not None
-    assert (event.type, event.decision_id) == ("decision_recorded", decision.id)
+        events = [event for _, event in log.events() if event]
+    assert [(event.type, event.decision_id) for event in events] == [
+        ("decision_recorded", decision.id),
+        ("explanation_recorded", decision.id),
+    ]
 
 
 def test_only_a_person_can_approve_a_large_raise(client: TestClient, engine: Engine) -> None:
@@ -517,13 +525,19 @@ def test_openapi_file_that_cannot_be_written_is_reported(tmp_path: Path) -> None
 
 
 def test_answer_has_no_room_for_internal_values() -> None:
-    schema = create_app(CONFIGS).openapi()
-    answer = schema["components"]["schemas"]["Submission"]
+    schemas = create_app(CONFIGS).openapi()["components"]["schemas"]
+    answer = schemas["Submission"]
 
     assert answer["properties"].keys() == {"reference", "access_code", "status"}
     assert answer["additionalProperties"] is False
-    assert schema["components"]["schemas"]["SubmissionStatus"]["enum"] == ["approved", "in_review"]
-    names = json.dumps(schema).lower()
+    assert schemas["SubmissionStatus"]["enum"] == ["approved", "in_review"]
+    # Everything except what only the staff can open
+    staff_only = {"StaffExplanation", "ContributionView", "CaseState", "Lane", "ScoreFlag"}
+    assert staff_only <= schemas.keys()
+    for name, schema in schemas.items():
+        used = set(re.findall("#/components/schemas/([A-Za-z]+)", json.dumps(schema)))
+        assert name in staff_only or not used & staff_only
+    names = json.dumps({n: s for n, s in schemas.items() if n not in staff_only}).lower()
     for internal in ("probability", "threshold", "t_low", "t_high", *Lane):
         assert internal not in names
 

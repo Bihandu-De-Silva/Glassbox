@@ -1,8 +1,9 @@
 """Say why a decision came out as it did, and what would have changed it."""
 
-from glassbox.explain.counterfactuals import Alternatives, Outcome, find_alternatives
+from glassbox.explain.case import explain_case
+from glassbox.explain.counterfactuals import Alternatives, find_alternatives
 from glassbox.explain.reasons import (
-    Contributions,
+    by_group,
     contributions,
     explain_all,
     find_reasons,
@@ -12,10 +13,10 @@ from glassbox.explain.reasons import (
 
 __all__ = [
     "Alternatives",
-    "Contributions",
-    "Outcome",
+    "by_group",
     "contributions",
     "explain_all",
+    "explain_case",
     "find_alternatives",
     "find_reasons",
     "latest_status_decides",

@@ -22,7 +22,7 @@ from sqlalchemy import (
 )
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
-from glassbox.domain import CaseState, Lane
+from glassbox.domain import CaseState, Lane, Outcome
 
 
 class UtcDateTime(TypeDecorator[datetime]):
@@ -104,7 +104,7 @@ class DecisionRow(Base):
 class ApplicationRow(Base):
     """What the applicant submitted, and the account history the decision was based on.
 
-    The only table so far with personal content.
+    This table and `explanations` hold personal content.
 
     It points at the decision and not the other way round. A row can therefore be erased without
     touching the decision or the audit events, and no application exists without a decision.
@@ -121,6 +121,25 @@ class ApplicationRow(Base):
     # Finds the first result when a request is repeated. The key itself would give access to it.
     idempotency_key_hash: Mapped[str] = mapped_column(String(64), unique=True)
     account_history: Mapped[dict[str, Any]] = mapped_column(JSON)
+
+
+class ExplanationRow(Base):
+    """Why a decision came out as it did. It tells much about a person, so it can be erased.
+
+    It belongs to the application: erasing that one erases this too.
+    """
+
+    __tablename__ = "explanations"
+
+    reference: Mapped[str] = mapped_column(
+        String(13), ForeignKey("applications.reference", ondelete="CASCADE"), primary_key=True
+    )
+    contributions: Mapped[dict[str, Any]] = mapped_column(JSON)
+    reasons: Mapped[list[dict[str, Any]]] = mapped_column(JSON)
+    outcome: Mapped[Outcome] = mapped_column(_one_of(Outcome, "outcome"))
+    alternatives: Mapped[list[dict[str, Any]]] = mapped_column(JSON)
+    latest_status_decides: Mapped[bool]
+    created_at: Mapped[datetime] = mapped_column(UtcDateTime)
 
 
 class AuditEventRow(Base):

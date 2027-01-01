@@ -12,6 +12,7 @@ from glassbox.api import problems
 from glassbox.api.accounts import router as accounts
 from glassbox.api.applications import router as applications
 from glassbox.api.auth import router as auth
+from glassbox.api.explanations import router as explanations
 from glassbox.api.health import router as health
 from glassbox.api.service import open_service
 
@@ -29,6 +30,7 @@ def create_app(configs: Path = Path("configs")) -> FastAPI:
     app.include_router(accounts)
     app.include_router(applications)
     app.include_router(auth)
+    app.include_router(explanations)
     app.include_router(health)
     problems.install(app)
 

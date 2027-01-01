@@ -15,9 +15,9 @@ from glassbox.config import (
     load_reason_texts,
 )
 from glassbox.config.features import ReasonGroup
-from glassbox.domain import Reason, ReasonCode
+from glassbox.domain import Contributions, Reason, ReasonCode
 from glassbox.explain import (
-    Contributions,
+    by_group,
     contributions,
     find_reasons,
     latest_status_decides,
@@ -46,7 +46,7 @@ def explained(**groups: float) -> Contributions:
     for feature in REGISTRY.features:
         members = [f for f in REGISTRY.features if f.reason_group is feature.reason_group]
         by_feature[feature.name] = groups[feature.reason_group.value] / len(members)
-    return Contributions(-1.5, by_feature)
+    return Contributions(base=-1.5, by_feature=by_feature)
 
 
 def codes(contribution: Contributions, **features: float) -> list[ReasonCode]:
@@ -60,7 +60,7 @@ def test_contributions_add_up_to_the_raw_score(model: CreditModel, cases: pd.Dat
     for position, expected in enumerate(raw_scores):
         found = contributions(model, cases.iloc[[position]])
         assert found.raw_score == pytest.approx(expected, abs=1e-6)
-        assert found.base + sum(found.by_group(REGISTRY).values()) == pytest.approx(expected)
+        assert found.base + sum(by_group(found, REGISTRY).values()) == pytest.approx(expected)
 
 
 def test_contributions_agree_with_the_tree_explainer(
@@ -136,14 +136,19 @@ def test_a_fact_is_stated_only_when_it_holds(
 @pytest.mark.parametrize(("share", "decides"), [(0.49, False), (0.5, False), (0.51, True)])
 def test_an_officer_learns_when_one_input_is_more_than_half(share: float, decides: bool) -> None:
     by_feature = {"months_late": share, "limit_use": 1 - share, "paid_share": -5.0}
-    found = Contributions(0.0, by_feature)
+    found = Contributions(base=0.0, by_feature=by_feature)
 
     assert latest_status_share(found) == pytest.approx(share)
     assert latest_status_decides(found) is decides
 
 
 def test_nothing_that_raised_the_risk_means_no_dominant_input() -> None:
-    assert latest_status_share(Contributions(0.0, {"months_late": -1.0, "limit_use": 0.0})) == 0
+    assert (
+        latest_status_share(
+            Contributions(base=0.0, by_feature={"months_late": -1.0, "limit_use": 0.0})
+        )
+        == 0
+    )
 
 
 # The sentences

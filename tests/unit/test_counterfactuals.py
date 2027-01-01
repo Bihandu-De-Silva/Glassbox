@@ -9,8 +9,8 @@ from histories import make_history
 from policies import POLICY
 from training import small_bundle, small_candidate
 
-from glassbox.domain import Counterfactual, Lane, ScoreFlag
-from glassbox.explain import Outcome, find_alternatives
+from glassbox.domain import Counterfactual, Lane, Outcome, ScoreFlag
+from glassbox.explain import find_alternatives
 from glassbox.explain.counterfactuals import Flags, Floats
 from glassbox.features import build_features, to_raw_columns, with_other_latest_month
 from glassbox.policy import decide

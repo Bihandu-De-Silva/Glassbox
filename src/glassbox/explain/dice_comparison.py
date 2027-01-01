@@ -16,9 +16,9 @@ from typing import Any
 import numpy as np
 import pandas as pd
 
+from glassbox.domain import Outcome
 from glassbox.explain.counterfactuals import (
     Floats,
-    Outcome,
     Scorer,
     find_alternatives,
     payments_to_try,

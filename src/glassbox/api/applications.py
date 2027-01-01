@@ -18,8 +18,10 @@ from glassbox.api.access import (
     new_reference,
 )
 from glassbox.api.auth import CurrentApplicant, no_such_application
+from glassbox.api.explanations import record_explanation
 from glassbox.api.problems import FieldProblem, Problem, ProblemError, invalid_request
 from glassbox.api.service import CurrentService, Service
+from glassbox.api.status import PublicStatus, public_status
 from glassbox.audit import append
 from glassbox.domain import AccountHistory, Application, CaseState, Decision, Lane, Score
 from glassbox.features import find_out_of_range, to_raw_columns
@@ -52,19 +54,12 @@ class Submission(BaseModel):
     status: SubmissionStatus
 
 
-class PublicStatus(StrEnum):
-    """What an applicant sees. "Not approved" always means that a person has decided."""
-
-    APPROVED = "approved"
-    IN_REVIEW = "in_review"
-    NOT_APPROVED = "not_approved"
-
-
 class ApplicationView(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     reference: str
     status: PublicStatus
+    decision_id: UUID = Field(description="Opens the explanation, once the decision is final")
 
 
 @router.post(
@@ -109,6 +104,7 @@ def submit_application(
             if attempt == ATTEMPTS:
                 raise
         else:
+            record_explanation(service, decision, history)
             return _submission(service, decision, idempotency_key)
     raise AssertionError("the loop returns or raises")
 
@@ -132,18 +128,9 @@ def show_application(
         decision = get_decision(session, reference)
     if decision is None:
         raise no_such_application()
-    return ApplicationView(reference=reference, status=_public_status(decision.state))
-
-
-def _public_status(state: CaseState) -> PublicStatus:
-    # Every state is listed, so that mypy reports a new one that is missing here.
-    match state:
-        case CaseState.FINAL_APPROVED:
-            return PublicStatus.APPROVED
-        case CaseState.SCORED | CaseState.IN_REVIEW | CaseState.CONTESTED:
-            return PublicStatus.IN_REVIEW
-        case CaseState.FINAL_DECLINED | CaseState.FINAL_UPHELD:
-            return PublicStatus.NOT_APPROVED
+    return ApplicationView(
+        reference=reference, status=public_status(decision.state), decision_id=decision.id
+    )
 
 
 def _earlier_result(

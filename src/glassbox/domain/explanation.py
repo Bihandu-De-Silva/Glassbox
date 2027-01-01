@@ -1,5 +1,6 @@
 """Why a decision came out as it did, and what would have changed it."""
 
+from collections.abc import Mapping
 from enum import StrEnum
 from typing import Self
 
@@ -22,6 +23,17 @@ class Reason(DomainModel):
 
     code: ReasonCode
     specific: bool
+
+
+class Contributions(DomainModel):
+    """How far each feature moved one raw score away from the base value, in log-odds."""
+
+    base: float
+    by_feature: Mapping[str, float]
+
+    @property
+    def raw_score(self) -> float:
+        return self.base + sum(self.by_feature.values())
 
 
 class _Change(DomainModel):
@@ -70,4 +82,30 @@ class Counterfactual(DomainModel):
     def _changes_something(self) -> Self:
         if self.latest_payment is None and self.months_late is None:
             raise ValueError("a counterfactual must change something")
+        return self
+
+
+class Outcome(StrEnum):
+    """What became of the search for alternatives."""
+
+    FOUND = "found"
+    NONE_FOUND = "none_found"  # No combination leads to approval.
+    NONE_FOUND_IN_TIME = "none_found_in_time"  # Not every combination was tried.
+    NOT_NEEDED = "not_needed"  # The system approved the application.
+    UNAVAILABLE = "unavailable"  # The search failed. The decision does not depend on it.
+
+
+class Explanation(DomainModel):
+    """Everything that is kept about why a decision came out as it did."""
+
+    contributions: Contributions
+    reasons: tuple[Reason, ...] = Field(max_length=4)
+    outcome: Outcome
+    alternatives: tuple[Counterfactual, ...] = Field(default=(), max_length=3)
+    latest_status_decides: bool = Field(description="One input supplies most of the upward push")
+
+    @model_validator(mode="after")
+    def _outcome_fits(self) -> Self:
+        if (self.outcome is Outcome.FOUND) != bool(self.alternatives):
+            raise ValueError("there are alternatives exactly when the search found some")
         return self

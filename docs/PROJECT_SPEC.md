@@ -756,9 +756,15 @@ Applicant view of a final decline:
   "alternatives": [
     {"changes": {"latest_payment": {"from": 500, "to": 2500}}, "note": "other_details_unchanged"}
   ],
+  "search": "found",
   "can_contest": true
 }
 ```
+
+- `search` says what became of the search for alternatives: `found`, `none_found`, `none_found_in_time`, `not_needed` after an approval, or `unavailable` when it failed. The reasons are given in every case.
+- An applicant who asks before the decision is final gets 409 with the code `decision_not_final`. The staff can see the explanation at any time, with the probability, lane, flags and contributions.
+- `GET /v1/applications/{ref}` names the decision, so that the applicant can ask for its explanation.
+- The explanation is created right after the decision and stored in a transaction of its own. If that fails, the decision stands, and the explanation is created when somebody asks. A service that runs another bundle cannot do that, and answers 404.
 
 ### 11.3 Database
 
@@ -768,7 +774,7 @@ SQLite in WAL mode, through SQLAlchemy and Alembic. Only the API process writes.
 |---|---|---|
 | `applications` | Reference, submitted fields, account history used for the decision, access-code hash, idempotency-key hash, timestamps | Erasable; points at the decision, so erasing it leaves the decision intact |
 | `decisions` | Reference, probability, flags, lane, state, bundle ID, policy version, reviewer | `CHECK`: declined, contested or upheld requires reviewer, and so does approving outside `AUTO_APPROVE`; `AUTO_APPROVE` allows no flag |
-| `explanations` | Contributions, reasons, counterfactuals | Erasable |
+| `explanations` | Contributions, reasons, counterfactuals, what became of the search, whether the latest status decides | Erasable; goes with its application |
 | `review_actions` | Preliminary view, decision, category, rationale, seconds taken | Insert only |
 | `contests` | Applicant statement, state, second officer | |
 | `letters` | Language, final text, writer, prompt version, check results | |

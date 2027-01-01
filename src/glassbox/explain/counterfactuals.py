@@ -7,7 +7,6 @@ behind. Every sensible combination is tried, so "none found" has an exact meanin
 import time
 from collections.abc import Callable
 from dataclasses import dataclass
-from enum import StrEnum
 from typing import Protocol
 
 import numpy as np
@@ -19,6 +18,7 @@ from glassbox.domain import (
     Counterfactual,
     DelayReduction,
     Lane,
+    Outcome,
     PaymentIncrease,
     ScoreFlag,
 )
@@ -40,12 +40,6 @@ class Scorer(Protocol):
     def policy(self) -> PolicySettings: ...
 
     def score(self, raw: pd.DataFrame) -> tuple[Floats, list[Flags]]: ...
-
-
-class Outcome(StrEnum):
-    FOUND = "found"
-    NONE_FOUND = "none_found"  # No combination on the grid leads to approval.
-    NONE_FOUND_IN_TIME = "none_found_in_time"  # Not every combination was tried.
 
 
 @dataclass(frozen=True)

@@ -225,6 +225,111 @@
         }
       }
     },
+    "/v1/decisions/{decision_id}/explanation": {
+      "get": {
+        "summary": "See why a decision came out as it did",
+        "description": "Give the reasons, and what would have led to approval.\n\nAn applicant gets them as soon as the decision is final, and the staff at any time.",
+        "operationId": "show_explanation_v1_decisions__decision_id__explanation_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "decision_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Decision Id"
+            }
+          },
+          {
+            "name": "lang",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/Language",
+              "description": "Language of the reasons",
+              "default": "en"
+            },
+            "description": "Language of the reasons"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/ApplicantExplanation"
+                    },
+                    {
+                      "$ref": "#/components/schemas/StaffExplanation"
+                    }
+                  ],
+                  "title": "Response Show Explanation V1 Decisions  Decision Id  Explanation Get"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The token is missing, wrong or expired",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The token does not open such a decision",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "A person still has to decide",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The id or the language is not a valid one",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The database is unavailable",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/healthz": {
       "get": {
         "summary": "Is the service running?",
@@ -317,6 +422,26 @@
         "type": "object",
         "title": "Alive"
       },
+      "AlternativeView": {
+        "properties": {
+          "changes": {
+            "$ref": "#/components/schemas/Counterfactual"
+          },
+          "note": {
+            "type": "string",
+            "const": "other_details_unchanged",
+            "title": "Note",
+            "default": "other_details_unchanged"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "changes"
+        ],
+        "title": "AlternativeView",
+        "description": "Changes that would have led to approval. Amounts are plain numbers without a currency."
+      },
       "ApplicantCredentials": {
         "properties": {
           "reference": {
@@ -340,6 +465,56 @@
           "access_code"
         ],
         "title": "ApplicantCredentials"
+      },
+      "ApplicantExplanation": {
+        "properties": {
+          "reference": {
+            "type": "string",
+            "title": "Reference"
+          },
+          "status": {
+            "$ref": "#/components/schemas/PublicStatus"
+          },
+          "decided_by": {
+            "$ref": "#/components/schemas/DecidedBy"
+          },
+          "reasons": {
+            "items": {
+              "$ref": "#/components/schemas/ReasonView"
+            },
+            "type": "array",
+            "title": "Reasons",
+            "description": "Empty after an approval"
+          },
+          "alternatives": {
+            "items": {
+              "$ref": "#/components/schemas/AlternativeView"
+            },
+            "type": "array",
+            "title": "Alternatives"
+          },
+          "search": {
+            "$ref": "#/components/schemas/Outcome",
+            "description": "What became of the search for alternatives"
+          },
+          "can_contest": {
+            "type": "boolean",
+            "title": "Can Contest"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "reference",
+          "status",
+          "decided_by",
+          "reasons",
+          "alternatives",
+          "search",
+          "can_contest"
+        ],
+        "title": "ApplicantExplanation",
+        "description": "What an applicant sees. A test makes sure that nothing internal gets in here."
       },
       "ApplicantToken": {
         "properties": {
@@ -395,15 +570,117 @@
           },
           "status": {
             "$ref": "#/components/schemas/PublicStatus"
+          },
+          "decision_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Decision Id",
+            "description": "Opens the explanation, once the decision is final"
           }
         },
         "additionalProperties": false,
         "type": "object",
         "required": [
           "reference",
-          "status"
+          "status",
+          "decision_id"
         ],
         "title": "ApplicationView"
+      },
+      "CaseState": {
+        "type": "string",
+        "enum": [
+          "scored",
+          "in_review",
+          "final_approved",
+          "final_declined",
+          "contested",
+          "final_upheld"
+        ],
+        "title": "CaseState",
+        "description": "Where a case stands. The allowed transitions belong to `glassbox.policy`."
+      },
+      "ContributionView": {
+        "properties": {
+          "feature": {
+            "type": "string",
+            "title": "Feature"
+          },
+          "log_odds": {
+            "type": "number",
+            "title": "Log Odds",
+            "description": "Above zero, it raised the estimated risk"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "feature",
+          "log_odds"
+        ],
+        "title": "ContributionView"
+      },
+      "Counterfactual": {
+        "properties": {
+          "latest_payment": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PaymentIncrease"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "months_late": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DelayReduction"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "Counterfactual",
+        "description": "Changes that would have led to automatic approval.\n\nOnly recent repayment can change. The limits have no field here: in the data, a higher limit\ngoes with fewer defaults, which does not show that asking for another one would help."
+      },
+      "DecidedBy": {
+        "type": "string",
+        "enum": [
+          "system",
+          "person"
+        ],
+        "title": "DecidedBy"
+      },
+      "DelayReduction": {
+        "properties": {
+          "from": {
+            "type": "number",
+            "multipleOf": 1.0,
+            "maximum": 9.0,
+            "minimum": 0.0,
+            "title": "From"
+          },
+          "to": {
+            "type": "number",
+            "multipleOf": 1.0,
+            "maximum": 9.0,
+            "minimum": 0.0,
+            "title": "To"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "from",
+          "to"
+        ],
+        "title": "DelayReduction",
+        "description": "Fewer months behind with the payments."
       },
       "FieldProblem": {
         "properties": {
@@ -429,6 +706,24 @@
         ],
         "title": "FieldProblem",
         "description": "What is wrong with one field. It never repeats the value."
+      },
+      "Lane": {
+        "type": "string",
+        "enum": [
+          "auto_approve",
+          "borderline",
+          "decline_proposed"
+        ],
+        "title": "Lane",
+        "description": "What the policy recommends. No lane declines: the system may only propose it."
+      },
+      "Language": {
+        "type": "string",
+        "enum": [
+          "en",
+          "de"
+        ],
+        "title": "Language"
       },
       "Month": {
         "properties": {
@@ -464,6 +759,42 @@
         ],
         "title": "Month",
         "description": "One month of a card account."
+      },
+      "Outcome": {
+        "type": "string",
+        "enum": [
+          "found",
+          "none_found",
+          "none_found_in_time",
+          "not_needed",
+          "unavailable"
+        ],
+        "title": "Outcome",
+        "description": "What became of the search for alternatives."
+      },
+      "PaymentIncrease": {
+        "properties": {
+          "from": {
+            "type": "number",
+            "maximum": 1000000000000.0,
+            "minimum": 0.0,
+            "title": "From"
+          },
+          "to": {
+            "type": "number",
+            "maximum": 1000000000000.0,
+            "minimum": 0.0,
+            "title": "To"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "from",
+          "to"
+        ],
+        "title": "PaymentIncrease",
+        "description": "A larger payment. Suggesting a smaller one is not allowed."
       },
       "Problem": {
         "properties": {
@@ -534,6 +865,34 @@
         "type": "object",
         "title": "Ready"
       },
+      "ReasonCode": {
+        "type": "string",
+        "enum": [
+          "REPAYMENT_HISTORY",
+          "CREDIT_USE",
+          "PAYMENT_AMOUNT"
+        ],
+        "title": "ReasonCode",
+        "description": "Reasons an applicant can be given. A person writes the text for each, in EN and DE."
+      },
+      "ReasonView": {
+        "properties": {
+          "code": {
+            "$ref": "#/components/schemas/ReasonCode"
+          },
+          "text": {
+            "type": "string",
+            "title": "Text"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "code",
+          "text"
+        ],
+        "title": "ReasonView"
+      },
       "SampleAccount": {
         "properties": {
           "account_id": {
@@ -554,6 +913,103 @@
           "history"
         ],
         "title": "SampleAccount"
+      },
+      "ScoreFlag": {
+        "type": "string",
+        "enum": [
+          "data_quality",
+          "large_raise",
+          "out_of_distribution"
+        ],
+        "title": "ScoreFlag",
+        "description": "Why a score needs a person to look at it, whatever its probability."
+      },
+      "StaffExplanation": {
+        "properties": {
+          "reference": {
+            "type": "string",
+            "title": "Reference"
+          },
+          "state": {
+            "$ref": "#/components/schemas/CaseState"
+          },
+          "lane": {
+            "$ref": "#/components/schemas/Lane"
+          },
+          "probability": {
+            "type": "number",
+            "title": "Probability"
+          },
+          "flags": {
+            "items": {
+              "$ref": "#/components/schemas/ScoreFlag"
+            },
+            "type": "array",
+            "title": "Flags"
+          },
+          "bundle_id": {
+            "type": "string",
+            "title": "Bundle Id"
+          },
+          "policy_version": {
+            "type": "string",
+            "title": "Policy Version"
+          },
+          "reasons": {
+            "items": {
+              "$ref": "#/components/schemas/ReasonView"
+            },
+            "type": "array",
+            "title": "Reasons"
+          },
+          "alternatives": {
+            "items": {
+              "$ref": "#/components/schemas/AlternativeView"
+            },
+            "type": "array",
+            "title": "Alternatives"
+          },
+          "search": {
+            "$ref": "#/components/schemas/Outcome"
+          },
+          "base": {
+            "type": "number",
+            "title": "Base",
+            "description": "Log-odds before any feature counts"
+          },
+          "contributions": {
+            "items": {
+              "$ref": "#/components/schemas/ContributionView"
+            },
+            "type": "array",
+            "title": "Contributions",
+            "description": "Largest effect first"
+          },
+          "latest_status_decides": {
+            "type": "boolean",
+            "title": "Latest Status Decides",
+            "description": "The latest repayment status alone supplies most of what raised the risk"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "reference",
+          "state",
+          "lane",
+          "probability",
+          "flags",
+          "bundle_id",
+          "policy_version",
+          "reasons",
+          "alternatives",
+          "search",
+          "base",
+          "contributions",
+          "latest_status_decides"
+        ],
+        "title": "StaffExplanation",
+        "description": "What the staff sees."
       },
       "Submission": {
         "properties": {
