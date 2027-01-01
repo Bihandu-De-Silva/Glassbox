@@ -19,13 +19,14 @@ from glassbox.api.access import (
 )
 from glassbox.api.contests import ContestView, view_contest
 from glassbox.api.explanations import record_explanation
+from glassbox.api.operations import is_paused
 from glassbox.api.permissions import CurrentApplicant, no_such_application
 from glassbox.api.problems import FieldProblem, Problem, ProblemError, invalid_request
 from glassbox.api.replay import recorded_content
 from glassbox.api.service import CurrentService, Service
 from glassbox.api.status import PublicStatus, public_status
 from glassbox.audit import append
-from glassbox.domain import AccountHistory, Application, CaseState, Decision, Lane, Score
+from glassbox.domain import AccountHistory, Application, CaseState, Decision, Lane, Score, ScoreFlag
 from glassbox.features import find_out_of_range, to_raw_columns
 from glassbox.policy import decide, first_action, flag_request, next_state
 from glassbox.store import (
@@ -40,6 +41,10 @@ from glassbox.store import (
 router = APIRouter(prefix="/v1")
 
 ATTEMPTS = 3
+
+
+class _JustPausedError(Exception):
+    """Somebody used the emergency stop while this application was on its way."""
 
 
 class SubmissionStatus(StrEnum):
@@ -100,6 +105,8 @@ def submit_application(
     for attempt in range(1, ATTEMPTS + 1):
         try:
             decision = _record(service, application, history, score, idempotency_key, key_hash)
+        except _JustPausedError:
+            continue
         except IntegrityError:
             # The same request arrived twice at once and the other one was first, or, very rarely,
             # the new reference is taken.
@@ -110,7 +117,9 @@ def submit_application(
         else:
             record_explanation(service, decision, history)
             return _submission(service, decision, idempotency_key)
-    raise AssertionError("the loop returns or raises")
+    raise ProblemError(
+        HTTPStatus.SERVICE_UNAVAILABLE, "try_again", "Nothing was decided. Please send it again."
+    )
 
 
 @router.get(
@@ -203,6 +212,9 @@ def _record(
     key_hash: str,
 ) -> Decision:
     """Write the decision, the application and the audit event, or none of them."""
+    with Session(service.engine) as session:
+        if is_paused(session):
+            score = score.model_copy(update={"flags": score.flags | {ScoreFlag.PAUSED}})
     policy = service.bundle.policy
     lane = decide(score.probability, score.flags, policy)
     decision = Decision(
@@ -221,6 +233,8 @@ def _record(
     with Session(service.engine) as session, session.begin():
         # The first statement is a write, so simultaneous requests wait for each other here.
         add_decision(session, decision)
+        if lane is Lane.AUTO_APPROVE and is_paused(session):
+            raise _JustPausedError
         add_application(
             session,
             decision.reference,

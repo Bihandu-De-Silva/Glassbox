@@ -18,6 +18,7 @@ class ScoreFlag(StrEnum):
     DATA_QUALITY = "data_quality"
     LARGE_RAISE = "large_raise"  # The request is far above the present limit.
     OUT_OF_DISTRIBUTION = "out_of_distribution"
+    PAUSED = "paused"  # Somebody had stopped automatic approval. Says nothing about the case.
 
 
 class Score(DomainModel):

@@ -1332,6 +1332,55 @@
         ]
       }
     },
+    "/v1/operations/auto-approval": {
+      "get": {
+        "summary": "See whether automatic approval is stopped",
+        "description": "Return the position of the emergency stop. Only the command line can change it.",
+        "operationId": "show_auto_approval_v1_operations_auto_approval_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AutoApproval"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The token is missing, wrong or expired",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The account may not do this",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The database is unavailable",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/oversight": {
       "get": {
         "summary": "See how people decide",
@@ -2006,6 +2055,46 @@
         ],
         "title": "Attribute",
         "description": "What the groups are made from."
+      },
+      "AutoApproval": {
+        "properties": {
+          "paused": {
+            "type": "boolean",
+            "title": "Paused"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason",
+            "description": "Empty when the switch cannot be read"
+          },
+          "since": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Since"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "paused",
+          "reason",
+          "since"
+        ],
+        "title": "AutoApproval"
       },
       "CaseDecidedProblem": {
         "properties": {
@@ -3891,7 +3980,8 @@
         "enum": [
           "data_quality",
           "large_raise",
-          "out_of_distribution"
+          "out_of_distribution",
+          "paused"
         ],
         "title": "ScoreFlag",
         "description": "Why a score needs a person to look at it, whatever its probability."

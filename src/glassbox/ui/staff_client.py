@@ -220,6 +220,12 @@ class Model(BaseModel):
     fairness: Fairness
 
 
+class AutoApproval(BaseModel):
+    paused: bool
+    reason: str | None
+    since: datetime | None
+
+
 class Figures(BaseModel):
     """How people decided. A figure is missing when too few cases are behind it."""
 
@@ -335,6 +341,10 @@ def check_log(http: httpx2.Client, session: Session) -> ChainCheck | Failed:
 
 def fetch_model(http: httpx2.Client, session: Session) -> Model | Failed:
     return _call(http, "GET", "/v1/model", Model, session)
+
+
+def fetch_auto_approval(http: httpx2.Client, session: Session) -> AutoApproval | Failed:
+    return _call(http, "GET", "/v1/operations/auto-approval", AutoApproval, session)
 
 
 def fetch_oversight(http: httpx2.Client, session: Session) -> Oversight | Failed:

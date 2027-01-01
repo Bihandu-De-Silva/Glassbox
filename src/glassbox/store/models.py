@@ -234,6 +234,19 @@ class UserRow(Base):
     created_at: Mapped[datetime] = mapped_column(UtcDateTime)
 
 
+class SwitchRow(Base):
+    """One use of the emergency stop. The latest row counts, and the database refuses changes."""
+
+    __tablename__ = "auto_approval_switch"
+    __table_args__ = (CheckConstraint("trim(reason) <> ''", name="reason_is_given"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    paused: Mapped[bool]
+    reason: Mapped[str] = mapped_column(Text)
+    changed_by: Mapped[str] = mapped_column(String(255))
+    changed_at: Mapped[datetime] = mapped_column(UtcDateTime)
+
+
 class AuditEventRow(Base):
     """One link of the audit chain. The database refuses to change or delete it."""
 

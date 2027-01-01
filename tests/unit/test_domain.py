@@ -111,6 +111,7 @@ def test_score_serialises_flags_in_a_stable_order() -> None:
         "data_quality",
         "large_raise",
         "out_of_distribution",
+        "paused",
     ]
 
 

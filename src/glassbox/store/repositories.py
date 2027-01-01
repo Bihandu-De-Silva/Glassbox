@@ -24,6 +24,7 @@ from glassbox.domain import (
     Score,
     ScoreFlag,
     StaffAccount,
+    Switch,
 )
 from glassbox.store.models import (
     ApplicationRow,
@@ -31,6 +32,7 @@ from glassbox.store.models import (
     DecisionRow,
     ExplanationRow,
     ReviewActionRow,
+    SwitchRow,
     UserRow,
 )
 
@@ -300,3 +302,16 @@ def list_reviewed(session: Session, *, officer: str | None = None) -> list[Revie
         )
         for action, lane, preliminary in session.execute(statement)
     ]
+
+
+def add_switch(session: Session, switch: Switch) -> None:
+    session.add(SwitchRow(**switch.model_dump()))
+    session.flush()
+
+
+def get_switch(session: Session) -> Switch | None:
+    """Return the present position of the emergency stop. Nothing means that it is unknown."""
+    row = session.scalar(select(SwitchRow).order_by(SwitchRow.id.desc()).limit(1))
+    if row is None:
+        return None
+    return Switch.model_validate({name: getattr(row, name) for name in Switch.model_fields})

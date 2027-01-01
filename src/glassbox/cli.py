@@ -40,6 +40,8 @@ app.add_typer(model, name="model", help="Train models and write them as bundles.
 
 staff = typer.Typer(no_args_is_help=True)
 app.add_typer(staff, name="staff", help="Manage the accounts of officers, auditors and admins.")
+ops = typer.Typer(no_args_is_help=True)
+app.add_typer(ops, name="ops", help="Stop automatic approval in an emergency, and allow it again.")
 audit = typer.Typer(no_args_is_help=True)
 app.add_typer(audit, name="audit", help="Check that nobody rewrote the audit log.")
 
@@ -586,7 +588,9 @@ def _verified(configs: Path, anchor: Anchor | None = None) -> Verification:
 
 
 @contextmanager
-def _database(configs: Path) -> "Iterator[tuple[Engine, ServiceSettings]]":
+def _database(
+    configs: Path, subject: str = "account"
+) -> "Iterator[tuple[Engine, ServiceSettings]]":
     """Open the database of the service, and end the command with a message if that fails."""
     # Imported here because the training environment has the command but not SQLAlchemy.
     from sqlalchemy.exc import DatabaseError
@@ -609,7 +613,7 @@ def _database(configs: Path) -> "Iterator[tuple[Engine, ServiceSettings]]":
         typer.echo(message, err=True)
         raise typer.Exit(1) from None
     except ValidationError as error:  # Its own text would repeat the password.
-        typer.echo(describe(error, "account"), err=True)
+        typer.echo(describe(error, subject), err=True)
         raise typer.Exit(1) from None
     except ValueError as error:
         typer.echo(str(error), err=True)
@@ -680,3 +684,30 @@ def create_demo_staff(configs: ServiceConfigs = Path("configs")) -> None:
     with _database(configs) as (engine, settings):
         create_demo_accounts(engine, settings.audit_key, settings.env)
     typer.echo(f"{', '.join(DEMO_ACCOUNTS)} can sign in with the password {DEMO_PASSWORD}.")
+
+
+Reason = Annotated[
+    str, typer.Option(help="Why, in at least 10 characters. Staff and auditors can read it.")
+]
+
+
+@ops.command("pause-auto")
+def pause_auto(reason: Reason, configs: ServiceConfigs = Path("configs")) -> None:
+    """Send every new application to a person, from now on and without a restart."""
+    from glassbox.api.operations import set_auto_approval
+
+    with _database(configs, "reason") as (engine, settings):
+        set_auto_approval(engine, settings.audit_key, paused=True, reason=reason, by=COMMAND_LINE)
+    typer.echo("Automatic approval is stopped. Every new application goes to a person.")
+    typer.echo("Earlier decisions stay as they are. To allow it again: glassbox ops resume-auto")
+
+
+@ops.command("resume-auto")
+def resume_auto(reason: Reason, configs: ServiceConfigs = Path("configs")) -> None:
+    """Allow the automatic approval of new applications with a low risk again."""
+    from glassbox.api.operations import set_auto_approval
+
+    with _database(configs, "reason") as (engine, settings):
+        set_auto_approval(engine, settings.audit_key, paused=False, reason=reason, by=COMMAND_LINE)
+    typer.echo("New applications with a low risk can be approved automatically again.")
+    typer.echo("Cases that are waiting still need a person.")

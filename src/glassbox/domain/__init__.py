@@ -46,6 +46,7 @@ from glassbox.domain.review import (
     Verdict,
 )
 from glassbox.domain.staff import STAFF_ROLES, Role, StaffAccount, Username
+from glassbox.domain.switch import Switch, SwitchReason
 
 __all__ = [
     "MIN_DEFAULTS",
@@ -91,6 +92,8 @@ __all__ = [
     "StaffAccount",
     "Stage",
     "Statement",
+    "Switch",
+    "SwitchReason",
     "Username",
     "Verdict",
 ]

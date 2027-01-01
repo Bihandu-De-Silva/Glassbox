@@ -262,6 +262,7 @@ The application, decision and audit event are written in **one transaction**. If
 | Counterfactual search times out | Decision stands; the explanation says none was found |
 | LLM error, timeout or failed check | Template letter; event recorded |
 | Database unavailable | 503; no decision is returned |
+| The emergency stop (15.3) cannot be read | As if it were on: every new application goes to a person |
 
 **Principle: fail towards a person, never towards an automatic outcome.**
 
@@ -757,6 +758,7 @@ At least 60 cases, half in each language: 30 normal, 15 edge cases (one reason, 
 | `GET /v1/audit/decisions/{id}` | auditor | Inputs, versions, score, reasons, human actions and log entries in order |
 | `POST /v1/audit/decisions/{id}/replay` | auditor | Recompute and compare |
 | `GET /v1/audit/verify` | auditor | Check the hash chain |
+| `GET /v1/operations/auto-approval` | officer, auditor, admin | Whether the emergency stop is on, and why |
 | `GET /v1/oversight` | auditor | Override rate, time and agreement, in total, by lane and by month |
 | `GET /v1/oversight/mine` | officer | The same about the officer who asks |
 | `GET /v1/model` | auditor | The active model: version, performance, lanes, fairness by group, all from its bundle |
@@ -808,6 +810,7 @@ SQLite in WAL mode, through SQLAlchemy and Alembic. Only the API process writes.
 | `decisions` | Reference, probability, flags, lane, state, bundle ID, policy version, reviewer | `CHECK`: declined, contested or upheld requires reviewer, and so does approving outside `AUTO_APPROVE`; `AUTO_APPROVE` allows no flag |
 | `explanations` | Contributions, reasons, counterfactuals, what became of the search, whether the latest status decides | Erasable; goes with its application |
 | `review_actions` | Preliminary view, decision, category, rationale, seconds taken | Insert only; one decision for each look at a case, one view for each officer |
+| `auto_approval_switch` | Paused or not, reason, who and when | Insert only; the latest row counts, and no row means paused |
 | `contests` | Applicant statement, state, first and second officer | One for each decision, only after a decline; `CHECK`: the second officer is another person; the statement is erasable |
 | `letters` | Language, final text, writer, prompt version, check results | |
 | `audit_events` | Sequence, time, type, decision ID, payload HMAC, previous hash, hash | Insert only |
@@ -1014,7 +1017,13 @@ Evidently compares recent decisions with the training reference: input drift, sc
 
 There is no live traffic, so `glassbox monitor simulate` creates three scenarios: no change, a rise in late payments, and a change in who applies. **Label simulated drift as simulated everywhere.** The report recommends an action (none, investigate, or stop automatic approval) and never retrains anything.
 
-`glassbox ops pause-auto` sends every case to a person. This is the emergency stop.
+`glassbox ops pause-auto --reason "…"` sends every new application to a person. This is the emergency stop, and `glassbox ops resume-auto --reason "…"` ends it.
+
+- The position is in the database, so it applies to the next application without a restart, and still after one. Rows are only added, and the latest one counts. The audit log records each use.
+- The service looks twice: before it decides, and again in the transaction that would approve. An application that was already on its way is therefore stopped too.
+- Such an application gets the flag `paused`. Replay takes the flag from the record, because it is a fact of that day and no result of the model.
+- Staff see a banner with the reason. Applicants see that a person is looking, as for any other case.
+- Earlier decisions do not change, and cases that are waiting still need a person after the end.
 
 ---
 

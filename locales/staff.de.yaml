@@ -27,6 +27,10 @@ staff:
     case_not_found: Diesen Fall gibt es nicht, oder niemand muss ihn ansehen.
     second_officer_needed: Die erste Entscheidung in diesem Fall war von Ihnen. Jetzt muss eine andere Person ihn ansehen.
     preliminary_recorded: Sie haben Ihre Einschätzung schon abgegeben. Sie lässt sich nicht ändern.
+  stop:
+    paused: Die automatische Genehmigung ist seit {since} gestoppt. Über jeden neuen Antrag entscheidet ein Mensch.
+    reason: "Grund: {reason}"
+    unknown: Ob die automatische Genehmigung erlaubt ist, lässt sich gerade nicht lesen. Bis dahin entscheidet über jeden neuen Antrag ein Mensch.
 
 queue:
   heading: Wartende Fälle
@@ -46,6 +50,7 @@ queue:
     large_raise: Viel höherer Kreditrahmen
     data_quality: Fehlende Angaben
     out_of_distribution: Ungewöhnliches Konto
+    paused: Automatische Genehmigung gestoppt
   waiting: Wartet seit {time}
   time:
     minutes: "{count} Min."
@@ -81,6 +86,7 @@ case:
     large_raise: Der gewünschte Kreditrahmen liegt mehr als 50 % über dem jetzigen. Das Modell weiß nicht, was eine solche Erhöhung bewirkt.
     data_quality: Wichtige Angaben fehlen. Die Schätzung ist deshalb weniger verlässlich.
     out_of_distribution: Dieses Konto ist anders als die, aus denen das Modell gelernt hat. Die Schätzung ist deshalb weniger verlässlich.
+    paused: Als dieser Antrag kam, war die automatische Genehmigung gestoppt. Das sagt nichts über die Person aus.
   earlier: Was schon entschieden wurde
   decision: Ihre Entscheidung
   verdict: Wie entscheiden Sie?

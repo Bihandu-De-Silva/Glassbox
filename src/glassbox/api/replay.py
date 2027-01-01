@@ -21,6 +21,7 @@ from glassbox.domain import (
     CaseState,
     Decision,
     Explanation,
+    ScoreFlag,
 )
 from glassbox.explain import reasons_of
 from glassbox.features import find_out_of_range, to_raw_columns
@@ -199,6 +200,8 @@ def _compare_with_model(
     [value], [unusual] = bundle.score(raw)
     probability = float(value)
     flags = unusual | flag_request(application, history.current_limit, bundle.policy)
+    # The emergency stop is a fact of that day, and no result of the model or the policy.
+    flags |= decision.score.flags & {ScoreFlag.PAUSED}
     lane = decide(probability, flags, bundle.policy)
     pairs = [
         (Aspect.FLAGS, _join(decision.score.flags), _join(flags)),

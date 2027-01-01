@@ -33,11 +33,28 @@ def show_staff_page() -> None:
         role = text[f"staff.roles.{desk.session.role}"]
         st.write(text["staff.signed_in"].format(name=desk.session.username, role=role))
         st.button(text["staff.sign_out"], key="sign_out", on_click=desk.sign_out)
+    _show_emergency_stop(desk)
     page = _PAGES.get(desk.session.role)
     if page is None:
         st.info(text["staff.no_pages"])
         return
     page(desk)
+
+
+def _show_emergency_stop(desk: Desk) -> None:
+    found = desk.ask(staff_client.fetch_auto_approval)
+    if isinstance(found, staff_client.Failed):
+        if desk.session is None:
+            st.rerun()
+        return  # The page below asks the same service, and says what is wrong.
+    if not found.paused:
+        return
+    if found.since is None or found.reason is None:
+        st.warning(desk.text["staff.stop.unknown"])
+        return
+    since = desk.write_time(found.since)
+    st.warning(desk.text["staff.stop.paused"].format(since=since))
+    st.text(desk.text["staff.stop.reason"].format(reason=found.reason))
 
 
 def _show_sign_in(desk: Desk) -> None:

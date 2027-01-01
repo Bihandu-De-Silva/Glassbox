@@ -27,6 +27,10 @@ staff:
     case_not_found: This case does not exist, or nobody has to look at it.
     second_officer_needed: You made the first decision on this case. Somebody else has to look at it now.
     preliminary_recorded: You have given your view already. It cannot be changed.
+  stop:
+    paused: Automatic approval has been stopped since {since}. Every new application goes to a person.
+    reason: "Reason: {reason}"
+    unknown: Whether automatic approval is allowed cannot be read at the moment. Until it can, every new application goes to a person.
 
 queue:
   heading: Waiting cases
@@ -46,6 +50,7 @@ queue:
     large_raise: Much higher limit
     data_quality: Missing details
     out_of_distribution: Unusual account
+    paused: Automatic approval stopped
   waiting: Waiting for {time}
   time:
     minutes: "{count} min"
@@ -81,6 +86,7 @@ case:
     large_raise: The limit asked for is more than 50% above the present one. The model does not know what such a raise does.
     data_quality: Important details are missing, so the estimate is less reliable.
     out_of_distribution: This account is unlike those that the model learned from, so the estimate is less reliable.
+    paused: Automatic approval was stopped when this application came in. That says nothing about the applicant.
   earlier: What a colleague decided
   decision: Your decision
   verdict: What do you decide?

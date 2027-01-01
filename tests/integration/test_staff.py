@@ -61,6 +61,7 @@ EXPECTED = {
     "POST /v1/audit/decisions/{decision_id}/replay": {AUDITOR},
     "GET /v1/audit/verify": {AUDITOR},
     "GET /v1/model": {AUDITOR},
+    "GET /v1/operations/auto-approval": {OFFICER, AUDITOR, ADMIN},
     "GET /v1/oversight": {AUDITOR},
     "GET /v1/oversight/mine": {OFFICER},
     "GET /v1/users": {ADMIN},

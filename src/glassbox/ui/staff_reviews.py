@@ -26,7 +26,7 @@ CATEGORIES = (
 FILTERS = {
     "stage": ("first", "contest"),
     "lane": ("borderline", "decline_proposed"),
-    "flag": ("large_raise", "data_quality", "out_of_distribution"),
+    "flag": ("large_raise", "data_quality", "out_of_distribution", "paused"),
 }
 SHOWN = 20  # The oldest cases come first, so there is no need to scroll through all.
 
