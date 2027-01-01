@@ -8,6 +8,7 @@ from typing import Any
 import yaml
 
 LANGUAGES = ("en", "de")
+NOTHING = "\\-"  # In a table, where there is no value. A bare dash would become a bullet.
 LOCALES = Path("locales")  # Like `configs`, relative to the folder the program is started from
 
 _NUMBER = {
@@ -68,3 +69,14 @@ def format_date(moment: datetime, language: str) -> str:
     if language == "de":
         return f"{moment:%d.%m.%Y}"
     return f"{moment.day} {_MONTHS[moment.month - 1]} {moment.year}"
+
+
+def format_percent(share: float, language: str, digits: int = 0) -> str:
+    """Write 0.125 as 12.5% or 12,5 %."""
+    written = f"{share * 100:.{digits}f}"
+    return f"{written}%" if language == "en" else f"{written.replace('.', ',')} %"
+
+
+def format_decimal(value: float, language: str, digits: int = 3) -> str:
+    written = f"{round(value, digits) + 0.0:.{digits}f}"  # Adding zero turns -0.0 into 0.0.
+    return written if language == "en" else written.replace(".", ",")

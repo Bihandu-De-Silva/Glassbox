@@ -39,6 +39,7 @@ queue:
     first: Erste Entscheidung
     contest: Widerspruch
   lane:
+    auto_approve: Automatisch genehmigt
     borderline: Grenzfall
     decline_proposed: Ablehnung vorgeschlagen
   flag:
@@ -159,3 +160,164 @@ features:
   paid_share_six_months: Bezahlter Anteil der Rechnungen, 6 Monate
   payment_to_limit_six_months: Zahlungen im Verhältnis zum Kreditrahmen, 6 Monate
   months_without_payment: Anzahl der Monate ohne Zahlung
+
+audit:
+  sections: Bereich
+  section:
+    decisions: Entscheidungen
+    log: Prüfprotokoll
+    model: Aktives Modell
+  decisions: Entscheidungen
+  reference: Antragsnummer
+  reference_hint: "Leer lassen, um die neuesten Entscheidungen zu sehen. Beispiel: GBX-7K2M-9QPD"
+  latest: "Die neuesten Entscheidungen:"
+  none_yet: Es gibt noch keine Entscheidungen.
+  not_found: Zu dieser Antragsnummer gibt es keine Entscheidung.
+  back: Zurück zu den Entscheidungen
+  state:
+    scored: Noch nicht entschieden
+    in_review: Wartet auf eine Person
+    final_approved: Genehmigt
+    final_declined: Von einer Person abgelehnt
+    contested: Zweite Prüfung verlangt, wartet auf eine andere Person
+    final_upheld: Abgelehnt, von einer zweiten Person bestätigt
+  replay: Noch einmal berechnen
+  replay_help: >-
+    Das damalige Modell und die damaligen Regeln entscheiden noch einmal über dieselben Angaben.
+    Danach wird alles mit dem Protokoll verglichen. Das ändert nichts und ergibt einen neuen Eintrag
+    im Prüfprotokoll.
+  replay_now: Neu berechnen
+  match: "Übereinstimmung: Die Aufzeichnung stimmt. Dasselbe Modell und dieselben Regeln führen zum selben Ergebnis."
+  mismatch: "Abweichung: Die Aufzeichnung ist nicht das, was das System damals entschieden hat. Diese Punkte weichen ab:"
+  not_possible: Diese Entscheidung lässt sich nicht noch einmal berechnen.
+  obstacle:
+    erased: Der Antrag wurde gelöscht. Das ist kein Zeichen für eine falsche Aufzeichnung.
+    bundle_missing: Das Modell, das entschieden hat, liegt nicht mehr im Ordner des Dienstes.
+    bundle_changed: Die Dateien des Modells, das entschieden hat, wurden verändert oder sind beschädigt.
+  aspect:
+    stored_record: Gespeicherter Antrag, Kontoverlauf oder gespeicherte Entscheidung
+    stored_reasons: Gespeicherte Gründe
+    probability: Geschätztes Risiko
+    flags: Hinweise
+    lane: Vorschlag
+    policy_version: Version der Regeln
+    reasons: Gründe
+  what: Was
+  value: Wert
+  recorded: Aufgezeichnet
+  computed: Jetzt berechnet
+  timeline: Was geschehen ist
+  entry: Eintrag {number} im Prüfprotokoll
+  event:
+    decision_recorded: Das System hat den Antrag bewertet
+    explanation_recorded: Das System hat die Gründe festgehalten
+    review_preliminary: Erste Einschätzung einer Person, bevor sie das Risiko sah
+    review_decision: Eine Person hat entschieden
+    state_changed: Der Fall ging weiter
+    contest_recorded: Die antragstellende Person hat eine zweite Prüfung verlangt
+    decision_replayed: Die Entscheidung wurde noch einmal berechnet
+  action: "{name}: **{verdict}**"
+  seconds: "{seconds} Sekunden nach dem Öffnen des Falls"
+  system: Was das System gesagt hat
+  risk: Geschätztes Risiko
+  lane: Vorschlag
+  notes: Hinweise
+  bundle: Modell
+  policy: Version der Regeln
+  id: Nummer der Entscheidung
+
+log:
+  heading: Prüfprotokoll
+  intro: >-
+    Jeder Eintrag ist zusammen mit dem vorigen versiegelt. Die Prüfung folgt der Kette vom ersten
+    Eintrag an und hält beim ersten, der nicht passt.
+  check: Prüfprotokoll prüfen
+  passed: "Bestanden: Alle {count} Einträge sind in Ordnung."
+  anchor: >-
+    Bewahren Sie diese Zeile außerhalb des Systems auf. Nur ein Vergleich damit zeigt später, dass
+    niemand die neuesten Einträge entfernt oder das ganze Protokoll neu aufgebaut hat.
+  broken: "Beschädigt: Eintrag {number} ist nicht in Ordnung. Die {count} Einträge davor sind es."
+  what_now: Bitte lassen Sie die Datenbankdatei unverändert und vergleichen Sie sie mit einer Sicherung.
+
+model:
+  heading: Aktives Modell
+  invented: Dieses Modell hat aus erfundenen Kundendaten gelernt. Seine Zahlen sagen nichts über echte Menschen.
+  offline: >-
+    Alle Zahlen wurden gemessen, bevor das Modell in Betrieb ging, an {rows} Personen, aus deren
+    Daten es nicht gelernt hatte. Das gilt auch für den Vergleich von Männern, Frauen und
+    Altersgruppen. Der Dienst selbst erfasst weder Geschlecht noch Alter.
+  version: Version
+  bundle: Modell
+  policy: Version der Regeln
+  promoted: In Betrieb seit
+  rationale: Angegebener Grund
+  warnings: Antwort auf die Warnungen
+  approve_below: Automatisch genehmigt unter einem Risiko von
+  decline_from: Ablehnung vorgeschlagen ab einem Risiko von
+  performance: Wie gut es ist
+  intervals: Die Zahlen in Klammern umfassen 95 % der Ergebnisse, die allein durch Zufall entstehen würden.
+  gain: Verglichen mit einem einfachen Modell
+  measure:
+    roc_auc: Reihenfolge der Personen (ROC-AUC, 0,5 ist Zufall)
+    pr_auc: Erkennen von Zahlungsausfällen (PR-AUC)
+    calibration_error: Durchschnittlicher Fehler des geschätzten Risikos (ECE)
+    brier_score: Brier-Score, niedriger ist besser
+    log_loss: Log-Loss, niedriger ist besser
+    approval_rate: Anteil der Genehmigungen
+    default_rate_among_approved: Zahlungsausfälle unter den Genehmigten
+  lanes: "So verteilen sich die Fälle:"
+  share: Anteil der Fälle
+  defaulted: Nächste Zahlung ausgeblieben
+  reliability: Trifft das geschätzte Risiko ein?
+  reliability_summary: >-
+    Jeder Punkt steht für ein Zehntel der Personen. Auf der gestrichelten Linie war die Schätzung
+    genau richtig. Am weitesten entfernt: {predicted} geschätzt, {observed} beobachtet.
+  predicted: Geschätztes Risiko
+  observed: Beobachteter Anteil der Zahlungsausfälle
+  numbers: Die Zahlen dieses Diagramms
+  customers: Personen
+  fairness: Wie es Gruppen behandelt
+  fairness_intro: >-
+    Jede Zahl wurde mit einer Grenze verglichen, die vorher feststand. Eine einzige Gesamtnote für
+    Fairness gibt es nicht, weil sie verbergen würde, wer betroffen ist.
+  result:
+    failed: Über der Grenze
+    warning: Innerhalb der Grenze, aber nicht sicher
+    not evaluated: Nicht gemessen
+    passed: Innerhalb der Grenze
+  check: Prüfung
+  group: Gruppe
+  against: " gegenüber "
+  limit: Grenze
+  checks:
+    equal_opportunity: Abstand bei Genehmigungen unter denen, die zurückgezahlt haben
+    calibration: Geschätztes minus beobachtetes Risiko
+    regression: Abstand verglichen mit dem früheren Modell
+    approval_ratio: Verhältnis der Genehmigungsquoten
+  groups_help: >-
+    Genehmigt heißt hier, dass die Schätzung allein es erlauben würde, bevor eine Person den Fall
+    ansieht.
+  groups_summary: "Von denen, die zurückgezahlt haben, wurde diese Gruppe am seltensten genehmigt: {lowest} ({low}). Am häufigsten: {highest} ({high})."
+  attribute:
+    gender: Geschlecht
+    age: Alter
+    gender_and_age: Geschlecht und Alter zusammen
+  metric:
+    approval_among_repaid: Genehmigt unter denen, die zurückgezahlt haben
+    approval_rate: Genehmigt
+    default_rate_among_approved: Zahlungsausfälle unter den Genehmigten
+    review_share: An eine Person gegeben
+  suppressed: zu wenige für eine Aussage
+
+groups:
+  men: Männer
+  women: Frauen
+  under 30: unter 30
+  30 to 44: 30 bis 44
+  45 and over: ab 45
+  men under 30: Männer unter 30
+  men 30 to 44: Männer 30 bis 44
+  men 45 and over: Männer ab 45
+  women under 30: Frauen unter 30
+  women 30 to 44: Frauen 30 bis 44
+  women 45 and over: Frauen ab 45

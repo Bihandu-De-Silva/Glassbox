@@ -752,6 +752,7 @@ At least 60 cases, half in each language: 30 normal, 15 edge cases (one reason, 
 | `GET /v1/audit/decisions/{id}` | auditor | Inputs, versions, score, reasons, human actions and log entries in order |
 | `POST /v1/audit/decisions/{id}/replay` | auditor | Recompute and compare |
 | `GET /v1/audit/verify` | auditor | Check the hash chain |
+| `GET /v1/model` | auditor | The active model: version, performance, lanes, fairness by group, all from its bundle |
 | `GET /healthz`, `GET /readyz` | public | Alive; bundle and database ready |
 
 ### 11.2 Conventions

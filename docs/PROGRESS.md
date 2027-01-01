@@ -1,6 +1,6 @@
 # Progress
 
-**Milestone:** M6, Oversight. Next: M6-07, the pages for auditors.
+**Milestone:** M6, Oversight. Next: M6-08, figures about the human reviews.
 
 **Done in M6**
 
@@ -10,6 +10,7 @@
 - Contesting a decline: `POST /v1/decisions/{id}/contest` and a form on "My decision", without having to give a reason. The case goes back to the queue, but not for the officer who declined it. The service and the database both refuse that officer. The applicant also reads which point the officer named as decisive
 - The pages for officers at `/staff`, in English and German: sign-in, the queue with filters, and a case in the order facts, own view, what the model says, decision. Nothing is preselected, and approving takes as many steps as declining. A case that a colleague has decided shows who, when and why. What an applicant wrote is shown as plain text
 - Replay: `POST /v1/audit/decisions/{id}/replay` and `glassbox replay <id>` compute a decision again with the model and the policy of then, and compare the stored inputs with the audit log. A test replays 100 decisions about invented customers, and all match. The timeline of a decision and the check of the audit log are endpoints for auditors
+- The pages for auditors: find a decision, read what happened in order, compute it again, check the audit log, and see the active model with its performance, its fairness for each group and its limits. Nothing can be edited. Every chart has a sentence and a table, small groups are named as too small, and the page says that fairness was measured offline
 
 **Done in M5**
 

@@ -140,6 +140,7 @@ class Bundle:
     policy: PolicySettings
     reference: TrainingReference
     fairness: FairnessReport | None  # Missing in a candidate
+    metrics: Mapping[str, Any]  # What was measured offline, for people to read
 
     def score(self, raw: pd.DataFrame) -> tuple[npt.NDArray[np.float64], list[Flags]]:
         """Return the probability and the flags of each raw row. The service calls nothing else."""
@@ -246,7 +247,8 @@ def load_bundle(folder: Path) -> Bundle:
         if fairness.measurement.model_sha256 != manifest.files["model.txt"]:
             raise BundleError(f"{folder / FAIRNESS}: was measured with another model")
     model = CreditModel(booster, calibrator, registry, limits)
-    return Bundle(manifest, model, policy, reference, fairness)
+    metrics = json.loads(content["metrics.json"])
+    return Bundle(manifest, model, policy, reference, fairness, metrics)
 
 
 def require_usable(bundle: Bundle, *, demo: bool) -> None:

@@ -10,12 +10,13 @@ import streamlit as st
 from glassbox.ui import client, staff_client
 from glassbox.ui.layout import begin_page, choose_language, load_texts
 from glassbox.ui.settings import UiSettings
+from glassbox.ui.staff_audit import show_audit
 from glassbox.ui.staff_reviews import show_reviews
 from glassbox.ui.staff_state import Desk
 
 Page = Callable[[Desk], None]
 
-_PAGES: Mapping[str, Page] = {"officer": show_reviews}
+_PAGES: Mapping[str, Page] = {"officer": show_reviews, "auditor": show_audit}
 
 
 def show_staff_page() -> None:

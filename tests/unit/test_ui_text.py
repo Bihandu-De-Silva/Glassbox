@@ -6,8 +6,20 @@ from pathlib import Path
 
 import pytest
 
+from glassbox.api.replay import Aspect, Obstacle
 from glassbox.config import load_feature_registry, load_sample_accounts
-from glassbox.domain import Category, Lane, ScoreFlag, Stage, Verdict
+from glassbox.domain import (
+    Attribute,
+    CaseState,
+    Category,
+    Check,
+    GateResult,
+    Lane,
+    ScoreFlag,
+    Stage,
+    Verdict,
+)
+from glassbox.fairness.groups import names_of
 from glassbox.ui.staff_reviews import CATEGORIES, FILTERS, VERDICTS
 from glassbox.ui.text import (
     LANGUAGES,
@@ -131,6 +143,14 @@ def test_the_staff_pages_name_everything_the_service_can_say() -> None:
     needed += [f"queue.{name}.{value}" for name, values in FILTERS.items() for value in values]
     needed += [f"case.flag.{flag}" for flag in ScoreFlag]
     needed += [f"assessment.lane.{lane}" for lane in FILTERS["lane"]]
+    needed += [f"audit.state.{state}" for state in CaseState]
+    needed += [f"audit.aspect.{aspect}" for aspect in Aspect]
+    needed += [f"audit.obstacle.{obstacle}" for obstacle in Obstacle]
+    needed += [f"queue.lane.{lane}" for lane in Lane]
+    needed += [f"model.checks.{check}" for check in Check]
+    needed += [f"model.result.{result}" for result in GateResult]
+    needed += [f"model.attribute.{attribute}" for attribute in Attribute]
+    needed += [f"groups.{name}" for attribute in Attribute for name in names_of(attribute)]
     assert set(needed) <= texts.keys()
 
 

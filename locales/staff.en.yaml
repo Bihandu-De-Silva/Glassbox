@@ -39,6 +39,7 @@ queue:
     first: First decision
     contest: Contested
   lane:
+    auto_approve: Approved automatically
     borderline: Borderline
     decline_proposed: Decline proposed
   flag:
@@ -158,3 +159,162 @@ features:
   paid_share_six_months: Share of the bills paid, 6 months
   payment_to_limit_six_months: Payments compared with the limit, 6 months
   months_without_payment: Number of months without a payment
+
+audit:
+  sections: Section
+  section:
+    decisions: Decisions
+    log: Audit log
+    model: Active model
+  decisions: Decisions
+  reference: Reference
+  reference_hint: "Leave it empty to see the latest decisions. Example: GBX-7K2M-9QPD"
+  latest: "The latest decisions:"
+  none_yet: There are no decisions yet.
+  not_found: There is no decision with this reference.
+  back: Back to the decisions
+  state:
+    scored: Not decided yet
+    in_review: Waiting for a person
+    final_approved: Approved
+    final_declined: Declined by a person
+    contested: Contested, waiting for a second person
+    final_upheld: Declined, confirmed by a second person
+  replay: Compute it again
+  replay_help: >-
+    The model and the rules of that time decide about the same details once more. Then everything is
+    compared with the record. This changes nothing, and adds an entry to the audit log.
+  replay_now: Compute again
+  match: "Match: the record is true. The same model and rules lead to the same result."
+  mismatch: "Mismatch: the record is not what the system once decided. These points differ:"
+  not_possible: This decision cannot be computed again.
+  obstacle:
+    erased: The application has been erased. That is not a sign of a wrong record.
+    bundle_missing: The model that decided is no longer in the folder of the service.
+    bundle_changed: The files of the model that decided were changed or are damaged.
+  aspect:
+    stored_record: The stored application, account history or decision
+    stored_reasons: The stored reasons
+    probability: Estimated risk
+    flags: Notes
+    lane: Proposal
+    policy_version: Version of the rules
+    reasons: Reasons
+  what: What
+  value: Value
+  recorded: Recorded
+  computed: Computed now
+  timeline: What happened
+  entry: entry {number} of the audit log
+  event:
+    decision_recorded: The system scored the application
+    explanation_recorded: The system wrote down the reasons
+    review_preliminary: An officer gave a first view, before seeing the score
+    review_decision: An officer decided
+    state_changed: The case moved on
+    contest_recorded: The applicant asked for a second look
+    decision_replayed: Somebody computed the decision again
+  action: "{name}: **{verdict}**"
+  seconds: "{seconds} seconds after opening the case"
+  system: What the system said
+  risk: Estimated risk
+  lane: Proposal
+  notes: Notes
+  bundle: Model
+  policy: Version of the rules
+  id: Number of the decision
+
+log:
+  heading: Audit log
+  intro: >-
+    Each entry is sealed together with the one before it. The check follows the chain from the first
+    entry and stops at the first one that does not fit.
+  check: Check the audit log
+  passed: "Passed: all {count} entries are in order."
+  anchor: >-
+    Keep this line somewhere outside the system. Only a comparison with it shows later that nobody
+    removed the newest entries or rebuilt the whole log.
+  broken: "Broken: entry {number} is not in order. The {count} entries before it are."
+  what_now: Please keep the database file as it is, and compare it with a backup.
+
+model:
+  heading: Active model
+  invented: This model learned from invented customers. Its numbers say nothing about real people.
+  offline: >-
+    All numbers were measured before the model was put to use, on {rows} customers that it had not
+    learned from. That includes the comparison of men, women and age groups. The service itself
+    collects neither gender nor age.
+  version: Version
+  bundle: Model
+  policy: Version of the rules
+  promoted: Put to use on
+  rationale: Reason given
+  warnings: Answer to the warnings
+  approve_below: Approved automatically below a risk of
+  decline_from: Decline proposed from a risk of
+  performance: How good it is
+  intervals: The numbers in brackets hold 95% of the results that chance alone would give.
+  gain: Compared with a simple model
+  measure:
+    roc_auc: Ranking of customers (ROC-AUC, 0.5 is chance)
+    pr_auc: Finding those who miss payments (PR-AUC)
+    calibration_error: Average error of the estimated risk (ECE)
+    brier_score: Brier score, lower is better
+    log_loss: Log loss, lower is better
+    approval_rate: Share approved
+    default_rate_among_approved: Missed payments among the approved
+  lanes: "How the cases are divided:"
+  share: Share of cases
+  defaulted: Missed the next payment
+  reliability: Does the estimated risk come true?
+  reliability_summary: >-
+    Each dot is a tenth of the customers. On the dashed line, the estimate was exactly right. The
+    dot farthest from it: {predicted} estimated, {observed} observed.
+  predicted: Estimated risk
+  observed: Observed share of missed payments
+  numbers: The numbers of this chart
+  customers: Customers
+  fairness: How it treats groups
+  fairness_intro: >-
+    Each number was compared with a limit that was set before. There is no single score for
+    fairness, because it would hide who is affected.
+  result:
+    failed: Over the limit
+    warning: Within the limit, but not certain
+    not evaluated: Not measured
+    passed: Within the limit
+  check: Check
+  group: Group
+  against: " against "
+  limit: Limit
+  checks:
+    equal_opportunity: Gap in approval among those who repaid
+    calibration: Estimated minus observed risk
+    regression: Gap compared with the earlier model
+    approval_ratio: Ratio of approval rates
+  groups_help: >-
+    Approved means here that the estimate alone would allow it, before a person looks at the case.
+  groups_summary: "Of those who repaid, {lowest} were approved least often ({low}) and {highest} most often ({high})."
+  attribute:
+    gender: Gender
+    age: Age
+    gender_and_age: Gender and age together
+  metric:
+    approval_among_repaid: Approved among those who repaid
+    approval_rate: Approved
+    default_rate_among_approved: Missed payments among the approved
+    review_share: Sent to a person
+  suppressed: too few to say
+
+groups:
+  men: men
+  women: women
+  under 30: under 30
+  30 to 44: 30 to 44
+  45 and over: 45 and over
+  men under 30: men under 30
+  men 30 to 44: men 30 to 44
+  men 45 and over: men 45 and over
+  women under 30: women under 30
+  women 30 to 44: women 30 to 44
+  women 45 and over: women 45 and over

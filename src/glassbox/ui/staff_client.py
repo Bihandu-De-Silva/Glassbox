@@ -78,6 +78,148 @@ class Case(BaseModel):
     opened: str = Field(repr=False)
 
 
+class DecisionLine(BaseModel):
+    decision_id: UUID
+    reference: str
+    lane: str
+    state: str
+    created_at: datetime
+
+
+class Event(BaseModel):
+    sequence: int
+    type: str
+    occurred_at: datetime
+
+
+class Action(BaseModel):
+    """What an officer thought or decided."""
+
+    stage: str
+    kind: str
+    officer: str
+    verdict: str
+    category: str | None
+    rationale: str | None
+    seconds: float
+
+
+class ContestRecord(BaseModel):
+    statement: str
+
+
+class Record(BaseModel):
+    """Everything that is kept about one decision."""
+
+    decision_id: UUID
+    reference: str
+    created_at: datetime
+    state: str
+    lane: str
+    probability: float
+    flags: list[str]
+    bundle_id: str
+    policy_version: str
+    application: Application | None
+    history: History | None
+    explanation: Assessment | None
+    actions: list[Action]
+    contest: ContestRecord | None
+    events: list[Event]
+
+
+class Difference(BaseModel):
+    aspect: str
+    recorded: str | None
+    computed: str | None
+
+
+class Replay(BaseModel):
+    outcome: str
+    obstacle: str | None
+    differences: list[Difference]
+    replayed_at: datetime
+
+
+class BrokenEntry(BaseModel):
+    sequence: int
+    reason: str
+
+
+class ChainCheck(BaseModel):
+    passed: bool
+    checked: int
+    last_hash: str | None
+    broken: BrokenEntry | None
+
+
+class Interval(BaseModel):
+    value: float
+    low: float
+    high: float
+
+
+class LaneShare(BaseModel):
+    lane: str
+    share: float
+    default_rate: Interval | None
+
+
+class Step(BaseModel):
+    predicted: float
+    observed: Interval
+    rows: int
+
+
+class Group(BaseModel):
+    name: str
+    rows: int
+    metrics: dict[str, Interval] | None  # Missing when the group is too small
+
+
+class Comparison(BaseModel):
+    attribute: str
+    groups: list[Group]
+
+
+class Measurement(BaseModel):
+    rows: int
+    comparisons: list[Comparison]
+
+
+class FairnessCheck(BaseModel):
+    check: str
+    attribute: str
+    groups: list[str]
+    value: Interval | None
+    limit: float
+    result: str
+
+
+class Fairness(BaseModel):
+    measurement: Measurement
+    checks: list[FairnessCheck]
+
+
+class Model(BaseModel):
+    """The active model, as it was measured before it was promoted."""
+
+    bundle_id: str
+    policy_version: str
+    source: str
+    rows: int
+    promoted_at: datetime
+    rationale: str
+    warnings_accepted_because: str | None
+    performance: dict[str, Interval]
+    gain_over_logistic_regression: dict[str, Interval]
+    lanes: list[LaneShare]
+    approve_below: float
+    propose_decline_from: float
+    reliability: list[Step]
+    fairness: Fairness
+
+
 @dataclass(frozen=True)
 class Failed:
     """No useful answer. `code` is the one of the service, or `unavailable`."""
@@ -122,6 +264,32 @@ def send_decision(
 ) -> Result | Failed:
     path = f"/v1/reviews/{case.decision_id}/decision"
     return _call(http, "POST", path, Result, session, json={**decision, "opened": case.opened})
+
+
+def find_decisions(
+    http: httpx2.Client, session: Session, reference: str
+) -> list[DecisionLine] | Failed:
+    params = {"reference": reference} if reference else {}
+    return _call(http, "GET", "/v1/audit/decisions", list[DecisionLine], session, params=params)
+
+
+def fetch_record(
+    http: httpx2.Client, session: Session, decision_id: UUID, language: str
+) -> Record | Failed:
+    path = f"/v1/audit/decisions/{decision_id}"
+    return _call(http, "GET", path, Record, session, params={"lang": language})
+
+
+def replay(http: httpx2.Client, session: Session, decision_id: UUID) -> Replay | Failed:
+    return _call(http, "POST", f"/v1/audit/decisions/{decision_id}/replay", Replay, session)
+
+
+def check_log(http: httpx2.Client, session: Session) -> ChainCheck | Failed:
+    return _call(http, "GET", "/v1/audit/verify", ChainCheck, session)
+
+
+def fetch_model(http: httpx2.Client, session: Session) -> Model | Failed:
+    return _call(http, "GET", "/v1/model", Model, session)
 
 
 def _call[T](

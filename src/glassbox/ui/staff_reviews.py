@@ -9,10 +9,9 @@ from functools import partial
 import streamlit as st
 
 from glassbox.ui import staff_client
-from glassbox.ui.layout import describe_changes, show_history
-from glassbox.ui.staff_client import Assessment, Case, Failed, Result, WaitingCase
+from glassbox.ui.staff_client import Case, Failed, Result, WaitingCase
+from glassbox.ui.staff_parts import show_details, show_facts
 from glassbox.ui.staff_state import Desk
-from glassbox.ui.text import format_number
 
 VERDICTS = ("approve", "decline")
 CATEGORIES = (
@@ -166,12 +165,7 @@ def _show_case(desk: Desk, case: Case) -> None:
         st.warning(text[f"case.flag.{flag}"])
 
     st.subheader(text["case.facts"])
-    if case.application is None or case.history is None:
-        st.warning(text["case.erased"])
-    else:
-        limit = format_number(case.application.requested_limit, desk.language)
-        st.write(f"{text['case.requested_limit']} **{limit}**")
-        show_history(case.history, desk.language, text)
+    show_facts(desk, case.application, case.history)
     if case.statement is not None:
         st.subheader(text["case.statement"])
         if case.statement:
@@ -248,47 +242,7 @@ def _show_assessment(desk: Desk, case: Case) -> None:
         return
     if case.assessment.latest_status_decides:
         st.warning(text["assessment.latest_status_decides"])
-    _show_details(desk, case.assessment)
-
-
-def _show_details(desk: Desk, assessment: Assessment) -> None:
-    text = desk.text
-    if assessment.reasons:
-        st.write(text["assessment.reasons"])
-        st.markdown("\n".join(f"- {reason.text}" for reason in assessment.reasons))
-    else:
-        st.write(text["reasons.none"])
-    if assessment.alternatives:
-        st.write(text["assessment.alternatives"])
-        lines = [
-            f"- {describe_changes(change.changes, desk.language, text)}"
-            for change in assessment.alternatives
-        ]
-        st.markdown("\n".join(lines))
-    else:
-        st.write(text.get(f"assessment.{assessment.search}", text["assessment.search_failed"]))
-    with st.expander(text["assessment.contributions"]):
-        st.write(text["assessment.contributions_help"])
-        rows = [
-            {
-                text["assessment.feature"]: text[f"features.{part.feature}"],
-                text["assessment.effect"]: text[f"assessment.{_direction(part.log_odds)}"],
-                text["assessment.size"]: _write_effect(part.log_odds, desk.language),
-            }
-            for part in assessment.contributions
-        ]
-        st.table(rows, hide_index=True)
-
-
-def _direction(log_odds: float) -> str:
-    if round(log_odds, 2) == 0:
-        return "no_effect"
-    return "raises" if log_odds > 0 else "lowers"
-
-
-def _write_effect(log_odds: float, language: str) -> str:
-    written = f"{log_odds:+.2f}"
-    return written if language == "en" else written.replace(".", ",")
+    show_details(desk, case.assessment)
 
 
 def _show_decision(desk: Desk, case: Case) -> None:

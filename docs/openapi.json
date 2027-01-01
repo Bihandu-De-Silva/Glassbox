@@ -1288,6 +1288,50 @@
         }
       }
     },
+    "/v1/model": {
+      "get": {
+        "summary": "See the active model",
+        "description": "Return aggregates only, as they were when the model was promoted.",
+        "operationId": "show_model_v1_model_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ModelView"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The token is missing, wrong or expired",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Only an auditor may do this",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
     "/v1/users": {
       "get": {
         "summary": "See all staff accounts",
@@ -1850,6 +1894,16 @@
         "title": "Aspect",
         "description": "What can differ."
       },
+      "Attribute": {
+        "type": "string",
+        "enum": [
+          "gender",
+          "age",
+          "gender_and_age"
+        ],
+        "title": "Attribute",
+        "description": "What the groups are made from."
+      },
       "CaseDecidedProblem": {
         "properties": {
           "type": {
@@ -2117,6 +2171,62 @@
           "broken"
         ],
         "title": "ChainCheck"
+      },
+      "Check": {
+        "type": "string",
+        "enum": [
+          "equal_opportunity",
+          "calibration",
+          "regression",
+          "approval_ratio"
+        ],
+        "title": "Check"
+      },
+      "Comparison": {
+        "properties": {
+          "attribute": {
+            "$ref": "#/components/schemas/Attribute"
+          },
+          "groups": {
+            "items": {
+              "$ref": "#/components/schemas/Group"
+            },
+            "type": "array",
+            "title": "Groups"
+          },
+          "differences": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/glassbox__domain__fairness__Difference"
+            },
+            "propertyNames": {
+              "$ref": "#/components/schemas/GroupMetric"
+            },
+            "type": "object",
+            "title": "Differences",
+            "description": "Empty when fewer than two groups are large enough"
+          },
+          "approval_ratio": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Interval"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Lowest approval rate as a share of the highest one"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "attribute",
+          "groups",
+          "differences",
+          "approval_ratio"
+        ],
+        "title": "Comparison",
+        "description": "All groups of one attribute."
       },
       "Contest": {
         "properties": {
@@ -2473,44 +2583,6 @@
         "title": "DelayReduction",
         "description": "Fewer months behind with the payments."
       },
-      "Difference": {
-        "properties": {
-          "aspect": {
-            "$ref": "#/components/schemas/Aspect"
-          },
-          "recorded": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Recorded",
-            "description": "Missing where only a hash was recorded"
-          },
-          "computed": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Computed"
-          }
-        },
-        "additionalProperties": false,
-        "type": "object",
-        "required": [
-          "aspect",
-          "recorded",
-          "computed"
-        ],
-        "title": "Difference"
-      },
       "Entry": {
         "properties": {
           "sequence": {
@@ -2556,6 +2628,98 @@
         "title": "EventLine",
         "description": "One entry of the audit log. The log holds only a keyed hash of the content."
       },
+      "FairnessCheck": {
+        "properties": {
+          "check": {
+            "$ref": "#/components/schemas/Check"
+          },
+          "attribute": {
+            "$ref": "#/components/schemas/Attribute"
+          },
+          "groups": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Groups",
+            "description": "The group, or the lowest and the highest one"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Interval"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Missing when too few groups are large enough"
+          },
+          "limit": {
+            "type": "number",
+            "title": "Limit"
+          },
+          "result": {
+            "$ref": "#/components/schemas/GateResult"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "check",
+          "attribute",
+          "groups",
+          "value",
+          "limit",
+          "result"
+        ],
+        "title": "FairnessCheck",
+        "description": "One number held against its limit."
+      },
+      "FairnessReport": {
+        "properties": {
+          "measurement": {
+            "$ref": "#/components/schemas/GroupMeasurement"
+          },
+          "active_model": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Active Model",
+            "description": "The bundle it was compared with. Without one, only the fixed limits count"
+          },
+          "limits": {
+            "additionalProperties": {
+              "type": "number"
+            },
+            "type": "object",
+            "title": "Limits"
+          },
+          "checks": {
+            "items": {
+              "$ref": "#/components/schemas/FairnessCheck"
+            },
+            "type": "array",
+            "minItems": 1,
+            "title": "Checks"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "measurement",
+          "active_model",
+          "limits",
+          "checks"
+        ],
+        "title": "FairnessReport",
+        "description": "What was measured, the limits, and what each check says. `fairness.json` holds this."
+      },
       "FieldProblem": {
         "properties": {
           "field": {
@@ -2581,6 +2745,177 @@
         "title": "FieldProblem",
         "description": "What is wrong with one field. It never repeats the value."
       },
+      "GateResult": {
+        "type": "string",
+        "enum": [
+          "passed",
+          "warning",
+          "failed",
+          "not evaluated"
+        ],
+        "title": "GateResult"
+      },
+      "GateView": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "value": {
+            "type": "string",
+            "title": "Value"
+          },
+          "limit": {
+            "type": "string",
+            "title": "Limit"
+          },
+          "result": {
+            "$ref": "#/components/schemas/GateResult"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "value",
+          "limit",
+          "result"
+        ],
+        "title": "GateView",
+        "description": "One check that the model had to pass."
+      },
+      "Group": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "rows": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Rows"
+          },
+          "metrics": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "$ref": "#/components/schemas/Interval"
+                },
+                "propertyNames": {
+                  "$ref": "#/components/schemas/GroupMetric"
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Metrics"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "name",
+          "rows",
+          "metrics"
+        ],
+        "title": "Group",
+        "description": "One group. Without metrics, it is too small to say anything reliable about it."
+      },
+      "GroupMeasurement": {
+        "properties": {
+          "model_sha256": {
+            "type": "string",
+            "title": "Model Sha256"
+          },
+          "source": {
+            "type": "string",
+            "title": "Source"
+          },
+          "measured_on": {
+            "type": "string",
+            "title": "Measured On"
+          },
+          "rows": {
+            "type": "integer",
+            "title": "Rows"
+          },
+          "break_even": {
+            "type": "number",
+            "title": "Break Even"
+          },
+          "seed": {
+            "type": "integer",
+            "title": "Seed"
+          },
+          "too_few": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "type": "object",
+            "title": "Too Few",
+            "description": "Groups that only count as part of a larger one"
+          },
+          "comparisons": {
+            "items": {
+              "$ref": "#/components/schemas/Comparison"
+            },
+            "type": "array",
+            "title": "Comparisons"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "model_sha256",
+          "source",
+          "measured_on",
+          "rows",
+          "break_even",
+          "seed",
+          "too_few",
+          "comparisons"
+        ],
+        "title": "GroupMeasurement",
+        "description": "One model, measured on the customers of one split."
+      },
+      "GroupMetric": {
+        "type": "string",
+        "enum": [
+          "approval_among_repaid",
+          "calibration_gap",
+          "approval_rate",
+          "default_rate_among_approved",
+          "review_share"
+        ],
+        "title": "GroupMetric",
+        "description": "What is compared between groups. Approved means below break-even, before any review."
+      },
+      "Interval": {
+        "properties": {
+          "value": {
+            "type": "number",
+            "title": "Value"
+          },
+          "low": {
+            "type": "number",
+            "title": "Low"
+          },
+          "high": {
+            "type": "number",
+            "title": "High"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "value",
+          "low",
+          "high"
+        ],
+        "title": "Interval",
+        "description": "A number and the interval that holds 95% of its values in resampled data."
+      },
       "Lane": {
         "type": "string",
         "enum": [
@@ -2591,6 +2926,35 @@
         "title": "Lane",
         "description": "What the policy recommends. No lane declines: the system may only propose it."
       },
+      "LaneShare": {
+        "properties": {
+          "lane": {
+            "$ref": "#/components/schemas/Lane"
+          },
+          "share": {
+            "type": "number",
+            "title": "Share"
+          },
+          "default_rate": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Interval"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Missing in a lane without any case"
+          }
+        },
+        "type": "object",
+        "required": [
+          "lane",
+          "share",
+          "default_rate"
+        ],
+        "title": "LaneShare"
+      },
       "Language": {
         "type": "string",
         "enum": [
@@ -2598,6 +2962,134 @@
           "de"
         ],
         "title": "Language"
+      },
+      "ModelView": {
+        "properties": {
+          "bundle_id": {
+            "type": "string",
+            "title": "Bundle Id"
+          },
+          "policy_version": {
+            "type": "string",
+            "title": "Policy Version"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "source": {
+            "type": "string",
+            "title": "Source",
+            "description": "`real` or `synthetic` customers"
+          },
+          "measured_on": {
+            "type": "string",
+            "title": "Measured On"
+          },
+          "rows": {
+            "type": "integer",
+            "title": "Rows"
+          },
+          "promoted_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Promoted At"
+          },
+          "rationale": {
+            "type": "string",
+            "title": "Rationale"
+          },
+          "warnings_accepted_because": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Warnings Accepted Because"
+          },
+          "demo_only": {
+            "type": "boolean",
+            "title": "Demo Only"
+          },
+          "gates": {
+            "items": {
+              "$ref": "#/components/schemas/GateView"
+            },
+            "type": "array",
+            "title": "Gates"
+          },
+          "performance": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/Interval"
+            },
+            "type": "object",
+            "title": "Performance"
+          },
+          "gain_over_logistic_regression": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/Interval"
+            },
+            "type": "object",
+            "title": "Gain Over Logistic Regression"
+          },
+          "lanes": {
+            "items": {
+              "$ref": "#/components/schemas/LaneShare"
+            },
+            "type": "array",
+            "title": "Lanes"
+          },
+          "approve_below": {
+            "type": "number",
+            "title": "Approve Below"
+          },
+          "propose_decline_from": {
+            "type": "number",
+            "title": "Propose Decline From"
+          },
+          "break_even": {
+            "type": "number",
+            "title": "Break Even"
+          },
+          "reliability": {
+            "items": {
+              "$ref": "#/components/schemas/Step"
+            },
+            "type": "array",
+            "title": "Reliability"
+          },
+          "fairness": {
+            "$ref": "#/components/schemas/FairnessReport"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "bundle_id",
+          "policy_version",
+          "created_at",
+          "source",
+          "measured_on",
+          "rows",
+          "promoted_at",
+          "rationale",
+          "warnings_accepted_because",
+          "demo_only",
+          "gates",
+          "performance",
+          "gain_over_logistic_regression",
+          "lanes",
+          "approve_below",
+          "propose_decline_from",
+          "break_even",
+          "reliability",
+          "fairness"
+        ],
+        "title": "ModelView"
       },
       "Month": {
         "properties": {
@@ -2863,7 +3355,7 @@
           },
           "differences": {
             "items": {
-              "$ref": "#/components/schemas/Difference"
+              "$ref": "#/components/schemas/glassbox__api__replay__Difference"
             },
             "type": "array",
             "title": "Differences"
@@ -3255,6 +3747,29 @@
         "title": "Stage",
         "description": "Which look at the case this is. The second one needs a different person."
       },
+      "Step": {
+        "properties": {
+          "predicted": {
+            "type": "number",
+            "title": "Predicted"
+          },
+          "observed": {
+            "$ref": "#/components/schemas/Interval"
+          },
+          "rows": {
+            "type": "integer",
+            "title": "Rows"
+          }
+        },
+        "type": "object",
+        "required": [
+          "predicted",
+          "observed",
+          "rows"
+        ],
+        "title": "Step",
+        "description": "One tenth of the customers, ordered by their predicted risk."
+      },
       "Submission": {
         "properties": {
           "reference": {
@@ -3341,6 +3856,68 @@
         ],
         "title": "WaitingCase",
         "description": "One line of the queue. It says nothing about how high the risk is within the lane."
+      },
+      "glassbox__api__replay__Difference": {
+        "properties": {
+          "aspect": {
+            "$ref": "#/components/schemas/Aspect"
+          },
+          "recorded": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Recorded",
+            "description": "Missing where only a hash was recorded"
+          },
+          "computed": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Computed"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "aspect",
+          "recorded",
+          "computed"
+        ],
+        "title": "Difference"
+      },
+      "glassbox__domain__fairness__Difference": {
+        "properties": {
+          "highest": {
+            "type": "string",
+            "title": "Highest"
+          },
+          "lowest": {
+            "type": "string",
+            "title": "Lowest"
+          },
+          "difference": {
+            "$ref": "#/components/schemas/Interval"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "highest",
+          "lowest",
+          "difference"
+        ],
+        "title": "Difference",
+        "description": "The group with the highest value of a metric, minus the one with the lowest."
       }
     },
     "securitySchemes": {

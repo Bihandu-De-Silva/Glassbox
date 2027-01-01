@@ -44,6 +44,7 @@ PERMISSIONS: Mapping[tuple[str, str], frozenset[Role]] = {
     ("GET", "/v1/audit/decisions/{decision_id}"): _AUDITOR,
     ("POST", "/v1/audit/decisions/{decision_id}/replay"): _AUDITOR,
     ("GET", "/v1/audit/verify"): _AUDITOR,
+    ("GET", "/v1/model"): _AUDITOR,
     ("GET", "/v1/users"): _ADMIN,
     ("POST", "/v1/users"): _ADMIN,
     ("POST", "/v1/users/{username}/disable"): _ADMIN,
