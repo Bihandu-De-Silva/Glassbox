@@ -1058,7 +1058,7 @@ Use dependency groups so that the service image does not contain training tools:
 | `make demo` | Synthetic data, small model, API and UI |
 | `make data` | Validate, clean and split the real data; `SOURCE=synthetic` for invented data |
 | `make train` | Train, calibrate, evaluate, log |
-| `make audit` | Fairness report |
+| `make audit` | Fairness report of `MODEL`, a promoted bundle or the run of a refused model |
 | `make up` | Run with Docker Compose |
 
 ---

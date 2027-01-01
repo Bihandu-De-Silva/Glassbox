@@ -13,6 +13,13 @@ from glassbox.domain import FairnessReport
 from glassbox.explain.checks import CHECKS
 from glassbox.fairness.mitigation import BASELINE, OPTIONS
 from glassbox.fairness.published import FAIRNESS_FILE, PublishedFairness
+from glassbox.fairness_report import (
+    GROUPS_CHART,
+    REPORT_FILE,
+    draw_groups,
+    summary_table,
+    write_fairness,
+)
 from glassbox.modeling.bundle import load_bundle
 from glassbox.promotion import REJECTED_FILE
 
@@ -54,11 +61,13 @@ def write_report(folder: Path, docs: Path) -> list[Path]:
         FAIRNESS_FILE: json.dumps(fairness.model_dump(mode="json"), indent=2, sort_keys=True)
         + "\n",
         CHART_FILE: draw_reliability(metrics["reliability"]),
+        REPORT_FILE: write_fairness(fairness),
+        GROUPS_CHART: draw_groups(fairness.report),
     }
     if (docs / CARD_FILE).exists():
         prices = json.loads((docs / PRICE_FILE).read_text(encoding="utf-8"))
         card = (docs / CARD_FILE).read_text(encoding="utf-8")
-        files[CARD_FILE] = fill_card(card, metrics, prices)
+        files[CARD_FILE] = fill_card(card, metrics, prices, fairness.report)
     for name, text in files.items():
         (docs / name).write_text(text, encoding="utf-8", newline="\n")
     return [docs / name for name in files]
@@ -85,7 +94,9 @@ def _judged_model(folder: Path) -> tuple[dict[str, Any], PublishedFairness]:
     return metrics, PublishedFairness(promoted=promoted, report=report)
 
 
-def fill_card(card: str, metrics: Mapping[str, Any], prices: Mapping[str, Any]) -> str:
+def fill_card(
+    card: str, metrics: Mapping[str, Any], prices: Mapping[str, Any], fairness: FairnessReport
+) -> str:
     """Replace every table of the model card. The text around them is written by hand."""
     if prices["candidate_model_sha256"] != metrics["model_sha256"]:
         raise ValueError(f"{PRICE_FILE} belongs to another model. Run `glassbox model benchmark`")
@@ -98,6 +109,7 @@ def fill_card(card: str, metrics: Mapping[str, Any], prices: Mapping[str, Any]) 
         "lanes": _lanes(metrics),
         "sensitivity": _sensitivity(metrics),
         "explanations": _explanations(metrics["explanations"]),
+        "fairness": summary_table(fairness),
         "alternatives": _alternatives(metrics["explanations"]),
     }
     return fill_tables(card, tables, CARD_FILE)

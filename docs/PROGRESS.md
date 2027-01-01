@@ -1,6 +1,6 @@
 # Progress
 
-**Milestone:** M5, Fairness. Next: M5-06, the fairness report.
+**Milestone:** M6, Oversight. Next: M6-01, the case states.
 
 **Done in M5**
 
@@ -9,6 +9,7 @@
 - The fairness gate: `glassbox model promote` compares the groups with the limits in `configs/fairness.yaml` and with the active model. A failure names the metric and the groups and leaves no bundle. A warning needs a written answer, which travels with the bundle
 - The CI job `fairness-gate`: a fair model must pass, a model with planted bias must fail, and the published `docs/fairness.json` must match its model, its hash and the limits
 - `glassbox model mitigate`, which compares five ways to treat groups more equally, and ADR-020, which keeps the model and the limits. No option that the service may use passes the gate
+- The fairness report, `docs/fairness_report.md`, written by `glassbox model report` or `make audit MODEL=<folder>`. It opens with the main finding and shows every group, metric, limit and interval. The model card and the README repeat the result
 
 **Done in M4**
 

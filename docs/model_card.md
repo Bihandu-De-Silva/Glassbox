@@ -2,7 +2,7 @@
 
 What the model is for, how good it is, and where it should not be trusted. `glassbox model report` writes the tables from the metrics of the bundle, and a test compares them, so no number in them is typed by hand.
 
-> **State on 31 December 2026: in progress.** The fairness audit and the review by a person are not finished. The `test` split has not been opened. The final results come from it, once, before version 1.0.
+> **State on 31 December 2026: in progress.** The fairness gate refuses the model, and the review by a person is not finished. The `test` split has not been opened. The final results come from it, once, before version 1.0.
 
 ## Purpose
 
@@ -77,7 +77,7 @@ What the candidate gives up by following its rules. Each number is the model wit
 | Same features, no direction for limit use | +0.0024 (-0.0020 to +0.0069) | +0.0053 (-0.0010 to +0.0125) | +0.0008 (-0.0005 to +0.0023) |
 <!-- end: restraint -->
 
-A model that sees every column, with gender and age, and follows no direction ranks slightly better. Its gain in profit is too uncertain to claim. This says what all rules cost together. It does not say what gender or age alone are worth, because the unrestricted model also gets marital status, education and all raw amounts. It also says nothing about whether the candidate treats groups equally: other features can carry information about them, and the fairness audit in M5 looks at that.
+A model that sees every column, with gender and age, and follows no direction ranks slightly better. Its gain in profit is too uncertain to claim. This says what all rules cost together. It does not say what gender or age alone are worth, because the unrestricted model also gets marital status, education and all raw amounts. It also says nothing about whether the candidate treats groups equally: other features can carry information about them, and the [section on fairness](#fairness) looks at that.
 
 The directions alone cost almost nothing. One of them is known to be wrong for some people: customers who use the least of their limit default more often than the next fifth (21.8% against 15.0% of `train`).
 
@@ -192,6 +192,20 @@ For most people who are proposed for a decline, nothing they could have done in 
 
 The reasons say what raised the risk in the eyes of the model. They do not prove a cause: paying more may or may not make somebody a safer customer.
 
+## Fairness
+
+**The model does not pass its own fairness gate, so it is not promoted.** Each customer who repaid should have the same chance of being approved. In this table, "gap" is the largest difference between two groups:
+
+<!-- table: fairness -->
+| Groups by | Lowest approval | Highest approval | Gap in points | Limit |
+| --- | --- | --- | --- | --- |
+| Gender | men | women | 2.3 (-1.4 to 6.2) | 5 |
+| Age | under 30 | 30 to 44 | 4.7 (0.2 to 8.7) | 5 |
+| Gender and age together | men under 30 | women 30 to 44 | 8.0 (1.2 to 15.3) | 5 |
+<!-- end: fairness -->
+
+Gender alone and age alone stay within the limit. Both together do not. The predicted risk also differs from the observed one by more than 2 points in three groups. Five ways to reduce the gap were compared, and none that the service may use is enough ([ADR-020](adr/020-keep-the-model-and-the-limits.md)). The [fairness report](fairness_report.md) has every group, every metric and the reasons behind the limits.
+
 ## Limits
 
 - One bank, one country and seven months in 2005. Nothing here transfers to today's customers.
@@ -203,11 +217,11 @@ The reasons say what raised the risk in the eyes of the model. They do not prove
 
 ## Not finished
 
-- **Fairness** (M5): the audit by gender and age, and the gate that uses it. Until then every bundle is for demo use only
+- **A model that treats groups equally enough** to be promoted. The fairness gate is finished, and this model does not pass it
 - **Human review** (M6): an officer cannot decide a case yet
 - **Final results** (M9): one look at the `test` split
 
 ## Files
 
-- [model_metrics.json](model_metrics.json) and [price_of_restraint.json](price_of_restraint.json) hold every number above, as aggregates.
-- The model itself is not in the repository. `glassbox data prepare`, `glassbox model train` and `glassbox model promote` create it.
+- [model_metrics.json](model_metrics.json), [price_of_restraint.json](price_of_restraint.json) and [fairness.json](fairness.json) hold every number above, as aggregates.
+- The model itself is not in the repository. `glassbox data prepare` and `glassbox model train` create it, and `glassbox model promote` judges it.

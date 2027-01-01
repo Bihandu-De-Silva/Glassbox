@@ -47,8 +47,8 @@ data: ## (M2) Validate, clean and split the real data; SOURCE=synthetic for inve
 train: ## (M3) Tune, train, calibrate, evaluate and log; SOURCE=synthetic for invented data
 	uv run glassbox model train --source $(SOURCE)
 
-audit: ## (M5) Fairness report
-	@echo "make audit arrives with milestone M5."; exit 1
+audit: ## (M5) Fairness report of MODEL, a promoted bundle or the run of a refused model
+	uv run glassbox model report $(MODEL)
 
 up: ## (M8) Run with Docker Compose
 	@echo "make up arrives with milestone M8."; exit 1

@@ -10,6 +10,7 @@ from sklearn.linear_model import LogisticRegression
 from training import EXPLAINED, promote_candidate, small_candidate
 
 from glassbox.fairness.published import FAIRNESS_FILE, PublishedFairness
+from glassbox.fairness_report import GROUPS_CHART, REPORT_FILE, main_finding
 from glassbox.modeling.bundle import load_bundle
 from glassbox.modeling.metrics import reliability
 from glassbox.pipeline import Candidate, write_candidate
@@ -86,6 +87,11 @@ def test_the_report_copies_the_metrics_and_draws_the_chart(
     assert fairness.promoted
     assert fairness.report == load_bundle(bundle).fairness
     assert published.pop("fairness_sha256") == fairness.sha256
+    report = (tmp_path / REPORT_FILE).read_text(encoding="utf-8")
+    assert report.startswith(f"# Fairness report\n\n**{main_finding(fairness.report)}**")
+    assert "**invented** customers" in report
+    assert "| too few people |" in report  # The group that is too small is named.
+    assert "too few people" in (tmp_path / GROUPS_CHART).read_text(encoding="utf-8")
     assert published.pop("model_sha256") == load_bundle(bundle).manifest.files["model.txt"]
     assert published.pop("explanations")["cases"] == EXPLAINED
     assert published == json.loads((bundle / "metrics.json").read_bytes())

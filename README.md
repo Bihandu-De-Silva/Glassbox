@@ -8,7 +8,7 @@
 
 Glassbox Credit estimates the probability that a card customer who asks for a new limit will default, turns it into a recommendation through an explicit policy, sends uncertain and negative cases to a person, and explains the outcome in English or German. It is designed around the EU AI Act's requirements for high-risk systems.
 
-> **Status: data, model and explanations built (milestones M1 to M4).** One command starts a thin version of the whole system on synthetic data: apply in the browser, get a decision, and have it recorded in the audit log. A model trained on real data is measured in the [model card](docs/model_card.md). There is no fairness audit and no review by an officer yet, so every model is for demo use only. [What exists today](#what-exists-today) separates what is built from what is planned.
+> **Status: data, model, explanations and the fairness audit built (milestones M1 to M5).** One command starts a thin version of the whole system on synthetic data: apply in the browser, get a decision, and have it recorded in the audit log. A model trained on real data is measured in the [model card](docs/model_card.md). **It does not pass its own fairness gate, so it is not promoted,** and the demo uses a model of invented customers. There is no review by an officer yet. [What exists today](#what-exists-today) separates what is built from what is planned.
 
 ## The problem
 
@@ -32,6 +32,10 @@ These are the design commitments. Each links to the reasoning behind it.
 - **Counterfactuals that respect policy.** Suggestions aim at the real approval threshold, change only what an applicant can change, and are re-scored before anyone sees them. ([ADR-013](docs/adr/013-grid-search-for-counterfactuals.md))
 - **A fairness gate that is itself tested.** CI trains a model with planted bias, and the gate must reject it. ([ADR-007](docs/adr/007-equal-opportunity-as-primary-metric.md))
 - **Letters that cannot invent facts.** A language model may phrase one checked paragraph. Numbers, legal text and reasons come from code or from a person. ([ADR-009](docs/adr/009-llm-writes-one-checked-paragraph.md))
+
+## What the fairness audit found
+
+The model trained on real data would approve 66.5% of the men under 30 who repaid, but 74.5% of the women 30 to 44. This gap of 8 points is larger than the 5 that were allowed before the result was known, so the gate refuses the model. For gender alone the gap is 2.3 points, and for age alone 4.7. Five ways to reduce it were compared, and none that may be used is enough ([ADR-020](docs/adr/020-keep-the-model-and-the-limits.md)). The [fairness report](docs/fairness_report.md) shows every group and every metric, with intervals.
 
 ## How it will work
 
@@ -68,7 +72,7 @@ When something fails, it fails **towards a person, never towards an automatic ou
 
 | Area | State |
 |---|---|
-| Specification and 19 architecture decision records | ✅ Written |
+| Specification and 20 architecture decision records | ✅ Written |
 | Locked Python 3.12 environment, split into dependency groups | ✅ Works |
 | Module boundaries, enforced by import-linter and tested with planted violations | ✅ Works |
 | Linting, type checks, tests, secret and dependency scans in one command | ✅ Works |
@@ -87,9 +91,10 @@ When something fails, it fails **towards a person, never towards an automatic ou
 | Page in English and German where an applicant applies and sees the decision, its reasons and what would have changed it | ✅ Works; nobody can be declined in the demo until officers exist |
 | `make demo`, which starts all of this with one command and synthetic data | ✅ Works |
 | Reasons and alternatives, checked on 500 real cases before a model may run | ✅ Works; the German sentences need a native speaker |
+| Fairness gate, tested in CI with a model of planted bias, and a [fairness report](docs/fairness_report.md) | ✅ Works; it refuses the model trained on real data |
 | Review by an officer, letters | ⏳ Planned |
 
-In `src/glassbox/`, `domain`, `config`, `features`, `data`, `modeling`, `explain`, `policy`, `audit`, `store`, `api`, `ui`, `cli.py`, `demo.py`, `pipeline.py`, `promotion.py` and `report.py` contain code. The other packages contain only their descriptions for now.
+In `src/glassbox/`, `domain`, `config`, `features`, `data`, `modeling`, `explain`, `fairness`, `policy`, `audit`, `store`, `api`, `ui` and the files beside them contain code. The other packages contain only their descriptions for now.
 
 ### Roadmap
 
@@ -102,7 +107,7 @@ Work goes one milestone at a time, starting with a thin version of the whole sys
 | **M2** Data | Real data validated, split and documented | ✅ Built |
 | **M3** Model | Calibrated model, bundle and model card | ✅ Built |
 | **M4** Explanations | Reason codes and counterfactuals | ✅ Built |
-| **M5** Fairness | Audit, mitigation study and working gate | Planned |
+| **M5** Fairness | Audit, mitigation study and working gate | ✅ Built |
 | **M6** Oversight | Review, contest and replay | Planned |
 | **M7** Letters | English and German letters with checks | Planned |
 | **M8** Hardening | Security, containers and public demo | Planned |
@@ -206,7 +211,7 @@ Without `--source` it uses the real data, once that is prepared. The search take
 uv run glassbox model promote <run id>
 ```
 
-`make train` and this command on the real data gave the numbers in the [model card](docs/model_card.md). `glassbox model benchmark` and `glassbox model report` update them after a change.
+`make train` and this command on the real data gave the numbers in the [model card](docs/model_card.md). `glassbox model benchmark`, `glassbox model mitigate` and `glassbox model report` update them after a change. All three take the folder of a promoted bundle or of a candidate; `report` takes `runs/<run id>` for a model that the gates have refused. `make audit MODEL=<folder>` is short for `report`, which also writes the [fairness report](docs/fairness_report.md).
 
 `promote` checks 500 explanations, which takes about a minute, prints every gate, asks why the model may run and writes a bundle to `bundles/`. Git ignores both folders. The fairness gate is one of them: it measures men and women, three age groups and both together against the limits in `configs/fairness.yaml`. When a gate fails, there is no bundle, and `rejected.json` beside the candidate says why. A model trained on invented customers is always for demo use only.
 
@@ -214,6 +219,12 @@ To measure what the rules of the project cost, name the bundle. This trains thre
 
 ```bash
 uv run glassbox model benchmark bundles/<name> --source synthetic --docs .
+```
+
+To compare five ways to treat groups more equally:
+
+```bash
+uv run glassbox model mitigate bundles/<name> --source synthetic --docs .
 ```
 
 To create the database `glassbox.sqlite3`, which Git ignores too, or bring it up to date, set the audit key described in [configs/README.md](configs/README.md#environment) and run:
@@ -247,12 +258,12 @@ uv run glassbox audit anchor
 
 Keep the printed anchor somewhere else and pass it to `verify --anchor` later. Without one, the check cannot notice that the newest entries were removed, or that somebody with both the key and the database file rebuilt the whole chain.
 
-`make` on its own lists every command. `make train` trains on the real data, or with `SOURCE=synthetic` on the invented. `make audit` and `make up` are reserved for later milestones, and say so when run.
+`make` on its own lists every command. `make train` trains on the real data, or with `SOURCE=synthetic` on the invented. `make up` is reserved for a later milestone, and says so when run.
 
 ## Repository layout
 
 ```text
-src/glassbox/     One package per module, the command line in cli.py, the demo in demo.py and the offline steps in pipeline.py, promotion.py and report.py; allowed imports are set in pyproject.toml
+src/glassbox/     One package per module, the command line in cli.py, the demo in demo.py and the offline steps in pipeline.py, promotion.py, report.py and fairness_report.py; allowed imports are set in pyproject.toml
 tests/            Unit, property, security and integration tests, with a folder ready for end to end
 configs/          Data, features, model, policy, fairness and letters (from M1)
 notebooks/        Exploration of the training data, stored without outputs
@@ -315,6 +326,7 @@ The limits of this dataset shape what the project can claim:
 - [Architecture decision records](docs/adr/README.md): what was decided, and what it costs
 - [Data card](docs/data_card.md): where the data comes from, how it is prepared and what it cannot show
 - [Model card](docs/model_card.md): what the model is for, how good it is and where it should not be trusted
+- [Fairness report](docs/fairness_report.md): how the model treats groups, and why it is refused
 - [Accessibility](docs/accessibility.md): what is still missing on the pages
 - [Progress](docs/PROGRESS.md): where the work stands
 
