@@ -304,6 +304,10 @@
       "share": 0.33266666666666667
     }
   },
+  "latest_status": {
+    "median_share": 0.06164764833005032,
+    "proposed_declines_flagged": 0.10020040080160321
+  },
   "measured_on": "policy",
   "model_sha256": "3f1f9f95833c19a92de23db5a50ca9f1bde3ba9918c4e65524f5292721955efa",
   "policy": {

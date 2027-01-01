@@ -16,6 +16,8 @@ from glassbox.modeling.bundle import CreditModel
 
 MOST_REASONS = 4
 SMALLEST_SHARE = 0.05  # Of everything that raised the risk
+LATEST_STATUS = "months_late"  # The only feature that is `PAY_0` and nothing else
+MOST_FROM_ONE_INPUT = 0.5
 _DIGITS = 9  # Sums that differ by less are ties: their last digits are rounding errors.
 
 
@@ -41,10 +43,33 @@ class Contributions:
 def contributions(model: CreditModel, features: pd.DataFrame) -> Contributions:
     """Explain the raw score of one row of features, with extreme values cut as for the score."""
     if len(features) != 1:
-        raise ValueError("contributions explain one case at a time")
+        raise ValueError("this explains one case at a time")
+    [explained] = explain_all(model, features)
+    return explained
+
+
+def explain_all(model: CreditModel, features: pd.DataFrame) -> list[Contributions]:
+    """Explain many rows at once, which is faster for a report."""
     values = np.asarray(model.booster.predict(features, pred_contrib=True, validate_features=True))
-    *parts, base = (float(value) for value in values[0])
-    return Contributions(base, dict(zip(features.columns, parts, strict=True)))
+    return [
+        Contributions(base, dict(zip(features.columns, parts, strict=True)))
+        for *parts, base in values.tolist()
+    ]
+
+
+def latest_status_share(explained: Contributions) -> float:
+    """Return how much of everything that raised the risk is the latest repayment status alone.
+
+    Two more features contain the status, together with five earlier ones: the longest delay and
+    the number of months with a delay. Their part is not counted, so the true share is higher.
+    """
+    raised = {name: value for name, value in explained.by_feature.items() if value > 0}
+    return raised.get(LATEST_STATUS, 0.0) / sum(raised.values()) if raised else 0.0
+
+
+def latest_status_decides(explained: Contributions) -> bool:
+    """Say whether an officer should know that one input almost made this result alone."""
+    return latest_status_share(explained) > MOST_FROM_ONE_INPUT
 
 
 def find_reasons(

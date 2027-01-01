@@ -50,6 +50,16 @@ def test_the_text_repeats_the_numbers_of_the_tables() -> None:
     assert gain["expected_profit"]["high"] > 0
 
 
+def test_the_text_about_the_latest_status_repeats_the_metrics() -> None:
+    status = METRICS["latest_status"]
+    benchmarks = PRICES["benchmarks"]
+
+    assert f"In {status['proposed_declines_flagged']:.0%} of the proposed declines" in CARD
+    assert f"in the median case, it is {status['median_share']:.0%}" in CARD
+    lost = -benchmarks["without_latest_status"]["minus_candidate"]["roc_auc"]["value"]
+    assert lost > benchmarks["unrestricted"]["minus_candidate"]["roc_auc"]["value"]
+
+
 def test_the_card_describes_the_committed_configuration() -> None:
     features = load_feature_registry(ROOT / "configs/features.yaml").features
     policy = load_policy_assumptions(ROOT / "configs/policy.yaml")

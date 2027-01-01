@@ -531,7 +531,7 @@ Every reason has two sentences, because a contribution compares a case with the 
 
 `locales/reason_codes.yaml` also has the German sentences, which need review by a native speaker before v1. The credit limit itself has no code, because it is not a feature.
 
-**One dominant input.** If a single input drives a decline, the officer should know. Report an ablation without the latest repayment status, `PAY_0`, in the model card, and flag to the officer any case where it supplies more than half of the upward push.
+**One dominant input.** If a single input drives a decline, the officer should know. Report an ablation without the latest repayment status, `PAY_0`, in the model card, and flag to the officer any case where it supplies more than half of the upward push. The share is that of `months_late`, the one feature that is this status and nothing else.
 
 ### 8.3 Counterfactuals
 

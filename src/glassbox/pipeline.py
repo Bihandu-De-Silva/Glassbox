@@ -11,9 +11,11 @@ from datetime import UTC, datetime
 from importlib.metadata import version
 from itertools import product
 from pathlib import Path
+from statistics import mean, median
 from typing import Any
 
 import numpy as np
+import pandas as pd
 
 from glassbox.config import (
     FeatureRegistry,
@@ -26,9 +28,10 @@ from glassbox.config import (
 )
 from glassbox.data.records import git_state
 from glassbox.domain import Lane, ScoreFlag
+from glassbox.explain import explain_all, latest_status_decides, latest_status_share
 from glassbox.modeling.baselines import LOGISTIC, predict_baselines
 from glassbox.modeling.benchmark import run_benchmarks
-from glassbox.modeling.bundle import Bundle, Provenance, write_bundle
+from glassbox.modeling.bundle import Bundle, CreditModel, Provenance, write_bundle
 from glassbox.modeling.calibration import Method, compare_methods
 from glassbox.modeling.dataset import Dataset, load_dataset
 from glassbox.modeling.metrics import (
@@ -95,6 +98,7 @@ class Candidate:
     flags: Sequence[Flags]  # Of each case on the split that everything is measured on
     lanes: Mapping[Lane, LaneShare]
     sensitivity: Sequence[Mapping[str, Any]]
+    latest_status: Mapping[str, float]
 
     @property
     def metrics(self) -> dict[str, Any]:
@@ -116,6 +120,7 @@ class Candidate:
             },
             "lanes": {lane.value: asdict(share) for lane, share in self.lanes.items()},
             "sensitivity": list(self.sensitivity),
+            "latest_status": self.latest_status,
             "tuning": dict(self.result.tuned.parameters),
         }
 
@@ -160,6 +165,7 @@ def train_candidate(source: str, folder: Path, configuration: Configuration) -> 
         flags=flags,
         lanes=_lanes(scores, flags, target, policy),
         sensitivity=_sensitivity(scores, flags, target, configuration.assumptions),
+        latest_status=_latest_status(result.model, features, policy),
     )
 
 
@@ -293,6 +299,18 @@ def _sensitivity(
             }
         )
     return rows
+
+
+def _latest_status(
+    model: CreditModel, features: pd.DataFrame, policy: PolicySettings
+) -> dict[str, float]:
+    """Say how often the latest repayment status almost makes a proposed decline alone."""
+    declined = features[model.predict(features) >= policy.t_high]
+    explained = explain_all(model, declined)
+    return {
+        "median_share": median(latest_status_share(one) for one in explained),
+        "proposed_declines_flagged": mean(latest_status_decides(one) for one in explained),
+    }
 
 
 def _plain(metrics: Mapping[str, Estimate]) -> dict[str, dict[str, float]]:

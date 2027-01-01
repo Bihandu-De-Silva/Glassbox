@@ -148,7 +148,7 @@ def test_the_price_of_restraint_is_published_and_the_vault_logs_its_opening(
     ]
     with closing(sqlite3.connect(workplace / "mlflow.db")) as database:
         roles = database.execute("SELECT value FROM tags WHERE key = 'role'").fetchall()
-    assert roles.count(("benchmark",)) == 3
+    assert roles.count(("benchmark",)) == 4
 
 
 def test_a_model_with_protected_attributes_cannot_become_a_bundle(

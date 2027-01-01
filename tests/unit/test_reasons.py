@@ -16,7 +16,13 @@ from glassbox.config import (
 )
 from glassbox.config.features import ReasonGroup
 from glassbox.domain import Reason, ReasonCode
-from glassbox.explain import Contributions, contributions, find_reasons
+from glassbox.explain import (
+    Contributions,
+    contributions,
+    find_reasons,
+    latest_status_decides,
+    latest_status_share,
+)
 from glassbox.modeling.bundle import CreditModel
 
 REGISTRY = load_feature_registry(CONFIGS / "features.yaml")
@@ -122,6 +128,22 @@ def test_a_fact_is_stated_only_when_it_holds(
         row = pd.DataFrame([USUAL | {feature: value}])
         [reason] = find_reasons(explained(**sums), row, REGISTRY)
         assert reason.specific is holds
+
+
+# One dominant input
+
+
+@pytest.mark.parametrize(("share", "decides"), [(0.49, False), (0.5, False), (0.51, True)])
+def test_an_officer_learns_when_one_input_is_more_than_half(share: float, decides: bool) -> None:
+    by_feature = {"months_late": share, "limit_use": 1 - share, "paid_share": -5.0}
+    found = Contributions(0.0, by_feature)
+
+    assert latest_status_share(found) == pytest.approx(share)
+    assert latest_status_decides(found) is decides
+
+
+def test_nothing_that_raised_the_risk_means_no_dominant_input() -> None:
+    assert latest_status_share(Contributions(0.0, {"months_late": -1.0, "limit_use": 0.0})) == 0
 
 
 # The sentences

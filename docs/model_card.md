@@ -81,6 +81,27 @@ A model that sees every column, with gender and age, and follows no direction ra
 
 The directions alone cost almost nothing. One of them is known to be wrong for some people: customers who use the least of their limit default more often than the next fifth (21.8% against 15.0% of `train`).
 
+### How much one input decides
+
+The latest repayment status, `PAY_0`, says how many months behind an account is now. Trained without it, the same model reaches:
+
+<!-- table: latest_status -->
+| Metric | Without it | Minus the candidate |
+| --- | --- | --- |
+| ROC-AUC | 0.744 | -0.024 (-0.034 to -0.014) |
+| PR-AUC | 0.505 | -0.035 (-0.059 to -0.013) |
+| Brier score | 0.1430 | +0.0069 (+0.0038 to +0.0101) |
+| Log loss | 0.4525 | +0.0176 (+0.0101 to +0.0251) |
+| Calibration error | 0.0183 | +0.0026 (-0.0116 to +0.0136) |
+| Expected profit | 0.0214 | -0.0012 (-0.0043 to +0.0018) |
+| Approved below break-even | 54.4% | -8.7% (-9.9% to -7.5%) |
+| Default rate among these | 11.0% | -0.6% (-1.6% to +0.3%) |
+<!-- end: latest_status -->
+
+Differences in percent are percentage points. The model leans on this one input more than on gender, age and every other denied column together would help it.
+
+An officer should know when it made a result almost alone. In 10% of the proposed declines on `policy`, it supplies more than half of everything that raised the risk; in the median case, it is 6%. Such a case will be marked for staff, and not for the applicant. The share counts only the feature that is this status and nothing else. The longest delay and the number of months with a delay contain it too, so the true share is higher.
+
 ### Calibration
 
 "10% risk" should mean that 10% default. Four methods were fitted on `calib`:

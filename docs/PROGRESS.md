@@ -1,11 +1,12 @@
 # Progress
 
-**Milestone:** M4, Explanations, is in progress. Next: M4-04, how much the latest repayment status decides.
+**Milestone:** M4, Explanations, is in progress. Next: M4-03, the comparison with DiCE.
 
 **Done in M4**
 
 - Reasons for a result: the contributions of the model, grouped, with sentences in English and German from `locales/reason_codes.yaml`
 - A search for changes that would have led to automatic approval: a larger latest payment, fewer months behind, or both
+- The weight of the latest repayment status: the model without it, and a mark for cases in which it supplies more than half of what raised the risk
 
 **Done in M3**
 
@@ -58,6 +59,9 @@
 
 **Decisions since the last update**
 
+- **The latest repayment status matters more than any denied column.** Without `PAY_0` the model loses 0.024 ROC-AUC (0.014 to 0.034). In 10% of the proposed declines it supplies more than half of what raised the risk. These cases will carry a mark for staff only.
+- The mark counts the feature `months_late` alone. Two more features contain the latest status together with five earlier ones, so the mark appears slightly too rarely, and never without reason.
+- The model without `PAY_0` is trained by `glassbox model benchmark`, beside the others that are only measured.
 - **Most proposed declines have no alternative.** On a first sample of 100 proposed declines from `policy`, a change in the latest month would have been enough for 20. The five months before count as well, and nobody can change those any more. "None found" is therefore the usual answer, and the page must say it plainly. M4-07 measures this on more cases.
 - A larger latest payment also lowers the latest bill by the same amount, because money that is paid is no longer owed. The largest one tried is the bill before, or what is still owed if that is less.
 - Both values that an alternative may change belong to the latest month. Nothing earlier, no limit and no bill as such can change.

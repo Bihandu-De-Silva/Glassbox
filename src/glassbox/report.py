@@ -55,6 +55,7 @@ def fill_card(card: str, metrics: Mapping[str, Any], prices: Mapping[str, Any]) 
     tables = {
         "ladder": _ladder(metrics, prices),
         "restraint": _restraint(prices),
+        "latest_status": _latest_status(prices),
         "calibration": _calibration(metrics),
         "reliability": _reliability(metrics),
         "lanes": _lanes(metrics),
@@ -99,6 +100,21 @@ def _restraint(prices: Mapping[str, Any]) -> str:
         for name, label in labels.items()
     ]
     return _table(["Model without the rule", "ROC-AUC", "PR-AUC", "Expected profit"], rows)
+
+
+def _latest_status(prices: Mapping[str, Any]) -> str:
+    found = prices["benchmarks"]["without_latest_status"]
+    return _table(
+        ["Metric", "Without it", "Minus the candidate"],
+        [
+            [label, f"{found['metrics'][metric]['value']:{form}}", _difference(found, metric, form)]
+            for metric, label, form in _METRICS
+        ],
+    )
+
+
+def _difference(found: Mapping[str, Any], metric: str, form: str) -> str:
+    return _interval(found["minus_candidate"][metric], f"+{form}")
 
 
 def _calibration(metrics: Mapping[str, Any]) -> str:
