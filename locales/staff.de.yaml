@@ -167,6 +167,7 @@ audit:
     decisions: Entscheidungen
     log: Prüfprotokoll
     model: Aktives Modell
+    oversight: Menschliche Prüfung
   decisions: Entscheidungen
   reference: Antragsnummer
   reference_hint: "Leer lassen, um die neuesten Entscheidungen zu sehen. Beispiel: GBX-7K2M-9QPD"
@@ -321,3 +322,38 @@ groups:
   women under 30: Frauen unter 30
   women 30 to 44: Frauen 30 bis 44
   women 45 and over: Frauen ab 45
+
+oversight:
+  heading: Wie Menschen entscheiden
+  intro: >-
+    Wenn Menschen jeden Vorschlag bestätigen, gibt es die Prüfung nur auf dem Papier. Diese Zahlen
+    zeigen, ob wirklich jemand entscheidet. Sie sind kein Urteil über einzelne Personen.
+  definition: >-
+    Eine Abweichung ist eine Entscheidung gegen einen Vorschlag des Systems. Es schlägt nur
+    Ablehnungen vor. Ein Grenzfall hat keinen Vorschlag. Dort wird die Einschätzung vor dem Risiko
+    mit der Entscheidung verglichen.
+  small: Eine Zahl braucht mindestens 200 Fälle. Bei weniger wäre sie vor allem Zufall.
+  long_row: >-
+    {name} hat {count} Vorschläge nacheinander bestätigt. Das kann gute Gründe haben. Ein zweiter
+    Blick auf einige dieser Fälle kann zeigen, ob die Gründe tragen.
+  total: Alle Entscheidungen
+  all: Zusammen
+  by_lane: Nach Vorschlag
+  by_month: Nach Monat
+  by_group: Nach Gruppe
+  invented: >-
+    Diese Zuordnung ist erfunden und zufällig. Sie zeigt nur, wie ein solcher Vergleich aussieht.
+    Der Dienst kennt von niemandem Geschlecht oder Alter.
+  none: Es gibt noch keine Entscheidungen.
+  too_few: "zu wenige ({count})"
+  cases: Entscheidungen
+  overrides: Abweichungen
+  time: Zeit (Median)
+  seconds: "{seconds} s"
+  agreement: Entschieden wie in der ersten Einschätzung
+  own: Meine eigenen Zahlen
+  own_intro: Das sehen nur Sie. Kolleginnen und Kollegen sehen es nicht, die Revision sieht die Zahlen aller zusammen.
+  own_row: >-
+    Sie haben {count} Vorschläge nacheinander bestätigt. Das kann richtig sein. Bitte nehmen Sie sich
+    beim nächsten Fall einen Moment und fragen Sie sich, was für eine Genehmigung spräche. Sie können
+    normal weiterarbeiten.

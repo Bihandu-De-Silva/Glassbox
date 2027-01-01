@@ -12,6 +12,8 @@ import numpy.typing as npt
 import pandas as pd
 
 from glassbox.domain import (
+    MIN_DEFAULTS,
+    MIN_ROWS,
     Attribute,
     Comparison,
     Difference,
@@ -24,7 +26,6 @@ from glassbox.domain import (
 from glassbox.fairness.groups import OLDEST, names_of
 from glassbox.modeling.metrics import Floats
 
-MIN_ROWS, MIN_DEFAULTS = 200, 50  # A group with fewer is suppressed: spec section 9.2.
 RESAMPLES = 1_000
 
 

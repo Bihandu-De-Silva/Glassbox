@@ -1,6 +1,6 @@
 # Progress
 
-**Milestone:** M6, Oversight. Next: M6-08, figures about the human reviews.
+**Milestone:** M6, Oversight. Next: M6-09, the emergency stop.
 
 **Done in M6**
 
@@ -11,6 +11,7 @@
 - The pages for officers at `/staff`, in English and German: sign-in, the queue with filters, and a case in the order facts, own view, what the model says, decision. Nothing is preselected, and approving takes as many steps as declining. A case that a colleague has decided shows who, when and why. What an applicant wrote is shown as plain text
 - Replay: `POST /v1/audit/decisions/{id}/replay` and `glassbox replay <id>` compute a decision again with the model and the policy of then, and compare the stored inputs with the audit log. A test replays 100 decisions about invented customers, and all match. The timeline of a decision and the check of the audit log are endpoints for auditors
 - The pages for auditors: find a decision, read what happened in order, compute it again, check the audit log, and see the active model with its performance, its fairness for each group and its limits. Nothing can be edited. Every chart has a sentence and a table, small groups are named as too small, and the page says that fairness was measured offline
+- Figures about the human reviews: how often a proposal is overruled, how long a case takes, and how often the decision equals the first view. Auditors see them for all officers together, officers only their own. After 50 confirmations in a row, both are told, without blaming anybody, and the audit log records it
 
 **Done in M5**
 

@@ -166,6 +166,7 @@ audit:
     decisions: Decisions
     log: Audit log
     model: Active model
+    oversight: Human review
   decisions: Decisions
   reference: Reference
   reference_hint: "Leave it empty to see the latest decisions. Example: GBX-7K2M-9QPD"
@@ -318,3 +319,36 @@ groups:
   women under 30: women under 30
   women 30 to 44: women 30 to 44
   women 45 and over: women 45 and over
+
+oversight:
+  heading: How people decide
+  intro: >-
+    If people confirm every proposal, the review exists only on paper. These figures show whether
+    they really decide. They are no judgement of anybody.
+  definition: >-
+    An override is a decision against a proposal of the system, which only ever proposes declines.
+    A borderline case has no proposal. There, the view before the score is compared with the decision.
+  small: A figure needs at least 200 cases. With fewer, it would mostly be chance.
+  long_row: >-
+    {name} has confirmed {count} proposals in a row. That can have good reasons. A second look at
+    some of these cases can show whether the reasons hold.
+  total: All decisions
+  all: Together
+  by_lane: By proposal
+  by_month: By month
+  by_group: By group
+  invented: >-
+    These labels are invented and were given by chance, to show how such a comparison looks. The
+    service does not know the gender or age of anybody.
+  none: There are no decisions yet.
+  too_few: "too few ({count})"
+  cases: Decisions
+  overrides: Overrides
+  time: Time (median)
+  seconds: "{seconds} s"
+  agreement: Decided as in the first view
+  own: My own figures
+  own_intro: Only you see this. Colleagues do not, and auditors see figures of all officers together.
+  own_row: >-
+    You have confirmed {count} proposals in a row. That can be right. Please take a moment with the
+    next case and ask yourself what would speak for an approval. You can go on working.

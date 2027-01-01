@@ -22,6 +22,7 @@ from glassbox.api.cases import (
     view_needed,
 )
 from glassbox.api.explanations import StaffExplanation, explain_to_staff
+from glassbox.api.oversight import warn_if_needed
 from glassbox.api.permissions import CurrentStaff
 from glassbox.api.problems import FieldProblem, Problem, ProblemError, invalid_request
 from glassbox.api.service import CurrentService, Service
@@ -285,6 +286,7 @@ def decide_review(
                 _close_contest(session, action)
             take_step(session, service.audit_key, decision, step, by=officer.name, now=now)
             _record(session, service.audit_key, action)
+            warn_if_needed(session, service.audit_key, officer.name, now)
     except CaseMovedError:
         decision, actions = _find(service, decision_id, officer.name)
         _require_waiting(decision, actions)

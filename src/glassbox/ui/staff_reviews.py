@@ -10,6 +10,7 @@ import streamlit as st
 
 from glassbox.ui import staff_client
 from glassbox.ui.staff_client import Case, Failed, Result, WaitingCase
+from glassbox.ui.staff_oversight import show_own_figures
 from glassbox.ui.staff_parts import show_details, show_facts
 from glassbox.ui.staff_state import Desk
 
@@ -53,6 +54,7 @@ def show_reviews(desk: Desk) -> None:
 def _show_queue(desk: Desk) -> None:
     text = desk.text
     st.header(text["queue.heading"])
+    show_own_figures(desk)
     chosen = {}
     for column, (name, values) in zip(st.columns(len(FILTERS)), FILTERS.items(), strict=True):
         value = column.selectbox(

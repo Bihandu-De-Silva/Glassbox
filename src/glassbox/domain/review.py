@@ -7,6 +7,7 @@ from uuid import UUID
 from pydantic import AwareDatetime, Field, StringConstraints, model_validator
 
 from glassbox.domain.base import DomainModel
+from glassbox.domain.decision import Lane
 from glassbox.domain.staff import Username
 
 
@@ -95,3 +96,26 @@ class Contest(DomainModel):
         if self.second_officer == self.first_officer:
             raise ValueError("the first officer cannot decide the contest")
         return self
+
+
+class ReviewedCase(DomainModel):
+    """A decision of a person, with what is needed to judge how people decide."""
+
+    decision_id: UUID
+    lane: Lane
+    officer: str
+    verdict: Verdict
+    preliminary: Verdict | None
+    seconds: float
+    decided_at: AwareDatetime
+
+
+class ReviewFigures(DomainModel):
+    """How people decided. A figure is missing when it would rest on too few cases."""
+
+    cases: int
+    proposals: int = Field(description="Cases in which the system had proposed a decline")
+    override_rate: float | None = Field(description="Share of the proposals that were overruled")
+    median_seconds: float | None = Field(description="From opening the case to the decision")
+    first_views: int = Field(description="Cases with a view that was given before the score")
+    agreement: float | None = Field(description="Share in which that view was also the decision")

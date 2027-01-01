@@ -7,9 +7,17 @@ import pandas as pd
 import pytest
 from fairlearn.metrics import MetricFrame, selection_rate
 
-from glassbox.domain import Attribute, Comparison, GroupMeasurement, GroupMetric, Lane
+from glassbox.domain import (
+    MIN_DEFAULTS,
+    MIN_ROWS,
+    Attribute,
+    Comparison,
+    GroupMeasurement,
+    GroupMetric,
+    Lane,
+)
 from glassbox.fairness.groups import name_groups, names_of
-from glassbox.fairness.metrics import MIN_DEFAULTS, MIN_ROWS, Origin, Predictions, measure_groups
+from glassbox.fairness.metrics import Origin, Predictions, measure_groups
 
 ORIGIN = Origin(model_sha256="0" * 64, source="synthetic", measured_on="policy")
 

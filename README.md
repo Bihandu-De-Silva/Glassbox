@@ -98,6 +98,7 @@ When something fails, it fails **towards a person, never towards an automatic ou
 | Pages for officers: queue, case, decision, in English and German | ✅ Works; German is a draft |
 | Replaying a decision with the model of then, through the API or `glassbox replay` | ✅ Works |
 | Pages for auditors: timeline, replay, audit log, active model | ✅ Works; German is a draft |
+| Figures that show whether people really decide, and a note after 50 confirmations in a row | ✅ Works |
 | Letters | ⏳ Planned |
 
 In `src/glassbox/`, `domain`, `config`, `features`, `data`, `modeling`, `explain`, `fairness`, `policy`, `audit`, `store`, `api`, `ui` and the files beside them contain code. The other packages contain only their descriptions for now.

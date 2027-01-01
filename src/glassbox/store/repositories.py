@@ -7,11 +7,12 @@ caller, because an application, its decision and the audit event are saved toget
 from datetime import datetime
 from uuid import UUID
 
-from sqlalchemy import select, update
-from sqlalchemy.orm import Session
+from sqlalchemy import and_, select, update
+from sqlalchemy.orm import Session, aliased
 
 from glassbox.domain import (
     AccountHistory,
+    ActionKind,
     Application,
     CaseState,
     Contest,
@@ -19,6 +20,7 @@ from glassbox.domain import (
     Decision,
     Explanation,
     ReviewAction,
+    ReviewedCase,
     Score,
     ScoreFlag,
     StaffAccount,
@@ -264,3 +266,37 @@ def list_decisions(session: Session, *, reference: str | None, limit: int) -> li
     if reference is not None:
         statement = statement.where(DecisionRow.reference == reference)
     return [_decision(row) for row in session.scalars(statement.limit(limit))]
+
+
+def list_reviewed(session: Session, *, officer: str | None = None) -> list[ReviewedCase]:
+    """Return what people have decided, the oldest first, of one officer or of all."""
+    view = aliased(ReviewActionRow)
+    statement = (
+        select(ReviewActionRow, DecisionRow.lane, view.verdict)
+        .join(DecisionRow, DecisionRow.id == ReviewActionRow.decision_id)
+        .outerjoin(
+            view,
+            and_(
+                view.decision_id == ReviewActionRow.decision_id,
+                view.stage == ReviewActionRow.stage,
+                view.officer == ReviewActionRow.officer,
+                view.kind == ActionKind.PRELIMINARY,
+            ),
+        )
+        .where(ReviewActionRow.kind == ActionKind.DECISION)
+        .order_by(ReviewActionRow.id)
+    )
+    if officer is not None:
+        statement = statement.where(ReviewActionRow.officer == officer)
+    return [
+        ReviewedCase(
+            decision_id=action.decision_id,
+            lane=lane,
+            officer=action.officer,
+            verdict=action.verdict,
+            preliminary=preliminary,
+            seconds=action.seconds,
+            decided_at=action.created_at,
+        )
+        for action, lane, preliminary in session.execute(statement)
+    ]

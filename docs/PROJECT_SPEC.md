@@ -491,6 +491,11 @@ Until an officer has given a view on a borderline case, no answer that this offi
 
 A human click is not enough by itself. If officers confirm everything, oversight is only nominal, so the system tracks the override rate, time per case and agreement with the preliminary view, and shows a warning when an officer confirms 50 cases in a row.
 
+- An **override** is a decision against the proposal of the system. Only the lane "decline proposed" contains a proposal. A borderline case is neither an override nor a confirmation, and does not end a row. There, the first view and the final decision are compared. `policy/oversight.py` is the only place that defines this.
+- Auditors see the figures of all officers together: in total, by lane and by month. Officers see their own and nobody else's. Fewer than 200 cases give no figure, as in 9.2. The service does not know who defaults later, so the second half of that rule does not apply here.
+- The warning goes to the officer and to the auditors, blocks nothing, and is recorded once for each row. It says that there can be good reasons.
+- In the demo, a table by group shows invented labels, given by chance, and says so. Outside the demo there is none, because the service knows neither gender nor age.
+
 ### 7.3 Case states
 
 ```mermaid
@@ -752,6 +757,8 @@ At least 60 cases, half in each language: 30 normal, 15 edge cases (one reason, 
 | `GET /v1/audit/decisions/{id}` | auditor | Inputs, versions, score, reasons, human actions and log entries in order |
 | `POST /v1/audit/decisions/{id}/replay` | auditor | Recompute and compare |
 | `GET /v1/audit/verify` | auditor | Check the hash chain |
+| `GET /v1/oversight` | auditor | Override rate, time and agreement, in total, by lane and by month |
+| `GET /v1/oversight/mine` | officer | The same about the officer who asks |
 | `GET /v1/model` | auditor | The active model: version, performance, lanes, fairness by group, all from its bundle |
 | `GET /healthz`, `GET /readyz` | public | Alive; bundle and database ready |
 

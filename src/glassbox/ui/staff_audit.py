@@ -10,6 +10,7 @@ import streamlit as st
 from glassbox.ui import staff_client
 from glassbox.ui.staff_client import Action, DecisionLine, Event, Failed, Record, Replay
 from glassbox.ui.staff_model import show_model
+from glassbox.ui.staff_oversight import show_oversight
 from glassbox.ui.staff_parts import show_details, show_facts
 from glassbox.ui.staff_state import Desk
 from glassbox.ui.text import NOTHING, format_number, format_percent
@@ -22,6 +23,7 @@ def show_audit(desk: Desk) -> None:
         "decisions": _show_decisions,
         "log": _show_log,
         "model": show_model,
+        "oversight": show_oversight,
     }
     chosen = st.segmented_control(
         desk.text["audit.sections"],

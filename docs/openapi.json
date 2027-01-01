@@ -1332,6 +1332,109 @@
         ]
       }
     },
+    "/v1/oversight": {
+      "get": {
+        "summary": "See how people decide",
+        "description": "Return override rate, time and agreement, without a ranking of officers.",
+        "operationId": "show_oversight_v1_oversight_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Oversight"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The token is missing, wrong or expired",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The account may not do this",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The database is unavailable",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/oversight/mine": {
+      "get": {
+        "summary": "See how you decide",
+        "description": "Return the figures of the officer who asks, and of nobody else.",
+        "operationId": "show_own_oversight_v1_oversight_mine_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OwnOversight"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The token is missing, wrong or expired",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The account may not do this",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The database is unavailable",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
     "/v1/users": {
       "get": {
         "summary": "See all staff accounts",
@@ -2822,6 +2925,23 @@
         "title": "Group",
         "description": "One group. Without metrics, it is too small to say anything reliable about it."
       },
+      "GroupFigures": {
+        "properties": {
+          "group": {
+            "type": "string",
+            "title": "Group"
+          },
+          "figures": {
+            "$ref": "#/components/schemas/ReviewFigures"
+          }
+        },
+        "type": "object",
+        "required": [
+          "group",
+          "figures"
+        ],
+        "title": "GroupFigures"
+      },
       "GroupMeasurement": {
         "properties": {
           "model_sha256": {
@@ -2925,6 +3045,22 @@
         ],
         "title": "Lane",
         "description": "What the policy recommends. No lane declines: the system may only propose it."
+      },
+      "LaneFigures": {
+        "properties": {
+          "lane": {
+            "$ref": "#/components/schemas/Lane"
+          },
+          "figures": {
+            "$ref": "#/components/schemas/ReviewFigures"
+          }
+        },
+        "type": "object",
+        "required": [
+          "lane",
+          "figures"
+        ],
+        "title": "LaneFigures"
       },
       "LaneShare": {
         "properties": {
@@ -3126,6 +3262,27 @@
         "title": "Month",
         "description": "One month of a card account."
       },
+      "MonthFigures": {
+        "properties": {
+          "month": {
+            "type": "string",
+            "title": "Month",
+            "description": "In UTC",
+            "examples": [
+              "2027-01"
+            ]
+          },
+          "figures": {
+            "$ref": "#/components/schemas/ReviewFigures"
+          }
+        },
+        "type": "object",
+        "required": [
+          "month",
+          "figures"
+        ],
+        "title": "MonthFigures"
+      },
       "NewPassword": {
         "properties": {
           "password": {
@@ -3192,6 +3349,87 @@
         ],
         "title": "Outcome",
         "description": "What became of the search for alternatives."
+      },
+      "Oversight": {
+        "properties": {
+          "total": {
+            "$ref": "#/components/schemas/ReviewFigures"
+          },
+          "by_lane": {
+            "items": {
+              "$ref": "#/components/schemas/LaneFigures"
+            },
+            "type": "array",
+            "title": "By Lane"
+          },
+          "by_month": {
+            "items": {
+              "$ref": "#/components/schemas/MonthFigures"
+            },
+            "type": "array",
+            "title": "By Month"
+          },
+          "by_group": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/GroupFigures"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "By Group",
+            "description": "In the demo only, with invented labels. The service knows no real ones"
+          },
+          "long_rows": {
+            "items": {
+              "$ref": "#/components/schemas/Row"
+            },
+            "type": "array",
+            "title": "Long Rows"
+          },
+          "warn_after": {
+            "type": "integer",
+            "title": "Warn After"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "total",
+          "by_lane",
+          "by_month",
+          "by_group",
+          "long_rows",
+          "warn_after"
+        ],
+        "title": "Oversight"
+      },
+      "OwnOversight": {
+        "properties": {
+          "figures": {
+            "$ref": "#/components/schemas/ReviewFigures"
+          },
+          "confirmed_in_a_row": {
+            "type": "integer",
+            "title": "Confirmed In A Row"
+          },
+          "warn_after": {
+            "type": "integer",
+            "title": "Warn After"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "figures",
+          "confirmed_in_a_row",
+          "warn_after"
+        ],
+        "title": "OwnOversight"
       },
       "PaymentIncrease": {
         "properties": {
@@ -3493,6 +3731,72 @@
         ],
         "title": "ReviewDecision"
       },
+      "ReviewFigures": {
+        "properties": {
+          "cases": {
+            "type": "integer",
+            "title": "Cases"
+          },
+          "proposals": {
+            "type": "integer",
+            "title": "Proposals",
+            "description": "Cases in which the system had proposed a decline"
+          },
+          "override_rate": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Override Rate",
+            "description": "Share of the proposals that were overruled"
+          },
+          "median_seconds": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Median Seconds",
+            "description": "From opening the case to the decision"
+          },
+          "first_views": {
+            "type": "integer",
+            "title": "First Views",
+            "description": "Cases with a view that was given before the score"
+          },
+          "agreement": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Agreement",
+            "description": "Share in which that view was also the decision"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "cases",
+          "proposals",
+          "override_rate",
+          "median_seconds",
+          "first_views",
+          "agreement"
+        ],
+        "title": "ReviewFigures",
+        "description": "How people decided. A figure is missing when it would rest on too few cases."
+      },
       "ReviewResult": {
         "properties": {
           "stage": {
@@ -3541,6 +3845,25 @@
         ],
         "title": "Role",
         "description": "Who holds a token. `glassbox.api.permissions` says what each may do."
+      },
+      "Row": {
+        "properties": {
+          "officer": {
+            "type": "string",
+            "title": "Officer"
+          },
+          "confirmed": {
+            "type": "integer",
+            "title": "Confirmed"
+          }
+        },
+        "type": "object",
+        "required": [
+          "officer",
+          "confirmed"
+        ],
+        "title": "Row",
+        "description": "An officer who has confirmed many proposals in a row. That can have good reasons."
       },
       "SampleAccount": {
         "properties": {

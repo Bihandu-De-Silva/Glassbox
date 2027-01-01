@@ -220,6 +220,51 @@ class Model(BaseModel):
     fairness: Fairness
 
 
+class Figures(BaseModel):
+    """How people decided. A figure is missing when too few cases are behind it."""
+
+    cases: int
+    proposals: int
+    override_rate: float | None
+    median_seconds: float | None
+    first_views: int
+    agreement: float | None
+
+
+class LaneFigures(BaseModel):
+    lane: str
+    figures: Figures
+
+
+class MonthFigures(BaseModel):
+    month: str
+    figures: Figures
+
+
+class GroupFigures(BaseModel):
+    group: str
+    figures: Figures
+
+
+class LongRow(BaseModel):
+    officer: str
+    confirmed: int
+
+
+class Oversight(BaseModel):
+    total: Figures
+    by_lane: list[LaneFigures]
+    by_month: list[MonthFigures]
+    by_group: list[GroupFigures] | None
+    long_rows: list[LongRow]
+
+
+class OwnOversight(BaseModel):
+    figures: Figures
+    confirmed_in_a_row: int
+    warn_after: int
+
+
 @dataclass(frozen=True)
 class Failed:
     """No useful answer. `code` is the one of the service, or `unavailable`."""
@@ -290,6 +335,14 @@ def check_log(http: httpx2.Client, session: Session) -> ChainCheck | Failed:
 
 def fetch_model(http: httpx2.Client, session: Session) -> Model | Failed:
     return _call(http, "GET", "/v1/model", Model, session)
+
+
+def fetch_oversight(http: httpx2.Client, session: Session) -> Oversight | Failed:
+    return _call(http, "GET", "/v1/oversight", Oversight, session)
+
+
+def fetch_own_oversight(http: httpx2.Client, session: Session) -> OwnOversight | Failed:
+    return _call(http, "GET", "/v1/oversight/mine", OwnOversight, session)
 
 
 def _call[T](

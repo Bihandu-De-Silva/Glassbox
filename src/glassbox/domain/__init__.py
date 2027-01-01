@@ -18,6 +18,8 @@ from glassbox.domain.explanation import (
     ReasonCode,
 )
 from glassbox.domain.fairness import (
+    MIN_DEFAULTS,
+    MIN_ROWS,
     Attribute,
     Check,
     Comparison,
@@ -37,6 +39,8 @@ from glassbox.domain.review import (
     ContestState,
     Rationale,
     ReviewAction,
+    ReviewedCase,
+    ReviewFigures,
     Stage,
     Statement,
     Verdict,
@@ -44,6 +48,8 @@ from glassbox.domain.review import (
 from glassbox.domain.staff import STAFF_ROLES, Role, StaffAccount, Username
 
 __all__ = [
+    "MIN_DEFAULTS",
+    "MIN_ROWS",
     "STAFF_ROLES",
     "AccountHistory",
     "ActionKind",
@@ -77,6 +83,8 @@ __all__ = [
     "Reason",
     "ReasonCode",
     "ReviewAction",
+    "ReviewFigures",
+    "ReviewedCase",
     "Role",
     "Score",
     "ScoreFlag",

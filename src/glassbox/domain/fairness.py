@@ -7,6 +7,9 @@ from pydantic import Field, model_validator
 
 from glassbox.domain.base import DomainModel
 
+# A group with fewer is suppressed: spec section 9.2.
+MIN_ROWS, MIN_DEFAULTS = 200, 50
+
 
 class Attribute(StrEnum):
     """What the groups are made from."""
