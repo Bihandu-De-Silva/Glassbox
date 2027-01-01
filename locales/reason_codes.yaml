@@ -1,0 +1,28 @@
+# The sentences that an applicant can be given as a reason: spec section 8.2. A person writes them,
+# and no program changes them.
+#
+# `specific` states a fact about the account and is shown only when that fact holds. `general` says
+# what was looked at, and is true for every account that the reason was found for.
+drafts: [de] # Languages that a native speaker has not reviewed yet
+reasons:
+  REPAYMENT_HISTORY:
+    en:
+      specific: In at least one of the last six months, a payment was late.
+      general: The record of payments in the last six months.
+    de:
+      specific: In mindestens einem der letzten sechs Monate kam eine Zahlung verspätet.
+      general: Der Verlauf der Zahlungen in den letzten sechs Monaten.
+  CREDIT_USE:
+    en:
+      specific: A large part of the credit limit is already in use.
+      general: How much of the credit limit was used in the last six months, and how that changed.
+    de:
+      specific: Ein großer Teil des Kreditrahmens ist bereits ausgeschöpft.
+      general: Wie viel vom Kreditrahmen in den letzten sechs Monaten genutzt wurde und wie sich das verändert hat.
+  PAYMENT_AMOUNT:
+    en:
+      specific: The latest payments were small compared with the amounts billed.
+      general: The size of the payments in the last six months.
+    de:
+      specific: Die letzten Zahlungen waren im Verhältnis zu den Rechnungsbeträgen niedrig.
+      general: Die Höhe der Zahlungen in den letzten sechs Monaten.

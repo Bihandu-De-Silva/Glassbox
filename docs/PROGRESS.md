@@ -1,6 +1,10 @@
 # Progress
 
-**Milestone:** M3, Model, is built. Next: M4, Explanations.
+**Milestone:** M4, Explanations, is in progress. Next: M4-02, what would have changed the result.
+
+**Done in M4**
+
+- Reasons for a result: the contributions of the model, grouped, with sentences in English and German from `locales/reason_codes.yaml`
 
 **Done in M3**
 
@@ -53,6 +57,10 @@
 
 **Decisions since the last update**
 
+- **A reason states a fact only when the fact is true.** The specification had one sentence per reason, such as "A large part of the credit limit is already in use". On the `policy` split, 205 of the 461 proposed declines with this reason use less than 30% of their limit, many of them nothing at all: the model compares each case with the average customer. Each reason now has a specific sentence and a general one, and the code checks which is true.
+- "Large part" means at least half of the limit, and "small compared with the amounts billed" means less than half of the last two bills. Both are choices of this project. The owner should confirm them.
+- There are three groups of features, so there can never be more than three reasons at present. The limit of four stays for later groups.
+- The service calls LightGBM's contribution prediction from now on, which the open advisory CVE-2026-92786 is about. It needs a crafted model file. The loader refuses every file whose hash does not match, and the service accepts promoted bundles only.
 - The model card shows results on `policy`. The `test` split stays closed until the release candidate, and the card says so.
 - `docs/model_metrics.json`, `docs/price_of_restraint.json` and `docs/reliability.svg` are committed. They hold aggregates only, as the licence of the data allows. After a change that affects the model, run `train`, `promote`, `benchmark` and `report` again. The report refuses numbers of two different models.
 - **The calibration gate allows for chance.** It passes at an error of at most 0.01, or when a perfectly calibrated model would show the same error in 5% of samples as large. With 3,000 rows that is 0.024. The owner decided this on 30 December 2026. In a small sample the gate therefore stops only gross errors.

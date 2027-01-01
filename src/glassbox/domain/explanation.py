@@ -17,6 +17,13 @@ class ReasonCode(StrEnum):
     PAYMENT_AMOUNT = "PAYMENT_AMOUNT"
 
 
+class Reason(DomainModel):
+    """One reason. `specific` says that the sentence stating a fact holds for this account."""
+
+    code: ReasonCode
+    specific: bool
+
+
 class _Change(DomainModel):
     model_config = ConfigDict(
         validate_by_name=True, validate_by_alias=True, serialize_by_alias=True

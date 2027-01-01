@@ -521,13 +521,15 @@ Transitions live in one table in `policy/states.py`; anything else raises an err
 3. For a decline, keep groups that pushed risk **up**, largest first, at most four, dropping any below 5% of the total upward push.
 4. Map each group to a catalogue entry with EN and DE text, written by a person. **The LLM never writes reason codes.**
 
-| Code | English | German |
+| Code | English, when the fact holds | English, otherwise |
 |---|---|---|
-| `REPAYMENT_HISTORY` | Some recent payments on the account were late. | Einige der letzten Zahlungen auf dem Konto kamen verspätet. |
-| `CREDIT_USE` | A large part of the credit limit is already in use. | Ein großer Teil des Kreditrahmens ist bereits ausgeschöpft. |
-| `PAYMENT_AMOUNT` | Recent payments were small compared with the amounts billed. | Die letzten Zahlungen waren im Verhältnis zu den Rechnungsbeträgen niedrig. |
+| `REPAYMENT_HISTORY` | In at least one of the last six months, a payment was late. | The record of payments in the last six months. |
+| `CREDIT_USE` | A large part of the credit limit is already in use. | How much of the credit limit was used in the last six months, and how that changed. |
+| `PAYMENT_AMOUNT` | The latest payments were small compared with the amounts billed. | The size of the payments in the last six months. |
 
-These follow from the allowed columns and are drafts until M4. The credit limit itself has no code, because it is not a feature. The German entries need review by a native speaker before v1.
+Every reason has two sentences, because a contribution compares a case with the average customer. Somebody who never used the card can get `CREDIT_USE`, and must not read that much of the limit is in use. The code checks the fact: at least one month with a delay, at least half of the limit in use, or less than half of the last two bills paid.
+
+`locales/reason_codes.yaml` also has the German sentences, which need review by a native speaker before v1. The credit limit itself has no code, because it is not a feature.
 
 **One dominant input.** If a single input drives a decline, the officer should know. Report an ablation without the latest repayment status, `PAY_0`, in the model card, and flag to the officer any case where it supplies more than half of the upward push.
 

@@ -6,6 +6,7 @@ from glassbox.config.features import Feature, FeatureRegistry, load_feature_regi
 from glassbox.config.files import ConfigError, parse_yaml
 from glassbox.config.model import GateLimits, ModelSettings, load_model_settings
 from glassbox.config.policy import PolicyAssumptions, PolicySettings, load_policy_assumptions
+from glassbox.config.reasons import Language, ReasonTexts, load_reason_texts
 from glassbox.config.service import Environment, ServiceSettings, load_service_settings
 
 __all__ = [
@@ -16,9 +17,11 @@ __all__ = [
     "Feature",
     "FeatureRegistry",
     "GateLimits",
+    "Language",
     "ModelSettings",
     "PolicyAssumptions",
     "PolicySettings",
+    "ReasonTexts",
     "SampleAccounts",
     "ServiceSettings",
     "SplitSettings",
@@ -26,6 +29,7 @@ __all__ = [
     "load_feature_registry",
     "load_model_settings",
     "load_policy_assumptions",
+    "load_reason_texts",
     "load_sample_accounts",
     "load_service_settings",
     "parse_yaml",

@@ -1,4 +1,4 @@
-"""Pure types: `Application`, `AccountHistory`, `Score`, `Lane`, `Decision`, `ReasonCode`,
+"""Pure types: `Application`, `AccountHistory`, `Score`, `Lane`, `Decision`, `Reason`,
 `Counterfactual`, `AuditEvent`.
 
 Imports the standard library and pydantic only.
@@ -7,7 +7,13 @@ Imports the standard library and pydantic only.
 from glassbox.domain.application import AccountHistory, Application, Month
 from glassbox.domain.audit import AuditEvent
 from glassbox.domain.decision import CaseState, Decision, Lane, Score, ScoreFlag
-from glassbox.domain.explanation import Counterfactual, DelayReduction, PaymentIncrease, ReasonCode
+from glassbox.domain.explanation import (
+    Counterfactual,
+    DelayReduction,
+    PaymentIncrease,
+    Reason,
+    ReasonCode,
+)
 
 __all__ = [
     "AccountHistory",
@@ -20,6 +26,7 @@ __all__ = [
     "Lane",
     "Month",
     "PaymentIncrease",
+    "Reason",
     "ReasonCode",
     "Score",
     "ScoreFlag",
