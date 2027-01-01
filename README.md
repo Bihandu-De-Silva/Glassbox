@@ -30,7 +30,7 @@ These are the design commitments. Each links to the reasoning behind it.
 - **No automated declines.** The system may approve by itself, but it may only *propose* a decline. A person decides, and the database enforces that as well as the code. ([ADR-005](docs/adr/005-no-automated-declines.md))
 - **The price of restraint.** Gender, age, marital status and education are not model inputs. A model that uses every column and follows no rules gains 0.011 ROC-AUC (0.002 to 0.020). ([ADR-004](docs/adr/004-deny-by-default-feature-registry.md))
 - **Counterfactuals that respect policy.** Suggestions aim at the real approval threshold, change only what an applicant can change, and are re-scored before anyone sees them. ([ADR-013](docs/adr/013-grid-search-for-counterfactuals.md))
-- **A fairness gate that is itself tested.** CI will train a model with planted bias, and the gate must reject it. ([ADR-007](docs/adr/007-equal-opportunity-as-primary-metric.md))
+- **A fairness gate that is itself tested.** CI trains a model with planted bias, and the gate must reject it. ([ADR-007](docs/adr/007-equal-opportunity-as-primary-metric.md))
 - **Letters that cannot invent facts.** A language model may phrase one checked paragraph. Numbers, legal text and reasons come from code or from a person. ([ADR-009](docs/adr/009-llm-writes-one-checked-paragraph.md))
 
 ## How it will work
@@ -306,7 +306,7 @@ The limits of this dataset shape what the project can claim:
 - This is a portfolio project, not a lending product. It involves no real applicants or real lending decisions.
 - "Designed around the AI Act" is not a claim of legal compliance. The high-risk duties for creditworthiness assessment apply from 2 December 2027. The [regulatory mapping](docs/PROJECT_SPEC.md#14-regulatory-mapping) is an engineering exercise, not legal advice.
 - Removing gender and age from the inputs does not remove bias, because other features can carry the same signal. That is why the fairness audit is required.
-- CI will not audit the model trained on real data, because it does not download that data. It will prove that the gate works on synthetic data, and check the fairness report produced on the maintainer's machine.
+- CI does not audit the model trained on real data, because it does not download that data. It proves on invented customers that the gate lets a fair model pass and stops a biased one. It also checks that [docs/fairness.json](docs/fairness.json) belongs to the published model, was not edited and draws the right conclusions from its numbers. That the numbers were measured honestly, on the maintainer's machine, is something it has to trust.
 - Sign-in will be built for the demo. A real deployment would use the organisation's single sign-on.
 
 ## Documentation

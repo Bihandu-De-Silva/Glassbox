@@ -424,18 +424,23 @@ def compare_dice(
 
 @model.command()
 def report(
-    bundle: Annotated[Path, typer.Argument(file_okay=False, help="Folder of the bundle.")],
+    bundle: Annotated[
+        Path,
+        typer.Argument(
+            file_okay=False, help="A promoted bundle, or the run of a refused model: runs/<run id>."
+        ),
+    ],
     docs: Annotated[
         Path, typer.Option(file_okay=False, help="Folder that receives the published results.")
     ] = Path("docs"),
 ) -> None:
-    """Write the published results from the metrics of a bundle."""
+    """Write the published results of a model that `glassbox model promote` has judged."""
     from glassbox.report import write_report
 
     try:
         files = write_report(bundle, docs)
     except (OSError, ValueError, KeyError) as error:
-        typer.echo(f"{bundle}: no complete metrics ({error})", err=True)
+        typer.echo(f"{bundle}: no complete results ({error})", err=True)
         raise typer.Exit(1) from None
     for file in files:
         typer.echo(f"Wrote {file}")

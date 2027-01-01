@@ -128,6 +128,7 @@
     "wrong_sum": 0,
     "wrong_text": 0
   },
+  "fairness_sha256": "d61fc216898b0f800ffa619c62ddbc687796ac5c20fe21e6058726eb58b16336",
   "flags": {
     "data_quality": 0.0,
     "out_of_distribution": 0.008333333333333333

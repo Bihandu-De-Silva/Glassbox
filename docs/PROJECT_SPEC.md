@@ -645,9 +645,11 @@ The regression limit compares the new model with the active one on the same rows
 CI does not download the real data, so the check has two honest parts:
 
 1. **Does the gate work?** CI trains on synthetic data twice. The fair version must pass and the planted-bias version must fail.
-2. **Did the real model pass?** `glassbox model promote` writes the aggregate `fairness.json`. CI checks it against the limits and verifies the hashes.
+2. **Is the published report in order?** `glassbox model promote` measures the groups, and `glassbox model report` copies the aggregates to `docs/fairness.json`, because Git ignores `bundles/`. CI checks that the report belongs to the published model, that its content has the published hash, that every verdict follows from the numbers and the committed limits, and that a model beyond a limit is not called promoted.
 
-Part 2 trusts that the report was produced honestly on the owner's machine. State this in the README rather than implying that CI audits the real model.
+A refused model is published as refused, and the job stays green, because the gate did its work. It goes red when the gate is switched off, when a promoted model exceeds a limit, and when the report was edited.
+
+Part 2 trusts that the report was produced honestly on the owner's machine. Somebody who changes the numbers and both hashes together is not noticed. State this in the README rather than implying that CI audits the real model.
 
 ---
 

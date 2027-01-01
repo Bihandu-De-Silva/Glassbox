@@ -1,0 +1,783 @@
+{
+  "promoted": false,
+  "report": {
+    "active_model": null,
+    "checks": [
+      {
+        "attribute": "gender",
+        "check": "equal_opportunity",
+        "groups": [
+          "men",
+          "women"
+        ],
+        "limit": 0.05,
+        "result": "warning",
+        "value": {
+          "high": 0.06169078780107104,
+          "low": -0.014387334185794687,
+          "value": 0.02291972894768468
+        }
+      },
+      {
+        "attribute": "gender",
+        "check": "calibration",
+        "groups": [
+          "men"
+        ],
+        "limit": 0.02,
+        "result": "warning",
+        "value": {
+          "high": 0.025531510838583762,
+          "low": -0.017040434928691856,
+          "value": 0.004076875078771895
+        }
+      },
+      {
+        "attribute": "gender",
+        "check": "calibration",
+        "groups": [
+          "women"
+        ],
+        "limit": 0.02,
+        "result": "warning",
+        "value": {
+          "high": 0.02064161995806673,
+          "low": -0.013881825231576002,
+          "value": 0.0033855333202886017
+        }
+      },
+      {
+        "attribute": "gender",
+        "check": "approval_ratio",
+        "groups": [
+          "men",
+          "women"
+        ],
+        "limit": 0.8,
+        "result": "passed",
+        "value": {
+          "high": 0.9822874595838303,
+          "low": 0.875296597444555,
+          "value": 0.9309492596333627
+        }
+      },
+      {
+        "attribute": "age",
+        "check": "equal_opportunity",
+        "groups": [
+          "under 30",
+          "30 to 44"
+        ],
+        "limit": 0.05,
+        "result": "warning",
+        "value": {
+          "high": 0.08683298403491509,
+          "low": 0.002466011577685437,
+          "value": 0.04724358248512006
+        }
+      },
+      {
+        "attribute": "age",
+        "check": "calibration",
+        "groups": [
+          "under 30"
+        ],
+        "limit": 0.02,
+        "result": "warning",
+        "value": {
+          "high": 0.037305167717767096,
+          "low": -0.00948731036317052,
+          "value": 0.013012497242659616
+        }
+      },
+      {
+        "attribute": "age",
+        "check": "calibration",
+        "groups": [
+          "30 to 44"
+        ],
+        "limit": 0.02,
+        "result": "warning",
+        "value": {
+          "high": 0.023673602459994322,
+          "low": -0.012500112615670914,
+          "value": 0.0063488973495019856
+        }
+      },
+      {
+        "attribute": "age",
+        "check": "calibration",
+        "groups": [
+          "45 and over"
+        ],
+        "limit": 0.02,
+        "result": "failed",
+        "value": {
+          "high": 0.011548270363046618,
+          "low": -0.0532062688211732,
+          "value": -0.021083578991651065
+        }
+      },
+      {
+        "attribute": "age",
+        "check": "approval_ratio",
+        "groups": [
+          "45 and over",
+          "30 to 44"
+        ],
+        "limit": 0.8,
+        "result": "passed",
+        "value": {
+          "high": 1.0000573121796257,
+          "low": 0.8563778715887438,
+          "value": 0.9263772647843281
+        }
+      },
+      {
+        "attribute": "gender_and_age",
+        "check": "equal_opportunity",
+        "groups": [
+          "men under 30",
+          "women 30 to 44"
+        ],
+        "limit": 0.05,
+        "result": "failed",
+        "value": {
+          "high": 0.15347249757638765,
+          "low": 0.012091381918818159,
+          "value": 0.07956145755402022
+        }
+      },
+      {
+        "attribute": "gender_and_age",
+        "check": "calibration",
+        "groups": [
+          "men under 30"
+        ],
+        "limit": 0.02,
+        "result": "failed",
+        "value": {
+          "high": 0.0646367878575826,
+          "low": -0.012672735121066087,
+          "value": 0.026446530540917106
+        }
+      },
+      {
+        "attribute": "gender_and_age",
+        "check": "calibration",
+        "groups": [
+          "men 30 to 44"
+        ],
+        "limit": 0.02,
+        "result": "warning",
+        "value": {
+          "high": 0.02597706206138353,
+          "low": -0.031218963640842656,
+          "value": -0.001809102668026269
+        }
+      },
+      {
+        "attribute": "gender_and_age",
+        "check": "calibration",
+        "groups": [
+          "men 45 and over"
+        ],
+        "limit": 0.02,
+        "result": "warning",
+        "value": {
+          "high": 0.0348478662081757,
+          "low": -0.05386085439508475,
+          "value": -0.009931267463632943
+        }
+      },
+      {
+        "attribute": "gender_and_age",
+        "check": "calibration",
+        "groups": [
+          "women under 30"
+        ],
+        "limit": 0.02,
+        "result": "warning",
+        "value": {
+          "high": 0.0372293462478728,
+          "low": -0.023585695610637652,
+          "value": 0.0061776381961781215
+        }
+      },
+      {
+        "attribute": "gender_and_age",
+        "check": "calibration",
+        "groups": [
+          "women 30 to 44"
+        ],
+        "limit": 0.02,
+        "result": "warning",
+        "value": {
+          "high": 0.033149277756175766,
+          "low": -0.011887490991931331,
+          "value": 0.011832143262922522
+        }
+      },
+      {
+        "attribute": "gender_and_age",
+        "check": "calibration",
+        "groups": [
+          "women 45 and over"
+        ],
+        "limit": 0.02,
+        "result": "failed",
+        "value": {
+          "high": 0.01433764455735785,
+          "low": -0.07512712063176638,
+          "value": -0.03133716944415179
+        }
+      },
+      {
+        "attribute": "gender_and_age",
+        "check": "approval_ratio",
+        "groups": [
+          "men under 30",
+          "women 30 to 44"
+        ],
+        "limit": 0.8,
+        "result": "passed",
+        "value": {
+          "high": 0.9576979785622488,
+          "low": 0.7714773485627557,
+          "value": 0.8684822147771525
+        }
+      }
+    ],
+    "limits": {
+      "approval_ratio_warn_below": 0.8,
+      "calibration_gap_max": 0.02,
+      "equal_opportunity_difference_max": 0.05,
+      "max_regression_vs_active": 0.01
+    },
+    "measurement": {
+      "break_even": 0.18181818181818182,
+      "comparisons": [
+        {
+          "approval_ratio": {
+            "high": 0.9822874595838303,
+            "low": 0.875296597444555,
+            "value": 0.9309492596333627
+          },
+          "attribute": "gender",
+          "differences": {
+            "approval_among_repaid": {
+              "difference": {
+                "high": 0.06169078780107104,
+                "low": -0.014387334185794687,
+                "value": 0.02291972894768468
+              },
+              "highest": "women",
+              "lowest": "men"
+            },
+            "approval_rate": {
+              "difference": {
+                "high": 0.08240080647737755,
+                "low": 0.011321160765699329,
+                "value": 0.0448164033894759
+              },
+              "highest": "women",
+              "lowest": "men"
+            },
+            "calibration_gap": {
+              "difference": {
+                "high": 0.026970372556912776,
+                "low": -0.027448642648226898,
+                "value": 0.0006913417584832934
+              },
+              "highest": "men",
+              "lowest": "women"
+            },
+            "default_rate_among_approved": {
+              "difference": {
+                "high": 0.041463547742258515,
+                "low": -0.016537370069500606,
+                "value": 0.012453642666767836
+              },
+              "highest": "women",
+              "lowest": "men"
+            },
+            "review_share": {
+              "difference": {
+                "high": 0.08610014098074707,
+                "low": 0.01363907984895841,
+                "value": 0.04705513128988387
+              },
+              "highest": "men",
+              "lowest": "women"
+            }
+          },
+          "groups": [
+            {
+              "metrics": {
+                "approval_among_repaid": {
+                  "high": 0.7321468078381794,
+                  "low": 0.6723117532647958,
+                  "value": 0.7018701870187019
+                },
+                "approval_rate": {
+                  "high": 0.6320422768720642,
+                  "low": 0.5761972176830541,
+                  "value": 0.6042194092827005
+                },
+                "calibration_gap": {
+                  "high": 0.025531510838583762,
+                  "low": -0.017040434928691856,
+                  "value": 0.004076875078771895
+                },
+                "default_rate_among_approved": {
+                  "high": 0.13162479136862185,
+                  "low": 0.08718488920212068,
+                  "value": 0.10893854748603352
+                },
+                "review_share": {
+                  "high": 0.4933654747843021,
+                  "low": 0.4367610244696084,
+                  "value": 0.4641350210970464
+                }
+              },
+              "name": "men",
+              "rows": 1185
+            },
+            {
+              "metrics": {
+                "approval_among_repaid": {
+                  "high": 0.7468837195778943,
+                  "low": 0.7013155634448007,
+                  "value": 0.7247899159663865
+                },
+                "approval_rate": {
+                  "high": 0.6703369460087707,
+                  "low": 0.6274505393222347,
+                  "value": 0.6490358126721764
+                },
+                "calibration_gap": {
+                  "high": 0.02064161995806673,
+                  "low": -0.013881825231576002,
+                  "value": 0.0033855333202886017
+                },
+                "default_rate_among_approved": {
+                  "high": 0.14061201426801445,
+                  "low": 0.10290361968470328,
+                  "value": 0.12139219015280135
+                },
+                "review_share": {
+                  "high": 0.43951975210072497,
+                  "low": 0.39371649951786364,
+                  "value": 0.41707988980716254
+                }
+              },
+              "name": "women",
+              "rows": 1815
+            }
+          ]
+        },
+        {
+          "approval_ratio": {
+            "high": 1.0000573121796257,
+            "low": 0.8563778715887438,
+            "value": 0.9263772647843281
+          },
+          "attribute": "age",
+          "differences": {
+            "approval_among_repaid": {
+              "difference": {
+                "high": 0.08683298403491509,
+                "low": 0.002466011577685437,
+                "value": 0.04724358248512006
+              },
+              "highest": "30 to 44",
+              "lowest": "under 30"
+            },
+            "approval_rate": {
+              "difference": {
+                "high": 0.09434758453410116,
+                "low": -3.652173677967865e-05,
+                "value": 0.04792695704235894
+              },
+              "highest": "30 to 44",
+              "lowest": "45 and over"
+            },
+            "calibration_gap": {
+              "difference": {
+                "high": 0.07514813542604418,
+                "low": -0.004078330246011291,
+                "value": 0.034096076234310685
+              },
+              "highest": "under 30",
+              "lowest": "45 and over"
+            },
+            "default_rate_among_approved": {
+              "difference": {
+                "high": 0.07201435182368249,
+                "low": -0.011024802299873645,
+                "value": 0.029650246555843626
+              },
+              "highest": "45 and over",
+              "lowest": "30 to 44"
+            },
+            "review_share": {
+              "difference": {
+                "high": 0.11020614729095134,
+                "low": 0.01833206008757559,
+                "value": 0.06593573816294968
+              },
+              "highest": "45 and over",
+              "lowest": "30 to 44"
+            }
+          },
+          "groups": [
+            {
+              "metrics": {
+                "approval_among_repaid": {
+                  "high": 0.7233175290250183,
+                  "low": 0.6567957695245717,
+                  "value": 0.6901217861975643
+                },
+                "approval_rate": {
+                  "high": 0.646827131045434,
+                  "low": 0.5849232010899841,
+                  "value": 0.6152219873150105
+                },
+                "calibration_gap": {
+                  "high": 0.037305167717767096,
+                  "low": -0.00948731036317052,
+                  "value": 0.013012497242659616
+                },
+                "default_rate_among_approved": {
+                  "high": 0.1511266291780534,
+                  "low": 0.0968267004146696,
+                  "value": 0.12371134020618557
+                },
+                "review_share": {
+                  "high": 0.47923721178435547,
+                  "low": 0.4176935009275251,
+                  "value": 0.44820295983086683
+                }
+              },
+              "name": "under 30",
+              "rows": 946
+            },
+            {
+              "metrics": {
+                "approval_among_repaid": {
+                  "high": 0.7609238163442615,
+                  "low": 0.7153406582400601,
+                  "value": 0.7373653686826843
+                },
+                "approval_rate": {
+                  "high": 0.6752017591474199,
+                  "low": 0.6276943174395819,
+                  "value": 0.6509803921568628
+                },
+                "calibration_gap": {
+                  "high": 0.023673602459994322,
+                  "low": -0.012500112615670914,
+                  "value": 0.0063488973495019856
+                },
+                "default_rate_among_approved": {
+                  "high": 0.12828538646241755,
+                  "low": 0.08838190107254855,
+                  "value": 0.10642570281124498
+                },
+                "review_share": {
+                  "high": 0.4387905229420623,
+                  "low": 0.3889107892744609,
+                  "value": 0.4130718954248366
+                }
+              },
+              "name": "30 to 44",
+              "rows": 1530
+            },
+            {
+              "metrics": {
+                "approval_among_repaid": {
+                  "high": 0.7408314558558098,
+                  "low": 0.6510433403492129,
+                  "value": 0.6982097186700768
+                },
+                "approval_rate": {
+                  "high": 0.6432532347504621,
+                  "low": 0.562239167723171,
+                  "value": 0.6030534351145038
+                },
+                "calibration_gap": {
+                  "high": 0.011548270363046618,
+                  "low": -0.0532062688211732,
+                  "value": -0.021083578991651065
+                },
+                "default_rate_among_approved": {
+                  "high": 0.17445587405130777,
+                  "low": 0.09763564852060427,
+                  "value": 0.1360759493670886
+                },
+                "review_share": {
+                  "high": 0.5201725257803435,
+                  "low": 0.43688986335566943,
+                  "value": 0.47900763358778625
+                }
+              },
+              "name": "45 and over",
+              "rows": 524
+            }
+          ]
+        },
+        {
+          "approval_ratio": {
+            "high": 0.9576979785622488,
+            "low": 0.7714773485627557,
+            "value": 0.8684822147771525
+          },
+          "attribute": "gender_and_age",
+          "differences": {
+            "approval_among_repaid": {
+              "difference": {
+                "high": 0.15347249757638765,
+                "low": 0.012091381918818159,
+                "value": 0.07956145755402022
+              },
+              "highest": "women 30 to 44",
+              "lowest": "men under 30"
+            },
+            "approval_rate": {
+              "difference": {
+                "high": 0.15536804813855398,
+                "low": 0.027493190230958527,
+                "value": 0.0878222587662949
+              },
+              "highest": "women 30 to 44",
+              "lowest": "men under 30"
+            },
+            "calibration_gap": {
+              "difference": {
+                "high": 0.11547581225446166,
+                "low": 0.00042681351661619634,
+                "value": 0.057783699985068895
+              },
+              "highest": "men under 30",
+              "lowest": "women 45 and over"
+            },
+            "default_rate_among_approved": {
+              "difference": {
+                "high": 0.10570208117659127,
+                "low": -0.008231312421972524,
+                "value": 0.04655819774718399
+              },
+              "highest": "women 45 and over",
+              "lowest": "women 30 to 44"
+            },
+            "review_share": {
+              "difference": {
+                "high": 0.163782655709139,
+                "low": 0.03952773088894534,
+                "value": 0.09857649416722336
+              },
+              "highest": "men under 30",
+              "lowest": "women 30 to 44"
+            }
+          },
+          "groups": [
+            {
+              "metrics": {
+                "approval_among_repaid": {
+                  "high": 0.7229043834914124,
+                  "low": 0.6015469116784038,
+                  "value": 0.6653225806451613
+                },
+                "approval_rate": {
+                  "high": 0.6321095977673966,
+                  "low": 0.520233186732637,
+                  "value": 0.5799373040752351
+                },
+                "calibration_gap": {
+                  "high": 0.0646367878575826,
+                  "low": -0.012672735121066087,
+                  "value": 0.026446530540917106
+                },
+                "default_rate_among_approved": {
+                  "high": 0.15344932844932843,
+                  "low": 0.0648561464690497,
+                  "value": 0.10810810810810811
+                },
+                "review_share": {
+                  "high": 0.5531914893617021,
+                  "low": 0.4429447684013643,
+                  "value": 0.4952978056426332
+                }
+              },
+              "name": "men under 30",
+              "rows": 319
+            },
+            {
+              "metrics": {
+                "approval_among_repaid": {
+                  "high": 0.7636921745920049,
+                  "low": 0.6881463591690864,
+                  "value": 0.7257383966244726
+                },
+                "approval_rate": {
+                  "high": 0.6612237553542588,
+                  "low": 0.5891034103410341,
+                  "value": 0.6260162601626016
+                },
+                "calibration_gap": {
+                  "high": 0.02597706206138353,
+                  "low": -0.031218963640842656,
+                  "value": -0.001809102668026269
+                },
+                "default_rate_among_approved": {
+                  "high": 0.14006250040732798,
+                  "low": 0.0771158789796322,
+                  "value": 0.10649350649350649
+                },
+                "review_share": {
+                  "high": 0.47522653721682845,
+                  "low": 0.4009283292083186,
+                  "value": 0.4373983739837398
+                }
+              },
+              "name": "men 30 to 44",
+              "rows": 615
+            },
+            {
+              "metrics": {
+                "approval_among_repaid": {
+                  "high": 0.7537093596059112,
+                  "low": 0.624291545099013,
+                  "value": 0.6898395721925134
+                },
+                "approval_rate": {
+                  "high": 0.6458413461538461,
+                  "low": 0.5212086654626977,
+                  "value": 0.5816733067729084
+                },
+                "calibration_gap": {
+                  "high": 0.0348478662081757,
+                  "low": -0.05386085439508475,
+                  "value": -0.009931267463632943
+                },
+                "default_rate_among_approved": {
+                  "high": 0.16556291390728478,
+                  "low": 0.06547327264239029,
+                  "value": 0.11643835616438356
+                },
+                "review_share": {
+                  "high": 0.551727714980684,
+                  "low": 0.4279388859114357,
+                  "value": 0.4900398406374502
+                }
+              },
+              "name": "men 45 and over",
+              "rows": 251
+            },
+            {
+              "metrics": {
+                "approval_among_repaid": {
+                  "high": 0.7419484649834491,
+                  "low": 0.6632220598914208,
+                  "value": 0.7026476578411406
+                },
+                "approval_rate": {
+                  "high": 0.669689143950263,
+                  "low": 0.595164058243772,
+                  "value": 0.6331738437001595
+                },
+                "calibration_gap": {
+                  "high": 0.0372293462478728,
+                  "low": -0.023585695610637652,
+                  "value": 0.0061776381961781215
+                },
+                "default_rate_among_approved": {
+                  "high": 0.1658418860178701,
+                  "low": 0.09972548406635275,
+                  "value": 0.1309823677581864
+                },
+                "review_share": {
+                  "high": 0.4626883411784185,
+                  "low": 0.38563622094409844,
+                  "value": 0.42424242424242425
+                }
+              },
+              "name": "women under 30",
+              "rows": 627
+            },
+            {
+              "metrics": {
+                "approval_among_repaid": {
+                  "high": 0.7763933356039964,
+                  "low": 0.7142808749516066,
+                  "value": 0.7448840381991815
+                },
+                "approval_rate": {
+                  "high": 0.6990020982774606,
+                  "low": 0.6365474920538163,
+                  "value": 0.66775956284153
+                },
+                "calibration_gap": {
+                  "high": 0.033149277756175766,
+                  "low": -0.011887490991931331,
+                  "value": 0.011832143262922522
+                },
+                "default_rate_among_approved": {
+                  "high": 0.13267076937586947,
+                  "low": 0.08291158536585366,
+                  "value": 0.10638297872340426
+                },
+                "review_share": {
+                  "high": 0.43027108927108926,
+                  "low": 0.36392169404793967,
+                  "value": 0.39672131147540984
+                }
+              },
+              "name": "women 30 to 44",
+              "rows": 915
+            },
+            {
+              "metrics": {
+                "approval_among_repaid": {
+                  "high": 0.7644588414634146,
+                  "low": 0.6387272500623286,
+                  "value": 0.7058823529411765
+                },
+                "approval_rate": {
+                  "high": 0.6813311688311688,
+                  "low": 0.560590909090909,
+                  "value": 0.6227106227106227
+                },
+                "calibration_gap": {
+                  "high": 0.01433764455735785,
+                  "low": -0.07512712063176638,
+                  "value": -0.03133716944415179
+                },
+                "default_rate_among_approved": {
+                  "high": 0.20567477203647416,
+                  "low": 0.09996913580246915,
+                  "value": 0.15294117647058825
+                },
+                "review_share": {
+                  "high": 0.5258971521322119,
+                  "low": 0.4078386964541914,
+                  "value": 0.46886446886446886
+                }
+              },
+              "name": "women 45 and over",
+              "rows": 273
+            }
+          ]
+        }
+      ],
+      "measured_on": "policy",
+      "model_sha256": "3f1f9f95833c19a92de23db5a50ca9f1bde3ba9918c4e65524f5292721955efa",
+      "rows": 3000,
+      "seed": 0,
+      "source": "real",
+      "too_few": {
+        "60 and over": 34
+      }
+    }
+  }
+}

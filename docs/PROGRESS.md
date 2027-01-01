@@ -1,12 +1,13 @@
 # Progress
 
-**Milestone:** M5, Fairness. Next: M5-04, the gate in CI.
+**Milestone:** M5, Fairness. Next: M5-05, ways to reduce unfairness.
 
 **Done in M5**
 
 - `glassbox data synth --bias-strength`, which plants a known disparity in invented customers without touching gender or age, and the test that the gate must pass
 - Group metrics by gender, by age and by both together: five metrics with 95% intervals, the largest difference of each, and the ratio of approval rates. Groups with fewer than 200 people or 50 defaults are named and not measured. The results agree with Fairlearn
 - The fairness gate: `glassbox model promote` compares the groups with the limits in `configs/fairness.yaml` and with the active model. A failure names the metric and the groups and leaves no bundle. A warning needs a written answer, which travels with the bundle
+- The CI job `fairness-gate`: a fair model must pass, a model with planted bias must fail, and the published `docs/fairness.json` must match its model, its hash and the limits
 
 **Done in M4**
 
@@ -70,6 +71,8 @@
 **Decisions since the last update**
 
 - **The real model does not pass the fairness gate.** Of the customers of `policy` who repaid, it would approve 66.5% of the men under 30 and 74.5% of the women from 30 to 44. This gap of 8.0 points (1.2 to 15.3) is above the limit of 5, and `valid` and `calib` show about the same. Its calibration also misses the limit for three groups. Gender alone (2.3 points) and age alone (4.7) stay below. The limits were not changed, so the model stays a candidate.
+- The published report lives in `docs/fairness.json`, beside the other published results. It says that the model was refused, and the CI job is green all the same: the job is about the gate and the honesty of the report. A report that calls such a model promoted turns it red.
+- `glassbox model report runs/<run id>` publishes the results of a refused model, as `bundles/<name>` does for a promoted one.
 - Each check is written in `fairness.json` with its limit and its groups. A refused candidate gets `rejected.json`, because an unfavourable result is a result too.
 - The demo trains on 6,000 of 60,000 invented customers. The others are for calibration and for comparing the groups: with 5,000 in total, no comparison was possible. The first start takes about 20 seconds longer.
 - A second model needs the first one for the regression check. With several bundles in the folder, `--active` names the one in use.
@@ -234,7 +237,7 @@
 - The environment cannot override the policy file, because every decision records its version.
 - PyYAML is now a direct dependency. It was already installed through other packages. Its type stubs are new in the `dev` group.
 - `domain` and `config` may be imported by every module except `ui`, and `domain` by `config`. The table in spec section 4.3 leaves them out for `modeling`, `explain`, `fairness` and `monitoring`, which need the shared types.
-- The `fairness-gate` CI job arrives with M5 and the `docker` job with M8, so that no job passes without checking anything.
+- The `docker` CI job arrives with M8, so that no job passes without checking anything.
 - argon2-cffi hashes the access codes (ADR-015). The rate-limiter library is chosen when first needed.
 - The LLM provider for letters is open until M7 (spec question Q5).
 

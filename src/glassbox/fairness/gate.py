@@ -21,7 +21,7 @@ def judge(
     """Check every attribute. `active` is the model in use, measured on the same customers."""
     checks: list[FairnessCheck] = []
     for comparison in measured.result.comparisons:
-        checks += _check(comparison, limits)
+        checks += checks_of(comparison, limits)
         if active is not None and comparison.attribute in measured.gaps:
             checks.append(_regression(comparison, measured, active, limits))
     return FairnessReport(
@@ -45,7 +45,8 @@ def result_of(check: Check, value: Interval, limit: float) -> GateResult:
     return GateResult.WARNING if furthest > limit else GateResult.PASSED
 
 
-def _check(comparison: Comparison, limits: FairnessLimits) -> list[FairnessCheck]:
+def checks_of(comparison: Comparison, limits: FairnessLimits) -> list[FairnessCheck]:
+    """Hold one comparison against the fixed limits."""
     checks = []
     primary = comparison.differences.get(GroupMetric.APPROVAL_AMONG_REPAID)
     limit = limits.equal_opportunity_difference_max

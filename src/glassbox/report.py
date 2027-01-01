@@ -8,7 +8,11 @@ from collections.abc import Mapping, Sequence
 from pathlib import Path
 from typing import Any
 
+from glassbox.domain import FairnessReport
 from glassbox.explain.checks import CHECKS
+from glassbox.fairness.published import FAIRNESS_FILE, PublishedFairness
+from glassbox.modeling.bundle import load_bundle
+from glassbox.promotion import REJECTED_FILE
 
 METRICS_FILE = "model_metrics.json"
 PRICE_FILE = "price_of_restraint.json"
@@ -33,16 +37,17 @@ _LANES = {
 }
 
 
-def write_report(bundle: Path, docs: Path) -> list[Path]:
-    """Copy the metrics into the documentation and draw and fill in what is made from them."""
-    metrics = json.loads((bundle / "metrics.json").read_text(encoding="utf-8"))
-    manifest = json.loads((bundle / "manifest.json").read_text(encoding="utf-8"))
-    metrics["model_sha256"] = manifest["files"]["model.txt"]
-    if manifest["promotion"] is None:
-        raise ValueError(f"{bundle}: only the results of a promoted bundle are published")
-    metrics["explanations"] = manifest["promotion"]["explanation_checks"]
+def write_report(folder: Path, docs: Path) -> list[Path]:
+    """Copy the results into the documentation and draw and fill in what is made from them.
+
+    `folder` is a promoted bundle, or a run whose candidate the gates refused. Both are published.
+    """
+    metrics, fairness = _judged_model(folder)
+    metrics["fairness_sha256"] = fairness.sha256
     files = {
         METRICS_FILE: json.dumps(metrics, indent=2, sort_keys=True) + "\n",
+        FAIRNESS_FILE: json.dumps(fairness.model_dump(mode="json"), indent=2, sort_keys=True)
+        + "\n",
         CHART_FILE: draw_reliability(metrics["reliability"]),
     }
     if (docs / CARD_FILE).exists():
@@ -52,6 +57,27 @@ def write_report(bundle: Path, docs: Path) -> list[Path]:
     for name, text in files.items():
         (docs / name).write_text(text, encoding="utf-8", newline="\n")
     return [docs / name for name in files]
+
+
+def _judged_model(folder: Path) -> tuple[dict[str, Any], PublishedFairness]:
+    """Read the metrics of a model and what the gates said about it."""
+    rejected = folder / REJECTED_FILE
+    if promoted := not rejected.exists():
+        bundle = load_bundle(folder)
+        if bundle.manifest.promotion is None or bundle.fairness is None:
+            raise ValueError("only a model that `glassbox model promote` has judged is published")
+        checked: Mapping[str, int] = bundle.manifest.promotion.explanation_checks
+        report = bundle.fairness
+    else:
+        [folder] = [path for path in folder.iterdir() if path.is_dir()]
+        bundle = load_bundle(folder)
+        found = json.loads(rejected.read_bytes())
+        checked = found["explanation_checks"]
+        report = FairnessReport.model_validate(found["fairness"])
+    metrics = json.loads((folder / "metrics.json").read_bytes())
+    metrics["model_sha256"] = bundle.manifest.files["model.txt"]
+    metrics["explanations"] = dict(checked)
+    return metrics, PublishedFairness(promoted=promoted, report=report)
 
 
 def fill_card(card: str, metrics: Mapping[str, Any], prices: Mapping[str, Any]) -> str:
