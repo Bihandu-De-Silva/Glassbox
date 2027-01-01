@@ -1,10 +1,11 @@
 # Progress
 
-**Milestone:** M3, Model, is in progress. Next: M3-02, baselines with confidence intervals.
+**Milestone:** M3, Model, is in progress. Next: M3-03, LightGBM with monotonic constraints.
 
 **Done in M3**
 
 - Fifteen features from all six months of an account. The service looks the history up in `configs/sample_accounts.yaml` and stores it with the application (ADR-019)
+- Metrics with 95% bootstrap intervals, a paired comparison of two models, and `glassbox model baselines`, which measures a constant prediction and a logistic regression and logs both to MLflow
 
 **Done in M2**
 
@@ -45,6 +46,11 @@
 
 **Decisions since the last update**
 
+- **Review of the logistic regression, before any work on LightGBM.** On the 3,000 rows of the real `policy` split it reaches a ROC-AUC of 0.757 (0.734 to 0.777) and a PR-AUC of 0.520 (0.482 to 0.564) next to a base rate of 22.1%. Months behind now and the number of months with a delay weigh the most. Approving everybody below break-even would approve 65%, of whom 11.4% default. A few small coefficients have the "wrong" sign, such as a higher share paid, because the features overlap. LightGBM must beat 0.757 by at least 0.01 to justify itself, and its constraints prevent wrong signs.
+- Results are measured on `policy`. It is the only split besides `test` that nothing is fitted or tuned on. Thresholds are chosen on it later, so profit is measured at break-even, which does not depend on data.
+- Equal scores always share a bin of the calibration error. Otherwise a constant prediction would show an error that depends on the order of the rows.
+- The interval of the calibration error can lie above its value, because resampling adds noise to it.
+- MLflow stores its data in `mlflow.db`, which Git ignores, and its usage reports are switched off.
 - An applicant chooses an invented account and types in only the limit asked for. An account that the model was not checked for is refused with 422, and the page asks for another one.
 - `GET /v1/sample-accounts` is public because nobody behind these accounts exists. It must go before a real account is used.
 - An account without a bill has no share that was paid. That is a missing value and not 0, so it never looks like somebody who paid nothing.

@@ -13,6 +13,7 @@ from glassbox.config import (
     load_data_settings,
     load_feature_registry,
     load_model_settings,
+    load_policy_settings,
     load_service_settings,
 )
 from glassbox.data.synthetic import generate_customers, write_customers
@@ -143,6 +144,55 @@ def prepare_data(
         share = split["defaults"] / split["rows"]
         typer.echo(f"  {name}: {split['rows']} rows, {share:.2%} defaults")
     typer.echo(f"All {len(registry.features)} features are within the ranges of the registry.")
+
+
+@model.command()
+def baselines(
+    source: Annotated[
+        str, typer.Option(help="Which source of configs/data.yaml to use: real or synthetic.")
+    ] = "real",
+    configs: Annotated[
+        Path, typer.Option(file_okay=False, help="Folder with the configuration files.")
+    ] = Path("configs"),
+) -> None:
+    """Measure a constant prediction and a logistic regression, and log both to MLflow."""
+    # Imported here because the service environment has the command but not scikit-learn.
+    from glassbox.modeling.baselines import CONSTANT, predict_baselines
+    from glassbox.modeling.dataset import load_dataset
+    from glassbox.modeling.metrics import Economics, measure
+    from glassbox.modeling.tracking import log_run
+
+    try:
+        settings = load_model_settings(configs / "model.yaml")
+        policy = load_policy_settings(configs / "policy.yaml")
+        registry = load_feature_registry(configs / "features.yaml")
+        customers = load_dataset(
+            load_data_settings(configs / "data.yaml").source(source).folder, registry
+        )
+        economics = Economics(policy.break_even, policy.margin, policy.loss_given_default)
+        predictions, coefficients = predict_baselines(customers, "policy")
+        target = customers.rows("policy")[1]
+        typer.echo(f"Measured on {len(target)} rows, {target.mean():.2%} of them defaults:")
+        for name, probability in predictions.items():
+            metrics = measure(target, probability, economics, seed=settings.seed)
+            parameters = {} if name == CONSTANT else coefficients
+            log_run(
+                name,
+                data=customers,
+                source=source,
+                role="baseline",
+                metrics=metrics,
+                parameters={"seed": settings.seed, **parameters},
+            )
+            typer.echo(f"\n{name}")
+            for metric, estimate in metrics.items():
+                typer.echo(f"  {metric}: {estimate}")
+    except OSError as error:
+        typer.echo(f"{error.filename}: cannot be read or written ({error.strerror})", err=True)
+        raise typer.Exit(1) from None
+    except ValueError as error:
+        typer.echo(str(error), err=True)
+        raise typer.Exit(1) from None
 
 
 @model.command()

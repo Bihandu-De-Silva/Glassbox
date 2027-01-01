@@ -180,6 +180,18 @@ uv run glassbox data prepare --source synthetic
 
 [data/README.md](data/README.md) shows how to do this with the real file.
 
+To measure a constant prediction and a logistic regression, the first two steps every other model must beat:
+
+```bash
+uv run glassbox model baselines --source synthetic
+```
+
+Each result has a 95% interval and is logged to `mlflow.db`, which Git ignores. This shows the runs at `http://127.0.0.1:5000`, on this machine only:
+
+```bash
+uv run mlflow server --backend-store-uri sqlite:///mlflow.db --host 127.0.0.1
+```
+
 To train a small model on them and write it as a bundle in `bundles/`, which Git ignores as well:
 
 ```bash

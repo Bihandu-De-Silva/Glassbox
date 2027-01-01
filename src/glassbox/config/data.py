@@ -42,6 +42,13 @@ class DataSettings(_Entry):
     sources: dict[str, DataSource] = Field(min_length=1)
     splits: SplitSettings
 
+    def source(self, name: str) -> DataSource:
+        """Return one source, or an error that lists the names."""
+        if name not in self.sources:
+            known = ", ".join(self.sources)
+            raise ValueError(f"{name}: no such source. Choose one of {known}.")
+        return self.sources[name]
+
 
 def load_data_settings(path: Path) -> DataSettings:
     """Read and check the data settings."""

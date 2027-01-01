@@ -1,0 +1,52 @@
+"""Record experiments in MLflow, in a file on this machine: spec section 16.2.
+
+The bundle is what runs. MLflow only remembers what was tried.
+"""
+
+import logging
+import os
+from collections.abc import Mapping
+from pathlib import Path
+
+from glassbox.data.records import git_state
+from glassbox.modeling.dataset import Dataset
+from glassbox.modeling.metrics import Estimate
+
+DATABASE = Path("mlflow.db")
+
+
+def log_run(
+    name: str,
+    *,
+    data: Dataset,
+    source: str,
+    role: str,
+    metrics: Mapping[str, Estimate],
+    parameters: Mapping[str, str | float],
+    database: Path = DATABASE,
+) -> str:
+    """Record one model and return the ID of the run. `role` says what it may be used for."""
+    # MLflow would otherwise report its use to its makers. It reads this when it is imported.
+    os.environ["MLFLOW_DISABLE_TELEMETRY"] = "true"
+    import mlflow  # Here because it takes seconds to load
+
+    logging.getLogger("mlflow").setLevel(logging.WARNING)
+    git_sha, uncommitted_changes = git_state()
+    mlflow.set_tracking_uri(f"sqlite:///{database.as_posix()}")
+    mlflow.set_experiment(f"glassbox-{source}")
+    with mlflow.start_run(run_name=name) as run:
+        mlflow.set_tags(
+            {
+                "role": role,
+                "git_sha": git_sha,
+                "uncommitted_changes": str(uncommitted_changes),
+                "data_sha256": data.data_sha256,
+                **{f"split_{part}_sha256": sha for part, sha in data.splits_sha256.items()},
+            }
+        )
+        mlflow.log_params(dict(parameters))
+        for metric, estimate in metrics.items():
+            mlflow.log_metric(metric, estimate.value)
+            mlflow.log_metric(f"{metric}_low", estimate.low)
+            mlflow.log_metric(f"{metric}_high", estimate.high)
+        return str(run.info.run_id)

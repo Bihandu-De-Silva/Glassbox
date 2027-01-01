@@ -30,10 +30,7 @@ class Prepared:
 
 def prepare(settings: DataSettings, source_name: str) -> Prepared:
     """Check and clean the raw file, put gender and age aside, split the rest and write it all."""
-    if source_name not in settings.sources:
-        known = ", ".join(settings.sources)
-        raise ValueError(f"{source_name}: no such source. Choose one of {known}.")
-    source = settings.sources[source_name]
+    source = settings.source(source_name)
     try:
         content = source.file.read_bytes()
     except FileNotFoundError:

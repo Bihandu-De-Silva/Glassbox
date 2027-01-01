@@ -416,6 +416,8 @@ If LightGBM beats logistic regression by less than 0.01 ROC-AUC, discuss deployi
 | Expected profit at the policy threshold | Business meaning | Better than logistic regression |
 | Approval rate and default rate among approved | Plain-language result | Reported |
 
+Profit is per applicant, as a share of the amount lent, if everybody below break-even is approved. Until the release candidate, results come from the `policy` split, on which nothing is fitted or tuned.
+
 All metrics carry 95% bootstrap confidence intervals. Never report accuracy: always predicting "no default" gives about 78%.
 
 ### 6.4 Model bundle
