@@ -8,7 +8,7 @@
 
 Glassbox Credit estimates the probability that a card customer who asks for a new limit will default, turns it into a recommendation through an explicit policy, sends uncertain and negative cases to a person, and explains the outcome in English or German. It is designed around the EU AI Act's requirements for high-risk systems.
 
-> **Status: walking skeleton and data preparation built (milestones M1 and M2).** One command starts a thin version of the whole system on synthetic data: apply in the browser, get a decision, and have it recorded in the audit log. There are no explanations, no review by an officer and no result on real data yet. [What exists today](#what-exists-today) separates what is built from what is planned.
+> **Status: data, model and explanations built (milestones M1 to M4).** One command starts a thin version of the whole system on synthetic data: apply in the browser, get a decision, and have it recorded in the audit log. A model trained on real data is measured in the [model card](docs/model_card.md). There is no fairness audit and no review by an officer yet, so every model is for demo use only. [What exists today](#what-exists-today) separates what is built from what is planned.
 
 ## The problem
 
@@ -82,13 +82,14 @@ When something fails, it fails **towards a person, never towards an automatic ou
 | Policy that can approve or propose a decline, but never decline | ✅ Works, with thresholds derived from stated assumptions |
 | Database that refuses a decline without a reviewer and a change to an audit event | ✅ Works |
 | Audit chain that names the first entry somebody changed, removed, inserted or reordered | ✅ Works |
-| `POST /v1/applications`, which scores, decides and records in one transaction | ✅ Works, without explanations or rate limits |
+| `POST /v1/applications`, which scores, decides and records in one transaction | ✅ Works, without rate limits |
 | Applicant sign-in, and a status that only this applicant can open | ✅ Works, for applicants only; staff accounts come later |
-| Page in English and German where an applicant applies and sees the status | ✅ Works, without reasons for the decision |
+| Page in English and German where an applicant applies and sees the decision, its reasons and what would have changed it | ✅ Works; nobody can be declined in the demo until officers exist |
 | `make demo`, which starts all of this with one command and synthetic data | ✅ Works |
-| Explanations, review by an officer, letters | ⏳ Planned |
+| Reasons and alternatives, checked on 500 real cases before a model may run | ✅ Works; the German sentences need a native speaker |
+| Review by an officer, letters | ⏳ Planned |
 
-In `src/glassbox/`, `domain`, `config`, `features`, `data`, `modeling`, `policy`, `audit`, `store`, `api`, `ui`, `cli.py`, `demo.py`, `pipeline.py`, `promotion.py` and `report.py` contain code. The other packages contain only their descriptions for now.
+In `src/glassbox/`, `domain`, `config`, `features`, `data`, `modeling`, `explain`, `policy`, `audit`, `store`, `api`, `ui`, `cli.py`, `demo.py`, `pipeline.py`, `promotion.py` and `report.py` contain code. The other packages contain only their descriptions for now.
 
 ### Roadmap
 
@@ -100,7 +101,7 @@ Work goes one milestone at a time, starting with a thin version of the whole sys
 | **M1** Walking skeleton | Apply, score, decide and record, on synthetic data | ✅ Built |
 | **M2** Data | Real data validated, split and documented | ✅ Built |
 | **M3** Model | Calibrated model, bundle and model card | ✅ Built |
-| **M4** Explanations | Reason codes and counterfactuals | Planned |
+| **M4** Explanations | Reason codes and counterfactuals | ✅ Built |
 | **M5** Fairness | Audit, mitigation study and working gate | Planned |
 | **M6** Oversight | Review, contest and replay | Planned |
 | **M7** Letters | English and German letters with checks | Planned |
@@ -207,7 +208,7 @@ uv run glassbox model promote <run id>
 
 `make train` and this command on the real data gave the numbers in the [model card](docs/model_card.md). `glassbox model benchmark` and `glassbox model report` update them after a change.
 
-`promote` prints every gate, asks why the model may run and writes a bundle to `bundles/`. Git ignores both folders. Until the fairness gate arrives with M5, every bundle is for demo use only.
+`promote` checks 500 explanations, which takes about a minute, prints every gate, asks why the model may run and writes a bundle to `bundles/`. Git ignores both folders. Until the fairness gate arrives with M5, every bundle is for demo use only.
 
 To measure what the rules of the project cost, name the bundle. This trains three models that must not be used, and opens the vault with gender and age:
 
@@ -286,7 +287,7 @@ These are locked and installable now. Apart from the quality tools, they come in
 
 The project uses [Default of Credit Card Clients](https://archive.ics.uci.edu/dataset/350/default+of+credit+card+clients) from the UCI Machine Learning Repository: 30,000 credit card customers of a bank in Taiwan in 2005, of whom 22.1% defaulted in the following month. Its licence allows publishing results and a trained model with credit to the source. It replaced the Home Credit competition data, whose rules did not appear to cover this project ([ADR-017](docs/adr/017-default-of-credit-card-clients.md)).
 
-**What this means today:** no model has been trained on this data yet. The real file has been checked, cleaned and split. The demo, its model and the tests use synthetic data.
+**What this means today:** the model of the [model card](docs/model_card.md) was trained and measured on this data. The demo, its model and the tests use synthetic data.
 
 The data is **not** in this repository, because it describes real people, and hooks stop it from being added by accident. [data/README.md](data/README.md) shows how to download it without an account. Tests, CI and the default demo use synthetic data.
 

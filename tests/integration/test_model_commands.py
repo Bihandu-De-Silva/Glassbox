@@ -7,13 +7,15 @@ import subprocess
 from collections.abc import Iterator
 from contextlib import closing
 from dataclasses import replace
+from functools import partial
 from pathlib import Path
 
 import pytest
 from api_helpers import ROOT
-from training import quick_settings, small_candidate
+from training import EXPLAINED, quick_settings, small_candidate
 from typer.testing import CliRunner
 
+from glassbox import promotion as promoting
 from glassbox.cli import app
 from glassbox.config import load_feature_registry
 from glassbox.data import splits
@@ -28,6 +30,7 @@ def workplace(tmp_path_factory: pytest.TempPathFactory) -> Iterator[Path]:
     """A folder with the configuration and prepared synthetic data, inside no clone."""
     folder = tmp_path_factory.mktemp("work")
     shutil.copytree(ROOT / "configs", folder / "configs")
+    shutil.copytree(ROOT / "locales", folder / "locales")
     model = folder / "configs/model.yaml"
     text = model.read_text(encoding="utf-8")
     model.write_text(text.replace("trials: 50", "trials: 3"), encoding="utf-8")
@@ -151,6 +154,20 @@ def test_the_price_of_restraint_is_published_and_the_vault_logs_its_opening(
     assert roles.count(("benchmark",)) == 4
 
 
+def test_the_comparison_with_dice_is_published(workplace: Path) -> None:
+    run("model", "train", "--source", "synthetic", "--runs", "for_dice")
+    [folder] = (workplace / "for_dice").glob("*/20*")
+    options = ("--source", "synthetic", "--docs", ".", "--cases", "2")
+
+    run("model", "compare-dice", str(folder), *options)
+
+    found = json.loads((workplace / "dice_comparison.json").read_bytes())
+    assert found["cases"] == 2
+    assert found["source"] == "synthetic"
+    assert found["candidate_model_sha256"] == load_bundle(folder).manifest.files["model.txt"]
+    assert "no bundle" in run("model", "compare-dice", "nowhere", *options, code=1)
+
+
 def test_a_model_with_protected_attributes_cannot_become_a_bundle(
     workplace: Path, tmp_path: Path
 ) -> None:
@@ -168,8 +185,10 @@ def test_a_model_with_protected_attributes_cannot_become_a_bundle(
 
 
 def test_promotion_asks_for_a_reason_and_refuses_everything_but_candidates(
-    workplace: Path,
+    workplace: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    # The command always checks 500 explanations, which takes a minute.
+    monkeypatch.setattr(promoting, "promote", partial(promoting.promote, cases=EXPLAINED))
     printed = run("model", "train", "--source", "synthetic", "--runs", "for_promotion")
     run_id = printed.split("glassbox model promote ")[1].strip()
     command = ("model", "promote", run_id, "--runs", "for_promotion")

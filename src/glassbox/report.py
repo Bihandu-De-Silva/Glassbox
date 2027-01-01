@@ -8,6 +8,8 @@ from collections.abc import Mapping, Sequence
 from pathlib import Path
 from typing import Any
 
+from glassbox.explain.checks import CHECKS
+
 METRICS_FILE = "model_metrics.json"
 PRICE_FILE = "price_of_restraint.json"
 CHART_FILE = "reliability.svg"
@@ -36,6 +38,9 @@ def write_report(bundle: Path, docs: Path) -> list[Path]:
     metrics = json.loads((bundle / "metrics.json").read_text(encoding="utf-8"))
     manifest = json.loads((bundle / "manifest.json").read_text(encoding="utf-8"))
     metrics["model_sha256"] = manifest["files"]["model.txt"]
+    if manifest["promotion"] is None:
+        raise ValueError(f"{bundle}: only the results of a promoted bundle are published")
+    metrics["explanations"] = manifest["promotion"]["explanation_checks"]
     files = {
         METRICS_FILE: json.dumps(metrics, indent=2, sort_keys=True) + "\n",
         CHART_FILE: draw_reliability(metrics["reliability"]),
@@ -61,6 +66,8 @@ def fill_card(card: str, metrics: Mapping[str, Any], prices: Mapping[str, Any]) 
         "reliability": _reliability(metrics),
         "lanes": _lanes(metrics),
         "sensitivity": _sensitivity(metrics),
+        "explanations": _explanations(metrics["explanations"]),
+        "alternatives": _alternatives(metrics["explanations"]),
     }
     for name, table in tables.items():
         begin, end = f"<!-- table: {name} -->\n", f"<!-- end: {name} -->"
@@ -173,6 +180,24 @@ def _sensitivity(metrics: Mapping[str, Any]) -> str:
         ],
         rows,
     )
+
+
+def _explanations(checked: Mapping[str, int]) -> str:
+    rows = [
+        [text[0].upper() + text[1:], f"{checked['cases'] - checked[f'wrong_{name}']:,}"]
+        for name, text in CHECKS.items()
+    ]
+    return _table(["Check", f"Passed, of {checked['cases']:,} cases"], rows)
+
+
+def _alternatives(checked: Mapping[str, int]) -> str:
+    rows = [
+        [label, str(checked[lane]), str(found), f"{found / checked[lane]:.0%}"]
+        for lane, label in _LANES.items()
+        if lane != "auto_approve"
+        for found in [checked[f"{lane}_with_alternative"]]
+    ]
+    return _table(["Lane", "Cases", "With an alternative", "Share"], rows)
 
 
 def _interval(found: Mapping[str, float] | None, form: str) -> str:

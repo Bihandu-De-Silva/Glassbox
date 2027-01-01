@@ -3,17 +3,24 @@
 import json
 from collections.abc import Callable, Sequence
 from dataclasses import replace
+from functools import partial
 from pathlib import Path
 from typing import Any
 
 import pytest
 from fastapi.testclient import TestClient
-from training import promote_candidate, small_candidate
+from training import EXPLAINED, REASON_TEXTS, promote_candidate, small_candidate
 
+from glassbox import promotion
 from glassbox.api import create_app
+from glassbox.domain import Explanation
+from glassbox.explain import checks
 from glassbox.modeling.bundle import BundleError, Gate, GateResult, load_bundle
 from glassbox.pipeline import Candidate, write_candidate
 from glassbox.promotion import REPLAY_FILE, PromotionError, promote
+
+# Everything as in a real promotion, with fewer explanations to check
+quick_promote = partial(promote, texts=REASON_TEXTS, cases=EXPLAINED)
 
 type Change = Callable[[dict[str, Any]], object]
 
@@ -37,7 +44,7 @@ def promote_with(
 
     write_candidate(Changed(**vars(candidate)), folder / "run")
     gates = candidate.configuration.model.gates.model_copy(update=limits)
-    return promote(folder / "run", candidate.data, folder / "out", gates, lambda _: answer)
+    return quick_promote(folder / "run", candidate.data, folder / "out", gates, lambda _: answer)
 
 
 def written(folder: Path) -> list[Path]:
@@ -47,18 +54,20 @@ def written(folder: Path) -> list[Path]:
 def test_a_promoted_bundle_carries_the_reason_and_every_gate(tmp_path: Path) -> None:
     bundle = promote_with(tmp_path, answer=" It is good enough ")
 
-    promotion = load_bundle(bundle).manifest.promotion
-    assert promotion is not None
-    assert promotion.rationale == "It is good enough"
-    assert promotion.source == "synthetic"
-    assert {gate.name: gate.result for gate in promotion.gates} == {
+    found = load_bundle(bundle).manifest.promotion
+    assert found is not None
+    assert found.rationale == "It is good enough"
+    assert found.source == "synthetic"
+    assert {gate.name: gate.result for gate in found.gates} == {
         "performance": GateResult.PASSED,
         "calibration": GateResult.PASSED,
         "replay": GateResult.PASSED,
+        "explanations": GateResult.PASSED,
         "fairness": GateResult.NOT_EVALUATED,
-        "explanations": GateResult.NOT_EVALUATED,
     }
-    assert promotion.demo_only
+    assert found.explanation_checks["cases"] == EXPLAINED
+    assert found.explanation_checks["failed"] == 0
+    assert found.demo_only
     assert written(tmp_path) == [bundle]
 
 
@@ -96,10 +105,41 @@ def test_a_decision_that_cannot_be_repeated_stops_the_promotion(tmp_path: Path, 
     limits = candidate.configuration.model.gates
 
     with pytest.raises(PromotionError, match="because of: replay") as error:
-        promote(tmp_path / "run", candidate.data, tmp_path / "out", limits, reason)
+        quick_promote(tmp_path / "run", candidate.data, tmp_path / "out", limits, reason)
 
     assert "99 of 100 equal" in str(error.value)
     assert written(tmp_path) == []
+
+
+def test_a_model_with_a_broken_explanation_is_not_promoted(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    explain = checks.explain_case
+
+    def shifted(*arguments: Any) -> Explanation:
+        found = explain(*arguments)
+        wrong = found.contributions.model_copy(update={"base": found.contributions.base + 0.01})
+        return found.model_copy(update={"contributions": wrong})
+
+    monkeypatch.setattr(checks, "explain_case", shifted)
+
+    with pytest.raises(PromotionError, match="because of: explanations") as error:
+        promote_with(tmp_path)
+
+    assert f"{EXPLAINED} of {EXPLAINED} cases wrong (sum)" in str(error.value)
+    assert written(tmp_path) == []
+
+
+def test_a_sample_without_every_lane_is_not_enough(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    check = checks.check_explanations
+    monkeypatch.setattr(
+        promotion, "check_explanations", lambda *a: check(*a) | {"decline_proposed": 0}
+    )
+
+    with pytest.raises(PromotionError, match="no case from decline_proposed"):
+        promote_with(tmp_path)
 
 
 def test_an_empty_reason_is_refused(tmp_path: Path) -> None:
@@ -116,7 +156,7 @@ def test_other_data_is_refused(tmp_path: Path) -> None:
     limits = candidate.configuration.model.gates
 
     with pytest.raises(PromotionError, match="other data"):
-        promote(tmp_path / "run", data, tmp_path / "out", limits, reason)
+        quick_promote(tmp_path / "run", data, tmp_path / "out", limits, reason)
 
 
 def test_an_interrupted_promotion_leaves_nothing_behind(tmp_path: Path) -> None:
@@ -129,7 +169,7 @@ def test_an_interrupted_promotion_leaves_nothing_behind(tmp_path: Path) -> None:
 
     limits = candidate.configuration.model.gates
     with pytest.raises(KeyboardInterrupt):
-        promote(tmp_path / "run", candidate.data, tmp_path / "out", limits, interrupt)
+        quick_promote(tmp_path / "run", candidate.data, tmp_path / "out", limits, interrupt)
 
     assert written(tmp_path) == []
 
@@ -140,7 +180,7 @@ def test_a_promoted_bundle_is_never_replaced(tmp_path: Path) -> None:
     limits = small_candidate().configuration.model.gates
 
     with pytest.raises(BundleError, match="already exists"):
-        promote(run, small_candidate().data, tmp_path / "bundles", limits, reason)
+        quick_promote(run, small_candidate().data, tmp_path / "bundles", limits, reason)
 
 
 # The service

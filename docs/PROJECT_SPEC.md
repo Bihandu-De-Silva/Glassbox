@@ -575,6 +575,9 @@ A missed solution means telling an applicant that nothing would have helped when
 - No counterfactual touches a non-actionable field
 - The same input gives the same explanation
 - Every reason group has text in both languages
+- "None found" appears only where trying every combination finds nothing either
+
+`glassbox model promote` runs these checks on 500 cases of `policy` with a fixed seed, a third from each lane. One wrong case stops the promotion. The counts travel with the bundle and appear in the model card.
 
 ---
 

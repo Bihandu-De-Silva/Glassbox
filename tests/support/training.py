@@ -6,7 +6,12 @@ from tempfile import TemporaryDirectory
 
 import pandas as pd
 
-from glassbox.config import ModelSettings, load_data_settings, load_model_settings
+from glassbox.config import (
+    ModelSettings,
+    load_data_settings,
+    load_model_settings,
+    load_reason_texts,
+)
 from glassbox.config.data import DataSettings, DataSource
 from glassbox.data.prepare import prepare
 from glassbox.data.synthetic import generate_customers, write_customers
@@ -23,13 +28,23 @@ from glassbox.promotion import promote
 
 ROOT = Path(__file__).parents[2]
 CONFIGS = ROOT / "configs"
+REASON_TEXTS = load_reason_texts(ROOT / "locales/reason_codes.yaml")
+EXPLAINED = 6  # One explanation takes about 0.15 seconds to check.
 
 
 def promote_candidate(candidate: Candidate, folder: Path) -> Path:
     """Write the bundle that a service in demo mode may load."""
     write_candidate(candidate, folder / "run")
     limits = candidate.configuration.model.gates
-    return promote(folder / "run", candidate.data, folder / "bundles", limits, lambda _: "a test")
+    return promote(
+        folder / "run",
+        candidate.data,
+        folder / "bundles",
+        limits,
+        lambda _: "a test",
+        texts=REASON_TEXTS,
+        cases=EXPLAINED,
+    )
 
 
 @cache

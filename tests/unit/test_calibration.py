@@ -7,7 +7,7 @@ from pathlib import Path
 import numpy as np
 import pytest
 from sklearn.linear_model import LogisticRegression
-from training import small_candidate
+from training import EXPLAINED, promote_candidate, small_candidate
 
 from glassbox.modeling.bundle import load_bundle
 from glassbox.modeling.metrics import reliability
@@ -74,11 +74,14 @@ def test_a_group_without_a_default_still_has_an_interval() -> None:
 def test_the_report_copies_the_metrics_and_draws_the_chart(
     candidate: Candidate, tmp_path: Path
 ) -> None:
-    bundle = write_candidate(candidate, tmp_path)
+    with pytest.raises(ValueError, match="only the results of a promoted bundle"):
+        write_report(write_candidate(candidate, tmp_path / "candidate"), tmp_path)
+    bundle = promote_candidate(candidate, tmp_path)
 
     write_report(bundle, tmp_path)
 
     published = json.loads((tmp_path / METRICS_FILE).read_text(encoding="utf-8"))
     assert published.pop("model_sha256") == load_bundle(bundle).manifest.files["model.txt"]
+    assert published.pop("explanations")["cases"] == EXPLAINED
     assert published == json.loads((bundle / "metrics.json").read_bytes())
     assert (tmp_path / CHART_FILE).read_text(encoding="utf-8").startswith("<svg")

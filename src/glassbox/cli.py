@@ -15,6 +15,7 @@ from glassbox.config import (
     load_feature_registry,
     load_model_settings,
     load_policy_assumptions,
+    load_reason_texts,
     load_service_settings,
 )
 from glassbox.data.synthetic import generate_customers, write_customers
@@ -279,7 +280,10 @@ def promote(
         registry = load_feature_registry(configs / "features.yaml")
         source = load_data_settings(configs / "data.yaml").source(tags["source"])
         limits = load_model_settings(configs / "model.yaml").gates
-        bundle = promote(runs / run_id, load_dataset(source.folder, registry), out, limits, ask)
+        texts = load_reason_texts(configs.parent / "locales" / "reason_codes.yaml")
+        typer.echo("Checking every gate. The explanations of 500 cases take about a minute.")
+        dataset = load_dataset(source.folder, registry)
+        bundle = promote(runs / run_id, dataset, out, limits, ask, texts=texts)
     except OSError as error:
         typer.echo(f"{error.filename}: cannot be read or written ({error.strerror})", err=True)
         raise typer.Exit(1) from None

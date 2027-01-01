@@ -1,6 +1,6 @@
 # Progress
 
-**Milestone:** M4, Explanations, is in progress. Next: M4-07, checks of the explanations.
+**Milestone:** M4, Explanations, is built. Next: M5, Fairness, which starts with M5-01, a known bias in synthetic data.
 
 **Done in M4**
 
@@ -10,6 +10,7 @@
 - `glassbox model compare-dice`, which asks the search and the library DiCE about the same customers and writes `docs/dice_comparison.json`
 - `GET /v1/decisions/{id}/explanation`: sentences and alternatives for the applicant once the decision is final, all details for the staff at any time. Each explanation is stored, recorded in the audit log and erased together with the application
 - "My decision": the outcome first, then the reasons, then what would have changed it, in English and German. The page says it plainly when no change was found, when time ran out and when the reasons cannot be shown
+- The explanation gate: `glassbox model promote` checks 500 explanations from all lanes and refuses a model when one of them is wrong. The counts are in the bundle and in the model card
 
 **Done in M3**
 
@@ -62,6 +63,11 @@
 
 **Decisions since the last update**
 
+- **All 500 checked cases pass.** Among them, an alternative exists for 63% of the borderline cases and for 19% of the proposed declines.
+- The checks work the results out in another way than the code they check: they write each alternative into the raw columns by hand, and try the whole grid where the search found nothing.
+- The sample takes a third from each lane, so its shares say something about each lane and nothing about all applicants.
+- The demo checks 30 explanations and the tests fewer, because 500 take about a minute. The number is part of the gate and of the bundle.
+- Every bundle is still for demo use only. The fairness gate of M5 is the last one missing.
 - The tab "See the status" is now "My decision". It still asks for the reference and the access code each time, and keeps no token.
 - The page fetches the reasons in both languages at once, so that a switch needs no second sign-in.
 - After an approval the page shows no reasons, and while a person is looking it shows none either.

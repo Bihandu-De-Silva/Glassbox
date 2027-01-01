@@ -161,7 +161,7 @@ def test_the_command_ends_with_all_its_processes(folder: Path, to_all: bool) -> 
 def test_an_interrupted_first_start_can_be_repeated(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    def interrupt(run: Path, data: object, out: Path, *_: object) -> None:
+    def interrupt(run: Path, data: object, out: Path, *_: object, **__: object) -> None:
         (out / "half").mkdir(parents=True)
         raise KeyboardInterrupt
 

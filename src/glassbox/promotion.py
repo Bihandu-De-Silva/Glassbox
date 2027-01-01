@@ -4,15 +4,16 @@ Lies beside the packages, like `pipeline.py`, because the gates need several of 
 """
 
 import json
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
 import pandas as pd
 
-from glassbox.config import GateLimits
+from glassbox.config import GateLimits, ReasonTexts
 from glassbox.domain import Lane, ScoreFlag
+from glassbox.explain.checks import CASES, CHECKS, check_explanations
 from glassbox.modeling.bundle import (
     Bundle,
     Gate,
@@ -27,10 +28,7 @@ from glassbox.policy import decide
 REPLAY_FILE = "replay.json"
 REPLAYED = 100
 _TOLERANCE = 1e-9
-NOT_EVALUATED = {
-    "fairness": "arrives with milestone M5",
-    "explanations": "arrives with milestone M4",
-}
+NOT_EVALUATED = {"fairness": "arrives with milestone M5"}
 
 
 class PromotionError(ValueError):
@@ -69,8 +67,14 @@ def promote(
     out: Path,
     limits: GateLimits,
     ask_rationale: Callable[[Sequence[Gate]], str],
+    *,
+    texts: ReasonTexts,
+    cases: int = CASES,
 ) -> Path:
-    """Check every gate, ask for the reason, and write the finished bundle into `out`."""
+    """Check every gate, ask for the reason, and write the finished bundle into `out`.
+
+    `cases` says how many explanations are checked. Only tests and the demo take fewer than 500.
+    """
     folders = [path for path in run.iterdir() if path.is_dir()]
     if len(folders) != 1:
         raise PromotionError(f"{run}: holds no complete candidate")
@@ -81,10 +85,14 @@ def promote(
     expected = json.loads((run / REPLAY_FILE).read_bytes())
 
     def judge(finished: Bundle) -> Promotion:
+        # The customers whose results are published, and none that the model was fitted on
+        measured = data.raw.loc[data.parts[metrics["measured_on"]]]
+        checked = check_explanations(measured, finished, texts, cases)
         gates = [
             _performance(metrics, limits),
             _calibration(metrics, limits),
             _replay(finished, data, expected),
+            _explanations(checked, cases),
             *(
                 Gate(name=name, value="none", limit=why, result=GateResult.NOT_EVALUATED)
                 for name, why in NOT_EVALUATED.items()
@@ -103,6 +111,7 @@ def promote(
             rationale=rationale,
             gates=tuple(gates),
             source=metrics["source"],
+            explanation_checks=checked,
             # Invented customers say nothing about real ones, whatever the gates say.
             demo_only=incomplete or metrics["source"] != "real",
         )
@@ -142,6 +151,19 @@ def _replay(finished: Bundle, data: Dataset, expected: dict[str, dict[str, Any]]
     return _gate(
         "replay", f"{equal} of {len(expected)} equal", f"{REPLAYED} equal decisions", passed
     )
+
+
+def _explanations(checked: Mapping[str, int], cases: int) -> Gate:
+    """Every case must pass every check, and every lane must be in the sample."""
+    missing = [lane.value for lane in Lane if not checked[lane]]
+    broken = [name for name in CHECKS if checked[f"wrong_{name}"]]
+    value = f"{checked['failed']} of {checked['cases']} cases wrong"
+    if broken:
+        value += f" ({', '.join(broken)})"
+    if missing:
+        value += f", no case from {', '.join(missing)}"
+    passed = not checked["failed"] and not missing and checked["cases"] == cases
+    return _gate("explanations", value, f"0 of {cases} from all lanes", passed)
 
 
 def _gate(name: str, value: str, limit: str, passed: bool) -> Gate:

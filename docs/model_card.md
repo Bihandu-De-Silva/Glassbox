@@ -2,7 +2,7 @@
 
 What the model is for, how good it is, and where it should not be trusted. `glassbox model report` writes the tables from the metrics of the bundle, and a test compares them, so no number in them is typed by hand.
 
-> **State on 31 December 2026: in progress.** Explanations, the fairness audit and the review by a person are not finished. The `test` split has not been opened. The final results come from it, once, before version 1.0.
+> **State on 31 December 2026: in progress.** The fairness audit and the review by a person are not finished. The `test` split has not been opened. The final results come from it, once, before version 1.0.
 
 ## Purpose
 
@@ -164,6 +164,34 @@ An approval breaks even when the margin earned equals the loss expected. The mar
 
 A case also goes to a person, at any risk, when one of its features lies beyond what about one in a thousand training customers had in that direction, when more than a quarter of its features are missing, or when the limit asked for is more than 50% above the present one.
 
+## Explanations
+
+A person who is not approved gets up to four reasons and up to three changes that would have led to approval. Both come from this model, and `glassbox model promote` refuses it when any of them is wrong. It takes customers of the `policy` split, a third from each lane, and checks for each of them:
+
+<!-- table: explanations -->
+| Check | Passed, of 500 cases |
+| --- | --- |
+| Contributions add up to the score | 500 |
+| Every alternative leads to approval | 500 |
+| Only the payment and the delay change, and the features follow | 500 |
+| The same case gets the same explanation | 500 |
+| Every reason has a sentence in both languages | 500 |
+| None is found only where none exists | 500 |
+<!-- end: explanations -->
+
+Each check asks the model again, or works out the result in another way. Two things can change in an alternative: a larger latest payment, and fewer months behind. In this sample, such a change would have been enough for:
+
+<!-- table: alternatives -->
+| Lane | Cases | With an alternative | Share |
+| --- | --- | --- | --- |
+| Borderline | 166 | 105 | 63% |
+| Proposed for decline | 166 | 31 | 19% |
+<!-- end: alternatives -->
+
+For most people who are proposed for a decline, nothing they could have done in the latest month would have been enough. Five of the six months are over, and they count too. The page says so instead of inventing advice.
+
+The reasons say what raised the risk in the eyes of the model. They do not prove a cause: paying more may or may not make somebody a safer customer.
+
 ## Limits
 
 - One bank, one country and seven months in 2005. Nothing here transfers to today's customers.
@@ -175,7 +203,6 @@ A case also goes to a person, at any risk, when one of its features lies beyond 
 
 ## Not finished
 
-- **Explanations** (M4): reasons for a decision and what would change it
 - **Fairness** (M5): the audit by gender and age, and the gate that uses it. Until then every bundle is for demo use only
 - **Human review** (M6): an officer cannot decide a case yet
 - **Final results** (M9): one look at the `test` split

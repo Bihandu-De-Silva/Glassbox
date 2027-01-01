@@ -20,7 +20,7 @@ import httpx2
 from alembic import command
 from alembic.config import Config
 
-from glassbox.config import load_data_settings
+from glassbox.config import load_data_settings, load_reason_texts
 from glassbox.config.data import DataSettings, DataSource
 from glassbox.data.prepare import prepare as prepare_data
 from glassbox.data.synthetic import generate_customers, write_customers
@@ -29,9 +29,11 @@ from glassbox.promotion import promote
 
 # Everything is started from the root of the repository, like the other commands.
 CONFIGS = Path("configs")
+LOCALES = Path("locales")
 PAGE = Path("src/glassbox/ui/app.py")
 HOST = "127.0.0.1"
 ROWS = 5_000
+EXPLAINED = 30  # Explanations to check. A real promotion checks 500, which takes a minute.
 REASON = "Written by the demo. The model saw invented customers only."
 SECONDS_TO_START = 120  # The first start on a slow disk compiles hundreds of modules.
 SECONDS_TO_STOP = 10
@@ -118,7 +120,9 @@ def _train(folder: Path, bundles: Path) -> None:
     with TemporaryDirectory(dir=folder, ignore_cleanup_errors=True) as unfinished:
         run, out = Path(unfinished) / "run", Path(unfinished) / "bundles"
         write_candidate(candidate, run)
-        promote(run, candidate.data, out, candidate.configuration.model.gates, lambda _: REASON)
+        texts = load_reason_texts(LOCALES / "reason_codes.yaml")
+        limits = candidate.configuration.model.gates
+        promote(run, candidate.data, out, limits, lambda _: REASON, texts=texts, cases=EXPLAINED)
         out.rename(bundles)
 
 

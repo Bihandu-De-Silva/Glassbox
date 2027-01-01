@@ -97,6 +97,7 @@ class Promotion(_Entry):
     rationale: str = Field(min_length=1)
     gates: tuple[Gate, ...] = Field(min_length=1)
     source: str  # Real or invented customers
+    explanation_checks: dict[str, int]  # How many explanations were checked, and what was wrong
     demo_only: bool
 
 
