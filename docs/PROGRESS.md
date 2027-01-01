@@ -1,6 +1,6 @@
 # Progress
 
-**Milestone:** M6, Oversight. Next: M6-04, the pages for officers.
+**Milestone:** M6, Oversight. Next: M6-06, replaying a decision.
 
 **Done in M6**
 
@@ -8,6 +8,7 @@
 - Staff accounts for officers, auditors and administrators: `POST /v1/auth/staff`, endpoints for the administrator, `glassbox staff`, and demo accounts that work in the demo only. One table says which roles may call which endpoint, and a test tries every role on every endpoint
 - The review API: a queue that is sorted by age and never by risk, a view before the score for borderline cases, and a decision with a category and a written reason. The decision, the step of the case and the audit events are one transaction. When a colleague was faster, the answer shows what they decided
 - Contesting a decline: `POST /v1/decisions/{id}/contest` and a form on "My decision", without having to give a reason. The case goes back to the queue, but not for the officer who declined it. The service and the database both refuse that officer. The applicant also reads which point the officer named as decisive
+- The pages for officers at `/staff`, in English and German: sign-in, the queue with filters, and a case in the order facts, own view, what the model says, decision. Nothing is preselected, and approving takes as many steps as declining. A case that a colleague has decided shows who, when and why. What an applicant wrote is shown as plain text
 
 **Done in M5**
 

@@ -8,12 +8,17 @@ from alembic import command
 from alembic.config import Config
 from api_helpers import ANNA, AUDIT_KEY, BEN, CONFIGS, ROOT, Apply, Officer, reload, submit
 from fastapi.testclient import TestClient
+from pydantic import SecretStr
 from sqlalchemy import Engine
+from sqlalchemy.orm import Session
+from staff_page import PASSWORD, SignIn, connect, enter, open_staff_page
+from streamlit.testing.v1 import AppTest
 from training import promote_candidate, small_candidate
 
 from glassbox.api import create_app
-from glassbox.domain import Decision
-from glassbox.store import create_database_engine
+from glassbox.api.staff import create_account, reset_password
+from glassbox.domain import Decision, Role
+from glassbox.store import create_database_engine, get_staff_account
 
 
 @pytest.fixture(scope="session")
@@ -69,3 +74,26 @@ def apply(client: TestClient, engine: Engine) -> Apply:
         return reload(engine, answer.json()["reference"])
 
     return send
+
+
+@pytest.fixture
+def sign_in(client: TestClient, engine: Engine, monkeypatch: pytest.MonkeyPatch) -> SignIn:
+    """Open the staff page as an officer with this name, or as `auditor` or `admin`."""
+    monkeypatch.chdir(ROOT)
+    monkeypatch.setenv("GLASSBOX_ENV", "production")  # Wins over a .env file on this machine.
+    connect(monkeypatch, client)
+
+    def sign_in(who: str) -> AppTest:
+        role = Role(who) if who in Role else Role.OFFICER
+        key = SecretStr(AUDIT_KEY)
+        with Session(engine) as session:
+            account = get_staff_account(session, who)
+        if account is None:
+            create_account(engine, key, who, role, PASSWORD, by="test")
+        elif account.password_hash == "none":  # noqa: S105  # Only used through the API so far
+            reset_password(engine, key, who, PASSWORD, by="test")
+        page = open_staff_page()
+        enter(page, who, PASSWORD)
+        return page
+
+    return sign_in

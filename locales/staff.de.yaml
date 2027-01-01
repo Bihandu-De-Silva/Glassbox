@@ -1,0 +1,161 @@
+# Der ganze Text der Seiten für Mitarbeitende auf Deutsch. staff.en.yaml hat dieselben Schlüssel.
+# Was Antragstellende lesen, steht in de.yaml und darf keine Wörter von hier verwenden.
+
+staff:
+  title: Glassbox für Mitarbeitende
+  sign_in: Anmelden
+  username: Benutzername
+  password: Passwort
+  for_staff_only: Nur für Mitarbeitende. Antragstellende sehen ihre Entscheidung auf der Startseite.
+  signed_in: "Angemeldet: **{name}**, {role}"
+  sign_out: Abmelden
+  no_pages: >-
+    Für diese Rolle gibt es noch keine Seiten. Die Verwaltung der Konten läuft über den Befehl
+    "glassbox staff".
+  roles:
+    officer: Sachbearbeitung
+    auditor: Revision
+    admin: Verwaltung
+  # Die Namen sind die Codes des Dienstes.
+  problems:
+    sign_in_failed: Benutzername oder Passwort ist falsch, oder das Konto ist gesperrt.
+    invalid_request: Bitte geben Sie Benutzername und Passwort ein.
+    not_signed_in: Ihre Anmeldung ist abgelaufen. Bitte melden Sie sich neu an.
+    not_permitted: Ihr Konto darf das nicht.
+    unavailable: Der Dienst ist gerade nicht erreichbar. Bitte versuchen Sie es in ein paar Minuten noch einmal.
+    case_decided: "Diesen Fall hat schon jemand entschieden. Hier ist das Ergebnis:"
+    case_not_found: Diesen Fall gibt es nicht, oder niemand muss ihn ansehen.
+    second_officer_needed: Die erste Entscheidung in diesem Fall war von Ihnen. Jetzt muss eine andere Person ihn ansehen.
+    preliminary_recorded: Sie haben Ihre Einschätzung schon abgegeben. Sie lässt sich nicht ändern.
+
+queue:
+  heading: Wartende Fälle
+  filters:
+    stage: Art
+    lane: Vorschlag
+    flag: Hinweis
+    all: Alle
+  stage:
+    first: Erste Entscheidung
+    contest: Widerspruch
+  lane:
+    borderline: Grenzfall
+    decline_proposed: Ablehnung vorgeschlagen
+  flag:
+    large_raise: Viel höherer Kreditrahmen
+    data_quality: Fehlende Angaben
+    out_of_distribution: Ungewöhnliches Konto
+  waiting: Wartet seit {time}
+  time:
+    minutes: "{count} Min."
+    hours: "{count} Std."
+    days: "{count} Tg."
+  open: "{reference} öffnen"
+  refresh: Aktualisieren
+  empty: Es warten keine Fälle.
+  none_found: Kein wartender Fall passt zu diesen Filtern.
+  count: "Wartende Fälle: {count}. Der älteste steht oben."
+  more: "Nicht angezeigt: {count} neuere Fälle."
+
+verdict:
+  approve: Genehmigen
+  decline: Ablehnen
+
+category:
+  repayment_history: Wie die Rechnungen bezahlt wurden
+  credit_use: Wie viel vom Kreditrahmen genutzt wird
+  payment_amount: Wie viel bezahlt wurde
+  requested_limit: Der gewünschte Kreditrahmen
+  unclear_data: Fehlende oder widersprüchliche Angaben
+  other_circumstances: Andere Umstände
+
+case:
+  back: Zurück zu den wartenden Fällen
+  facts: Die Fakten
+  requested_limit: "Gewünschter Kreditrahmen:"
+  erased: Die Einzelheiten dieses Antrags wurden gelöscht.
+  statement: Was die antragstellende Person sagt
+  no_statement: Die Person hat eine zweite Prüfung ohne Begründung verlangt. Das ist ihr Recht.
+  flag:
+    large_raise: Der gewünschte Kreditrahmen liegt mehr als 50 % über dem jetzigen. Das Modell weiß nicht, was eine solche Erhöhung bewirkt.
+    data_quality: Wichtige Angaben fehlen. Die Schätzung ist deshalb weniger verlässlich.
+    out_of_distribution: Dieses Konto ist anders als die, aus denen das Modell gelernt hat. Die Schätzung ist deshalb weniger verlässlich.
+  earlier: Was schon entschieden wurde
+  decision: Ihre Entscheidung
+  verdict: Wie entscheiden Sie?
+  category: Was war der wichtigste Punkt?
+  category_hint: Nach einer Ablehnung kann die antragstellende Person diesen Punkt lesen.
+  choose: Bitte wählen
+  rationale: Warum?
+  rationale_hint: >-
+    Mindestens 10 Zeichen, in Ihren eigenen Worten. Das lesen Kolleginnen, Kollegen und die Revision,
+    aber nicht die antragstellende Person. Bitte nennen Sie keine Namen und keine persönlichen Angaben.
+  incomplete: Bitte wählen Sie eine Entscheidung und den wichtigsten Punkt, und begründen Sie sie mit mindestens 10 Zeichen.
+  save: Entscheidung speichern
+  saved:
+    approve: "Gespeichert: genehmigt. Die antragstellende Person kann es jetzt sehen."
+    decline: "Gespeichert: abgelehnt. Die antragstellende Person kann es jetzt mit den Gründen sehen."
+
+preliminary:
+  heading: Was meinen Sie?
+  intro: >-
+    Bitte sehen Sie sich die Fakten an und sagen Sie, was Sie meinen. Danach sehen Sie, was das
+    Modell sagt. Ihre Einschätzung wird gespeichert und lässt sich nicht ändern. Sie können später
+    trotzdem anders entscheiden.
+  question: Ihre vorläufige Einschätzung
+  missing: Bitte wählen Sie eine der beiden Antworten.
+  send: Einschätzung speichern
+
+assessment:
+  heading: Was das Modell sagt
+  your_view: "Ihre Einschätzung, bevor Sie das gesehen haben: **{view}**."
+  risk: "Geschätztes Risiko, dass die nächste Zahlung ausbleibt: **{risk}**"
+  lane:
+    borderline: Die Schätzung ist für einen Vorschlag nicht eindeutig genug, oder oben steht ein Hinweis zu diesem Fall.
+    decline_proposed: Das System schlägt eine Ablehnung vor. Das ist ein Vorschlag, und Sie entscheiden.
+  limits: >-
+    Das ist eine Schätzung aus dem früheren Verhalten anderer Kundinnen und Kunden. Sie kann falsch
+    sein und kennt die Umstände dieser Person nicht.
+  unavailable: Die Einzelheiten der Schätzung können nicht angezeigt werden.
+  latest_status_decides: >-
+    Mehr als die Hälfte dessen, was das Risiko erhöht, kommt allein vom letzten Zahlungsstatus.
+    Bitte prüfen Sie, ob eine einzige verspätete Zahlung als Grund genügt.
+  reasons: "Das sprach am stärksten gegen eine Genehmigung:"
+  alternatives: "Jede dieser Änderungen hätte für sich zu einer automatischen Genehmigung geführt:"
+  none_found: Die Suche fand keine Änderung der letzten Zahlungen, die zu einer automatischen Genehmigung geführt hätte.
+  none_found_in_time: Die Zeit reichte nicht, um eine Änderung zu finden, die zu einer automatischen Genehmigung geführt hätte.
+  not_needed: Es wurde nicht nach Alternativen gesucht, weil die Schätzung allein eine Genehmigung erlauben würde.
+  search_failed: Die Suche nach Alternativen ist fehlgeschlagen.
+  contributions: Alles, was das Modell gewichtet hat
+  contributions_help: >-
+    Die größte Wirkung steht oben. Die Zahlen folgen der Skala des Modells (Log-Odds). Sie lassen
+    sich miteinander vergleichen, sind aber keine Prozentwerte.
+  feature: Angabe
+  effect: Wirkung auf das Risiko
+  size: Stärke
+  raises: erhöht es
+  lowers: senkt es
+  no_effect: fast keine
+
+result:
+  approve: "**Genehmigt** von {name}, {time}"
+  decline: "**Abgelehnt** von {name}, {time}"
+  category: "Wichtigster Punkt:"
+
+# Die Namen sind die aus configs/features.yaml.
+features:
+  months_late: Monate im Rückstand, jetzt
+  months_late_before: Monate im Rückstand, einen Monat früher
+  limit_use: Genutzter Anteil des Kreditrahmens, jetzt
+  limit_use_before: Genutzter Anteil des Kreditrahmens, einen Monat früher
+  bill_change: Anstieg der Rechnung über 2 Monate
+  paid_share: Bezahlter Anteil der letzten 2 Rechnungen
+  latest_paid_share: Bezahlter Anteil der letzten Rechnung
+  payment_to_limit: Letzte 2 Zahlungen im Verhältnis zum Kreditrahmen
+  worst_delay: Längster Rückstand in 6 Monaten
+  months_with_delay: Anzahl der Monate mit Rückstand
+  average_limit_use: Durchschnittlich genutzter Anteil des Kreditrahmens, 6 Monate
+  bill_change_six_months: Anstieg der Rechnung über 6 Monate
+  paid_share_six_months: Bezahlter Anteil der Rechnungen, 6 Monate
+  payment_to_limit_six_months: Zahlungen im Verhältnis zum Kreditrahmen, 6 Monate
+  months_without_payment: Anzahl der Monate ohne Zahlung

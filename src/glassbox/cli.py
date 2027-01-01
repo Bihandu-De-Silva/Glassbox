@@ -88,6 +88,7 @@ def demo(
         with running(settings) as demo:
             typer.echo(f"\n  Open in the browser:  {demo.page_url}")
             typer.echo(f"  API:                  {demo.api_url}/docs")
+            typer.echo(f"  For staff:            {demo.page_url}/staff")
             typer.echo(f"  Staff accounts:       {', '.join(DEMO_ACCOUNTS)}")
             typer.echo(f"  Password for each:    {DEMO_PASSWORD}")
             typer.echo("\nAll data is synthetic. Press Ctrl+C to stop.")

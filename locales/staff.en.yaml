@@ -1,0 +1,160 @@
+# All text of the staff pages in English. staff.de.yaml has the same keys.
+# What applicants read is in en.yaml, and must not use words from here.
+
+staff:
+  title: Glassbox for staff
+  sign_in: Sign in
+  username: Username
+  password: Password
+  for_staff_only: For staff only. Applicants see their decision on the start page.
+  signed_in: "Signed in: **{name}**, {role}"
+  sign_out: Sign out
+  no_pages: >-
+    There are no pages for this role yet. An administrator manages accounts with the command
+    "glassbox staff".
+  roles:
+    officer: officer
+    auditor: auditor
+    admin: administrator
+  # The names are the codes of the service.
+  problems:
+    sign_in_failed: Username or password is wrong, or the account is locked.
+    invalid_request: Please enter your username and your password.
+    not_signed_in: Your sign-in has ended. Please sign in again.
+    not_permitted: Your account may not do this.
+    unavailable: The service is not available at the moment. Please try again in a few minutes.
+    case_decided: "A colleague has decided this case. Here is the result:"
+    case_not_found: This case does not exist, or nobody has to look at it.
+    second_officer_needed: You made the first decision on this case. Somebody else has to look at it now.
+    preliminary_recorded: You have given your view already. It cannot be changed.
+
+queue:
+  heading: Waiting cases
+  filters:
+    stage: Kind
+    lane: Proposal
+    flag: Note
+    all: All
+  stage:
+    first: First decision
+    contest: Contested
+  lane:
+    borderline: Borderline
+    decline_proposed: Decline proposed
+  flag:
+    large_raise: Much higher limit
+    data_quality: Missing details
+    out_of_distribution: Unusual account
+  waiting: Waiting for {time}
+  time:
+    minutes: "{count} min"
+    hours: "{count} h"
+    days: "{count} d"
+  open: Open {reference}
+  refresh: Refresh
+  empty: No cases are waiting.
+  none_found: No waiting case fits these filters.
+  count: "Waiting cases: {count}. The oldest comes first."
+  more: "Not shown: {count} newer cases."
+
+verdict:
+  approve: Approve
+  decline: Decline
+
+category:
+  repayment_history: How the bills were paid
+  credit_use: How much of the limit is in use
+  payment_amount: How much was paid
+  requested_limit: The limit asked for
+  unclear_data: Missing or contradictory details
+  other_circumstances: Other circumstances
+
+case:
+  back: Back to the waiting cases
+  facts: The facts
+  requested_limit: "Limit asked for:"
+  erased: The details of this application have been erased.
+  statement: What the applicant says
+  no_statement: The applicant asked for a second look without giving a reason. That is their right.
+  flag:
+    large_raise: The limit asked for is more than 50% above the present one. The model does not know what such a raise does.
+    data_quality: Important details are missing, so the estimate is less reliable.
+    out_of_distribution: This account is unlike those that the model learned from, so the estimate is less reliable.
+  earlier: What a colleague decided
+  decision: Your decision
+  verdict: What do you decide?
+  category: What was the main point?
+  category_hint: After a decline, the applicant can read this point.
+  choose: Please choose
+  rationale: Why?
+  rationale_hint: >-
+    At least 10 characters, in your own words. Colleagues and auditors read this, applicants do not.
+    Please leave out names and other personal details.
+  incomplete: Please choose a decision and a main point, and write at least 10 characters about why.
+  save: Save the decision
+  saved:
+    approve: "Saved: approved. The applicant can see it now."
+    decline: "Saved: declined. The applicant can see it now, with the reasons."
+
+preliminary:
+  heading: What do you think?
+  intro: >-
+    Please look at the facts and say what you think. After that you see what the model says.
+    Your view is recorded and cannot be changed. You are free to decide differently later.
+  question: Your view for now
+  missing: Please choose one of the two.
+  send: Record my view
+
+assessment:
+  heading: What the model says
+  your_view: "Your view before you saw this: **{view}**."
+  risk: "Estimated risk that the next payment is missed: **{risk}**"
+  lane:
+    borderline: The estimate is not clear enough for a proposal, or the case has a note above.
+    decline_proposed: The system proposes a decline. That is a proposal, and the decision is yours.
+  limits: >-
+    This is an estimate from the past behaviour of other customers. It can be wrong, and it does not
+    know the circumstances of this person.
+  unavailable: The details of the estimate cannot be shown.
+  latest_status_decides: >-
+    More than half of what raises the risk comes from the latest payment status alone. Please check
+    whether a single late payment is reason enough.
+  reasons: "What counted most against approval:"
+  alternatives: "Any one of these changes would have led to an automatic approval:"
+  none_found: The search found no change of the latest payments that would have led to an automatic approval.
+  none_found_in_time: The search ran out of time before it found a change that would have led to an automatic approval.
+  not_needed: No alternatives were looked for, because the estimate alone would allow an approval.
+  search_failed: The search for alternatives failed.
+  contributions: Everything the model weighed
+  contributions_help: >-
+    Largest effect first. The numbers are on the scale of the model (log-odds) and can be compared
+    with each other, but they are not percentages.
+  feature: Detail
+  effect: Effect on the risk
+  size: Size
+  raises: raises it
+  lowers: lowers it
+  no_effect: almost none
+
+result:
+  approve: "**Approved** by {name}, {time}"
+  decline: "**Declined** by {name}, {time}"
+  category: "Main point:"
+
+# The names are those of configs/features.yaml.
+features:
+  months_late: Months behind now
+  months_late_before: Months behind one month earlier
+  limit_use: Share of the limit in use now
+  limit_use_before: Share of the limit in use one month earlier
+  bill_change: Growth of the bill over 2 months
+  paid_share: Share of the last 2 bills paid
+  latest_paid_share: Share of the latest bill paid
+  payment_to_limit: Last 2 payments compared with the limit
+  worst_delay: Longest delay in 6 months
+  months_with_delay: Number of months with a delay
+  average_limit_use: Average share of the limit in use, 6 months
+  bill_change_six_months: Growth of the bill over 6 months
+  paid_share_six_months: Share of the bills paid, 6 months
+  payment_to_limit_six_months: Payments compared with the limit, 6 months
+  months_without_payment: Number of months without a payment

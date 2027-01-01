@@ -6,8 +6,9 @@ from pathlib import Path
 
 import pytest
 
-from glassbox.config import load_sample_accounts
-from glassbox.domain import Category
+from glassbox.config import load_feature_registry, load_sample_accounts
+from glassbox.domain import Category, Lane, ScoreFlag, Stage, Verdict
+from glassbox.ui.staff_reviews import CATEGORIES, FILTERS, VERDICTS
 from glassbox.ui.text import (
     LANGUAGES,
     format_date,
@@ -26,8 +27,9 @@ BANNED = {
 }
 
 
-def test_both_languages_have_the_same_texts() -> None:
-    english, german = (load_text(language, LOCALES) for language in LANGUAGES)
+@pytest.mark.parametrize("prefix", ["", "staff."])
+def test_both_languages_have_the_same_texts(prefix: str) -> None:
+    english, german = (load_text(f"{prefix}{language}", LOCALES) for language in LANGUAGES)
 
     assert english.keys() == german.keys()
     assert all(isinstance(text, str) and text.strip() for text in english.values())
@@ -107,6 +109,29 @@ def test_no_page_turns_text_into_html() -> None:
     pages = (LOCALES.parent / "src/glassbox/ui").rglob("*.py")
 
     assert [page.name for page in pages if "unsafe_allow_html" in page.read_text("utf-8")] == []
+
+
+def test_the_staff_texts_leave_those_of_the_applicants_alone() -> None:
+    assert not load_text("en", LOCALES).keys() & load_text("staff.en", LOCALES).keys()
+
+
+def test_the_staff_pages_name_everything_the_service_can_say() -> None:
+    texts = load_text("staff.en", LOCALES)
+    registry = load_feature_registry(LOCALES.parent / "configs/features.yaml")
+
+    assert {name for name in texts if name.startswith("features.")} == {
+        f"features.{feature.name}" for feature in registry.features
+    }
+    assert {f"category.{name}" for name in CATEGORIES} == {f"category.{name}" for name in Category}
+    assert set(VERDICTS) == set(Verdict)
+    assert set(FILTERS["flag"]) == set(ScoreFlag)
+    assert set(FILTERS["stage"]) == set(Stage)
+    assert set(FILTERS["lane"]) == set(Lane) - {Lane.AUTO_APPROVE}
+    needed = [f"category.{name}" for name in CATEGORIES] + [f"verdict.{name}" for name in VERDICTS]
+    needed += [f"queue.{name}.{value}" for name, values in FILTERS.items() for value in values]
+    needed += [f"case.flag.{flag}" for flag in ScoreFlag]
+    needed += [f"assessment.lane.{lane}" for lane in FILTERS["lane"]]
+    assert set(needed) <= texts.keys()
 
 
 @pytest.mark.parametrize("language", LANGUAGES)

@@ -142,7 +142,7 @@ def test_the_command_ends_with_all_its_processes(folder: Path, to_all: bool) -> 
         if "Press Ctrl+C" in line:
             break
     urls = [word.removesuffix("/docs") for word in "".join(lines).split() if "http://" in word]
-    assert len(urls) == 2
+    assert len(urls) == 3  # For applicants, the API and the staff
     assert all(is_open(url) for url in urls)
 
     if to_all:

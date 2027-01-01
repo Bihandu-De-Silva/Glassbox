@@ -11,13 +11,18 @@ from typing import Any
 import streamlit as st
 
 from glassbox.ui import client
+from glassbox.ui.layout import (
+    begin_page,
+    choose_language,
+    describe_changes,
+    load_texts,
+    show_history,
+)
 from glassbox.ui.settings import UiSettings
 from glassbox.ui.state import Attempt, new_attempt
 from glassbox.ui.text import (
     LANGUAGES,
     format_date,
-    format_number,
-    load_text,
     parse_number,
     rewrite_number,
 )
@@ -27,30 +32,12 @@ FIELDS = ("account_id", *NUMBERS)
 TABS = ("apply.tab", "decision.tab")
 CREDENTIALS = ("reference", "access_code")
 
-# Streamlit's own hints in a field, such as "Press Enter to apply", exist in English only.
-# Its grey for captions has too little contrast.
-_STYLE = """<style>
-[data-testid="InputInstructions"] {display: none}
-[data-testid="stCaptionContainer"], [data-testid="stCaptionContainer"] * {
-  color: #595959; opacity: 1
-}
-</style>"""
-
 
 def show_page() -> None:
     settings = UiSettings()
     state = st.session_state
     language, text = _choose_language()
-    st.set_page_config(page_title=text["page.title"], page_icon=":material/balance:")
-    st.html(_STYLE)
-    # Screen readers need the language. It is one of LANGUAGES, never text from outside.
-    st.html(
-        f"<script>document.documentElement.lang = '{language}'</script>",
-        unsafe_allow_javascript=True,
-    )
-    if settings.env == "demo":
-        st.warning(text["page.demo_banner"], icon=":material/science:")
-    st.title(text["page.title"])
+    begin_page(text["page.title"], language, text, settings)
     st.write(text["page.intro"])
 
     apply, decision = st.tabs([text[name] for name in TABS], key="tab", on_change="rerun")
@@ -65,19 +52,8 @@ def show_page() -> None:
 
 def _choose_language() -> tuple[str, dict[str, str]]:
     state = st.session_state
-    browser = (st.context.locale or "").lower()
-    preferred = "de" if browser.startswith("de") else "en"
-    texts = {code: load_text(code) for code in LANGUAGES}
-    language = st.segmented_control(
-        texts["en"]["page.language"],
-        LANGUAGES,
-        default=preferred,
-        required=True,
-        format_func=lambda code: texts[code]["page.language_name"],
-        key="language",
-        bind="query-params",
-    )
-    language = language or preferred
+    texts = load_texts("")
+    language = choose_language(texts)
     if state.get("shown_language", language) != language:
         _translate_form(state.shown_language, language)
         for name in TABS:  # Stay on the same tab, although its name changes.
@@ -149,25 +125,9 @@ def _show_fields(problems: Mapping[str, str], language: str, text: dict[str, str
         st.caption(text["fields.account_id.hint"])
         _show_problem("account_id", problems, text)
     if chosen is not None:
-        _show_history(accounts[chosen], language, text)
+        show_history(accounts[chosen], language, text)
     for name in NUMBERS:
         _show_input(name, problems, text, max_chars=20)
-
-
-def _show_history(history: client.History, language: str, text: dict[str, str]) -> None:
-    limit = format_number(history.current_limit, language)
-    st.write(f"{text['history.current_limit']} **{limit}**")
-    rows = [
-        {
-            text["history.month"]: text[f"history.months.{position}"],
-            text["history.bill"]: format_number(month.bill, language),
-            text["history.payment"]: format_number(month.payment, language),
-            text["history.months_late"]: format_number(month.months_late, language),
-        }
-        for position, month in enumerate(history.months)
-    ]
-    st.table(rows, hide_index=True)
-    st.caption(text["history.simulated"])
 
 
 def _start_sending() -> None:
@@ -297,7 +257,7 @@ def _show_explanation(
     st.write(text["alternatives.intro"])
     st.markdown(
         "\n".join(
-            f"- {_describe(alternative.changes, language, text)}"
+            f"- {describe_changes(alternative.changes, language, text)}"
             for alternative in explanation.alternatives
         )
     )
@@ -327,18 +287,6 @@ def _show_contest(view: client.DecisionView, language: str, text: dict[str, str]
 
 def _start_contest() -> None:
     st.session_state.contesting = st.session_state.statement
-
-
-def _describe(changes: client.Changes, language: str, text: dict[str, str]) -> str:
-    """Put one alternative into words, with both changes in one line if there are two."""
-    parts = {"latest_payment": changes.latest_payment, "months_late": changes.months_late}
-    return text["alternatives.and"].join(
-        text[f"alternatives.{name}"].format(
-            before=format_number(change.before, language), to=format_number(change.to, language)
-        )
-        for name, change in parts.items()
-        if change is not None
-    )
 
 
 def _start_sign_in() -> None:

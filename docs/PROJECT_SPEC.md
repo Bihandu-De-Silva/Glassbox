@@ -890,6 +890,7 @@ Multi-stage build, non-root user, read-only file system apart from the data volu
 | **Apply** | The account, its simulated history, the limit asked for, an example, inline errors | Gender, age, marital status or education fields |
 | **My decision** | Outcome, reasons, alternatives, language switch, letter, contest button | Score, or "declined" before confirmation |
 | **Contest** | Free-text view, what happens next, confirmation | A requirement to justify the request |
+| **Staff sign-in** | Username, password, role after signing in | A link from the pages of applicants |
 | **Review queue** | Lane, waiting time, flags, filters | Sorting by risk by default |
 | **Review case** | Facts, preliminary view, then score, reasons and alternatives; rationale; letter preview | A preselected decision |
 | **Audit** | Timeline, replay, chain check | Editing of any kind |

@@ -95,7 +95,8 @@ When something fails, it fails **towards a person, never towards an automatic ou
 | Staff accounts with roles, and one table that says who may call which endpoint | ✅ Works; no limit on sign-in attempts yet |
 | The review API: queue, a view before the score, a decision with a reason | ✅ Works |
 | Contesting a decline, with a second officer | ✅ Works |
-| Review by an officer, letters | ⏳ Planned |
+| Pages for officers: queue, case, decision, in English and German | ✅ Works; German is a draft |
+| Letters | ⏳ Planned |
 
 In `src/glassbox/`, `domain`, `config`, `features`, `data`, `modeling`, `explain`, `fairness`, `policy`, `audit`, `store`, `api`, `ui` and the files beside them contain code. The other packages contain only their descriptions for now.
 
