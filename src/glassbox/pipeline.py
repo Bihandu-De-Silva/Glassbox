@@ -22,7 +22,7 @@ from glassbox.config import (
     parse_yaml,
 )
 from glassbox.data.records import git_state
-from glassbox.domain import Lane
+from glassbox.domain import Lane, ScoreFlag
 from glassbox.modeling.baselines import LOGISTIC, predict_baselines
 from glassbox.modeling.bundle import Provenance, write_bundle
 from glassbox.modeling.calibration import Method, compare_methods
@@ -37,6 +37,7 @@ from glassbox.modeling.metrics import (
     reliability,
     share,
 )
+from glassbox.modeling.reference import Flags, flag_unusual
 from glassbox.modeling.train import TrainingResult, train
 from glassbox.policy import decide, derive_policy
 
@@ -84,6 +85,7 @@ class Candidate:
     calibration: Mapping[str, Method]
     reliability: Sequence[Bin]
     policy: PolicySettings
+    flags: Sequence[Flags]  # Of each case on the split that everything is measured on
     lanes: Mapping[Lane, LaneShare]
     sensitivity: Sequence[Mapping[str, Any]]
 
@@ -101,6 +103,10 @@ class Candidate:
             "calibration": {name: asdict(method) for name, method in self.calibration.items()},
             "reliability": [asdict(one) for one in self.reliability],
             "policy": self.policy.model_dump(),
+            "flags": {
+                flag.value: sum(flag in found for found in self.flags) / len(self.flags)
+                for flag in (ScoreFlag.DATA_QUALITY, ScoreFlag.OUT_OF_DISTRIBUTION)
+            },
             "lanes": {lane.value: asdict(share) for lane, share in self.lanes.items()},
             "sensitivity": list(self.sensitivity),
             "tuning": dict(self.result.tuned.parameters),
@@ -130,6 +136,7 @@ def train_candidate(source: str, folder: Path, configuration: Configuration) -> 
     economics, seed = configuration.economics, configuration.model.seed
     scores = predictions[CANDIDATE].tolist()
     policy = derive_policy(scores, configuration.assumptions, MEASURED_ON)
+    flags = flag_unusual(data.unlimited.loc[data.parts[MEASURED_ON]], result.reference)
     return Candidate(
         source=source,
         configuration=configuration,
@@ -143,8 +150,9 @@ def train_candidate(source: str, folder: Path, configuration: Configuration) -> 
         calibration=compare_methods(result.model, data, MEASURED_ON, economics, seed=seed),
         reliability=reliability(target, predictions[CANDIDATE]),
         policy=policy,
-        lanes=_lanes(scores, target, policy),
-        sensitivity=_sensitivity(scores, target, configuration.assumptions),
+        flags=flags,
+        lanes=_lanes(scores, flags, target, policy),
+        sensitivity=_sensitivity(scores, flags, target, configuration.assumptions),
     )
 
 
@@ -157,7 +165,7 @@ def write_candidate(candidate: Candidate, out: Path) -> Path:
         registry_yaml=candidate.configuration.registry_yaml,
         policy=candidate.policy,
         metrics=candidate.metrics,
-        reference_stats=candidate.result.reference_stats,
+        reference=candidate.result.reference,
         provenance=Provenance(
             created_at=datetime.now(UTC),
             git_sha=git_sha,
@@ -176,24 +184,27 @@ def _economics(assumptions: PolicyAssumptions) -> Economics:
 
 
 def _lanes(
-    scores: Sequence[float], target: Iterable[int], policy: PolicySettings
+    scores: Sequence[float], flags: Sequence[Flags], target: Iterable[int], policy: PolicySettings
 ) -> dict[Lane, LaneShare]:
     """Count the cases in each lane, and the defaults among them."""
     outcomes: dict[Lane, list[int]] = {lane: [] for lane in Lane}
-    for score, outcome in zip(scores, target, strict=True):
-        outcomes[decide(score, frozenset(), policy)].append(outcome)
+    for score, found, outcome in zip(scores, flags, target, strict=True):
+        outcomes[decide(score, found, policy)].append(outcome)
     return {
         lane: LaneShare(
-            rows=len(found),
-            share=len(found) / len(scores),
-            default_rate=share(sum(found), len(found)) if found else None,
+            rows=len(cases),
+            share=len(cases) / len(scores),
+            default_rate=share(sum(cases), len(cases)) if cases else None,
         )
-        for lane, found in outcomes.items()
+        for lane, cases in outcomes.items()
     }
 
 
 def _sensitivity(
-    scores: Sequence[float], target: Iterable[int], assumptions: PolicyAssumptions
+    scores: Sequence[float],
+    flags: Sequence[Flags],
+    target: Iterable[int],
+    assumptions: PolicyAssumptions,
 ) -> list[dict[str, Any]]:
     """Derive the policy again for other margins and losses, because both are assumptions."""
     labels, rows = list(target), []
@@ -203,7 +214,7 @@ def _sensitivity(
             policy = derive_policy(scores, assumed, MEASURED_ON)
         except ValueError:  # Break-even is so low that hardly anybody lies below it.
             continue
-        lanes = _lanes(scores, labels, policy)
+        lanes = _lanes(scores, flags, labels, policy)
         approved = lanes[Lane.AUTO_APPROVE].default_rate
         rows.append(
             {

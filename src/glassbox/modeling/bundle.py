@@ -22,6 +22,7 @@ from pydantic import AwareDatetime, BaseModel, ConfigDict, Field
 
 from glassbox.config import FeatureRegistry, PolicySettings, parse_yaml
 from glassbox.features import Limits, build_features
+from glassbox.modeling.reference import TrainingReference
 
 MANIFEST = "manifest.json"
 CONTENT = (
@@ -99,6 +100,7 @@ class Bundle:
     manifest: Manifest
     model: CreditModel
     policy: PolicySettings
+    reference: TrainingReference
 
 
 def write_bundle(
@@ -108,7 +110,7 @@ def write_bundle(
     registry_yaml: bytes,
     policy: PolicySettings,
     metrics: Mapping[str, Any],
-    reference_stats: Mapping[str, Any],
+    reference: TrainingReference,
     provenance: Provenance,
 ) -> Path:
     """Write a new bundle folder inside `out` and return its path. Bundles are never replaced."""
@@ -119,7 +121,7 @@ def write_bundle(
         "metrics.json": _json(metrics),
         "model.txt": model.booster.model_to_string().encode(),
         "policy.yaml": yaml.safe_dump(policy.model_dump(), sort_keys=False).encode(),
-        "reference_stats.json": _json(reference_stats),
+        "reference_stats.json": _json(reference.model_dump()),
     }
     manifest = Manifest(
         **provenance.model_dump(),
@@ -149,7 +151,13 @@ def load_bundle(folder: Path) -> Bundle:
     limits = LimitTable.model_validate_json(content["limits.json"]).limits
     if set(limits) != set(registry.winsorised):
         raise BundleError(f"{folder}: limits.json and features.yaml list different features")
-    return Bundle(manifest, CreditModel(booster, calibrator, registry, limits), policy)
+    reference = TrainingReference.model_validate_json(content["reference_stats.json"])
+    if set(reference.features) != set(booster.feature_name()):
+        raise BundleError(
+            f"{folder}: reference_stats.json and features.yaml list different features"
+        )
+    model = CreditModel(booster, calibrator, registry, limits)
+    return Bundle(manifest, model, policy, reference)
 
 
 def _read_verified(folder: Path) -> tuple[Manifest, dict[str, bytes]]:

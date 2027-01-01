@@ -61,6 +61,26 @@ def use_accounts(client: TestClient, accounts: dict[str, AccountHistory]) -> Non
     state.service = replace(state.service, accounts=accounts)
 
 
+def test_an_unusual_account_goes_to_a_person_at_any_probability(
+    client: TestClient, engine: Engine, bundle: Path
+) -> None:
+    # Pays three times the limit in the latest month. Valid, but hardly anybody does.
+    usual = ACCOUNTS["SAMPLE-01"]
+    latest = usual.months[0].model_copy(update={"payment": 3 * usual.current_limit})
+    unusual = usual.model_copy(update={"months": (latest, *usual.months[1:])})
+    use_accounts(client, {"SAMPLE-01": unusual})
+
+    answer = submit(client, LOW_RISK).json()
+
+    assert answer["status"] == "in_review"
+    with Session(engine) as session:
+        decision = get_decision(session, answer["reference"])
+    assert decision is not None
+    assert decision.score.flags == {ScoreFlag.OUT_OF_DISTRIBUTION}
+    assert decision.score.probability < load_bundle(bundle).policy.t_low
+    assert decision.lane is Lane.BORDERLINE
+
+
 # Accept, decide and record
 
 

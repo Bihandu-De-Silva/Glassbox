@@ -467,6 +467,8 @@ About 22% of the customers in the data defaulted, so the average case lies above
 
 The model scores how the account was used, not the limit asked for. A request of more than `max_auto_raise` above the present limit, 50% for now, is therefore flagged `large_raise` and goes to a person (ADR-018).
 
+A case is flagged `out_of_distribution` when one of its features lies beyond what about one in a thousand training customers had in that direction, or belongs to a group that is new, and `data_quality` when more than a quarter of its features are missing.
+
 A flagged case with p ≥ `t_high` stays in `DECLINE_PROPOSED`. A person decides in both lanes, and this one does not hide the high risk. A missing or invalid probability is an error and never leads to a lane.
 
 `t_low` and `t_high` sit either side of `break_even`, or on it. The band is widened until the borderline lane holds about 10% of cases on the `policy` split, which stands for review capacity.

@@ -106,6 +106,10 @@
       }
     }
   },
+  "flags": {
+    "data_quality": 0.0,
+    "out_of_distribution": 0.008333333333333333
+  },
   "gain_over_logistic_regression": {
     "approval_rate": {
       "high": -0.007000000000000004,
@@ -274,21 +278,21 @@
   "lanes": {
     "auto_approve": {
       "default_rate": {
-        "high": 0.11884741503162793,
-        "low": 0.08987672684759418,
-        "value": 0.10346854791299236
+        "high": 0.11877807262943381,
+        "low": 0.08975146837191832,
+        "value": 0.10336680448907265
       },
-      "rows": 1701,
-      "share": 0.567
+      "rows": 1693,
+      "share": 0.5643333333333334
     },
     "borderline": {
       "default_rate": {
-        "high": 0.2516858073478816,
-        "low": 0.16112399288935642,
-        "value": 0.2026578073089701
+        "high": 0.24885441107463685,
+        "low": 0.15979200935026833,
+        "value": 0.20064724919093851
       },
-      "rows": 301,
-      "share": 0.10033333333333333
+      "rows": 309,
+      "share": 0.103
     },
     "decline_proposed": {
       "default_rate": {
@@ -412,15 +416,15 @@
     {
       "break_even": 0.14285714285714288,
       "default_rate_among_approved": {
-        "high": 0.1152511211673132,
-        "low": 0.08243314559523046,
-        "value": 0.09761904761904762
+        "high": 0.11588807018090133,
+        "low": 0.0828972023625918,
+        "value": 0.09816440542697526
       },
       "loss_given_default": 0.3,
       "margin": 0.05,
       "shares": {
-        "auto_approve": 0.42,
-        "borderline": 0.10066666666666667,
+        "auto_approve": 0.4176666666666667,
+        "borderline": 0.103,
         "decline_proposed": 0.47933333333333333
       },
       "t_high": 0.1542,
@@ -429,15 +433,15 @@
     {
       "break_even": 0.1,
       "default_rate_among_approved": {
-        "high": 0.0872547095951307,
-        "low": 0.04654210418847306,
-        "value": 0.06394316163410302
+        "high": 0.08771531967392816,
+        "low": 0.04679337922306699,
+        "value": 0.06428571428571428
       },
       "loss_given_default": 0.45,
       "margin": 0.05,
       "shares": {
-        "auto_approve": 0.18766666666666668,
-        "borderline": 0.10033333333333333,
+        "auto_approve": 0.18666666666666668,
+        "borderline": 0.10133333333333333,
         "decline_proposed": 0.712
       },
       "t_high": 0.1091,
@@ -446,15 +450,15 @@
     {
       "break_even": 0.07692307692307693,
       "default_rate_among_approved": {
-        "high": 0.12241815040488291,
-        "low": 0.046923968553332,
-        "value": 0.07653061224489796
+        "high": 0.12364045261269807,
+        "low": 0.047413562316416975,
+        "value": 0.07731958762886598
       },
       "loss_given_default": 0.6,
       "margin": 0.05,
       "shares": {
-        "auto_approve": 0.06533333333333333,
-        "borderline": 0.1,
+        "auto_approve": 0.06466666666666666,
+        "borderline": 0.10066666666666667,
         "decline_proposed": 0.8346666666666667
       },
       "t_high": 0.0853,
@@ -463,15 +467,15 @@
     {
       "break_even": 0.25,
       "default_rate_among_approved": {
-        "high": 0.13190215428929458,
-        "low": 0.10396615777170906,
-        "value": 0.11721432074546347
+        "high": 0.13176925669288647,
+        "low": 0.10375509375418637,
+        "value": 0.11703703703703704
       },
       "loss_given_default": 0.3,
       "margin": 0.1,
       "shares": {
-        "auto_approve": 0.6796666666666666,
-        "borderline": 0.1,
+        "auto_approve": 0.675,
+        "borderline": 0.10466666666666667,
         "decline_proposed": 0.22033333333333333
       },
       "t_high": 0.2945,
@@ -480,15 +484,15 @@
     {
       "break_even": 0.18181818181818182,
       "default_rate_among_approved": {
-        "high": 0.11884741503162793,
-        "low": 0.08987672684759418,
-        "value": 0.10346854791299236
+        "high": 0.11877807262943381,
+        "low": 0.08975146837191832,
+        "value": 0.10336680448907265
       },
       "loss_given_default": 0.45,
       "margin": 0.1,
       "shares": {
-        "auto_approve": 0.567,
-        "borderline": 0.10033333333333333,
+        "auto_approve": 0.5643333333333334,
+        "borderline": 0.103,
         "decline_proposed": 0.33266666666666667
       },
       "t_high": 0.1977,
@@ -497,15 +501,15 @@
     {
       "break_even": 0.14285714285714288,
       "default_rate_among_approved": {
-        "high": 0.1152511211673132,
-        "low": 0.08243314559523046,
-        "value": 0.09761904761904762
+        "high": 0.11588807018090133,
+        "low": 0.0828972023625918,
+        "value": 0.09816440542697526
       },
       "loss_given_default": 0.6,
       "margin": 0.1,
       "shares": {
-        "auto_approve": 0.42,
-        "borderline": 0.10066666666666667,
+        "auto_approve": 0.4176666666666667,
+        "borderline": 0.103,
         "decline_proposed": 0.47933333333333333
       },
       "t_high": 0.1542,
@@ -514,15 +518,15 @@
     {
       "break_even": 0.33333333333333337,
       "default_rate_among_approved": {
-        "high": 0.14083309202169636,
-        "low": 0.11333662374851612,
-        "value": 0.12644701691896706
+        "high": 0.14077261723537376,
+        "low": 0.11319957829046312,
+        "value": 0.12634408602150538
       },
       "loss_given_default": 0.3,
       "margin": 0.15,
       "shares": {
-        "auto_approve": 0.7486666666666667,
-        "borderline": 0.1,
+        "auto_approve": 0.744,
+        "borderline": 0.10466666666666667,
         "decline_proposed": 0.15133333333333332
       },
       "t_high": 0.4005,
@@ -531,15 +535,15 @@
     {
       "break_even": 0.25,
       "default_rate_among_approved": {
-        "high": 0.13190215428929458,
-        "low": 0.10396615777170906,
-        "value": 0.11721432074546347
+        "high": 0.13176925669288647,
+        "low": 0.10375509375418637,
+        "value": 0.11703703703703704
       },
       "loss_given_default": 0.45,
       "margin": 0.15,
       "shares": {
-        "auto_approve": 0.6796666666666666,
-        "borderline": 0.1,
+        "auto_approve": 0.675,
+        "borderline": 0.10466666666666667,
         "decline_proposed": 0.22033333333333333
       },
       "t_high": 0.2945,
@@ -548,15 +552,15 @@
     {
       "break_even": 0.19999999999999998,
       "default_rate_among_approved": {
-        "high": 0.12674504216162866,
-        "low": 0.09763114738749612,
-        "value": 0.111358574610245
+        "high": 0.12626682520649737,
+        "low": 0.09712813890652806,
+        "value": 0.11086226203807391
       },
       "loss_given_default": 0.6,
       "margin": 0.15,
       "shares": {
-        "auto_approve": 0.5986666666666667,
-        "borderline": 0.1,
+        "auto_approve": 0.5953333333333334,
+        "borderline": 0.10333333333333333,
         "decline_proposed": 0.30133333333333334
       },
       "t_high": 0.2263,

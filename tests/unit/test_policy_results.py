@@ -19,7 +19,8 @@ def test_every_case_has_one_lane_and_the_middle_holds_what_people_can_review(
 
     assert set(lanes) == set(Lane)
     assert sum(lane.rows for lane in lanes.values()) == len(candidate.data.rows("policy")[0])
-    assert lanes[Lane.BORDERLINE].share == pytest.approx(0.10, abs=0.01)
+    flagged = sum(bool(flags) for flags in candidate.flags) / len(candidate.flags)
+    assert 0.10 <= lanes[Lane.BORDERLINE].share <= 0.11 + flagged
     approved, declined = lanes[Lane.AUTO_APPROVE], lanes[Lane.DECLINE_PROPOSED]
     assert approved.default_rate is not None
     assert declined.default_rate is not None

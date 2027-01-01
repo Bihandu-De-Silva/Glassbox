@@ -38,7 +38,7 @@ def write(trained: TrainingResult, out: Path) -> Path:
         registry_yaml=(CONFIGS / "features.yaml").read_bytes(),
         policy=POLICY,
         metrics={"roc_auc": 0.7},
-        reference_stats=trained.reference_stats,
+        reference=trained.reference,
         provenance=Provenance(
             created_at=datetime(2027, 2, 14, tzinfo=UTC),
             git_sha="a1b2c3d" + "0" * 33,
@@ -188,6 +188,18 @@ def test_limits_of_other_features_are_refused(folder: Path) -> None:
     rewrite_manifest(folder, lambda values: values["files"].update({"limits.json": digest}))
 
     with pytest.raises(BundleError, match=r"limits\.json and features\.yaml list different"):
+        load_bundle(folder)
+
+
+def test_reference_of_other_features_is_refused(folder: Path) -> None:
+    path = folder / "reference_stats.json"
+    path.write_bytes(path.read_bytes().replace(b'"limit_use"', b'"other"'))
+    digest = bundles._sha256(path.read_bytes())
+    rewrite_manifest(
+        folder, lambda values: values["files"].update({"reference_stats.json": digest})
+    )
+
+    with pytest.raises(BundleError, match=r"reference_stats\.json and features\.yaml list"):
         load_bundle(folder)
 
 

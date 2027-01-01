@@ -2,16 +2,16 @@
 
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
-from typing import Any
 
 import lightgbm as lgb
 import numpy as np
 import pandas as pd
 from sklearn.linear_model import LogisticRegression
 
-from glassbox.config import FeatureRegistry, ModelSettings
+from glassbox.config import ModelSettings
 from glassbox.modeling.bundle import Calibrator, CreditModel
 from glassbox.modeling.dataset import Dataset
+from glassbox.modeling.reference import TrainingReference, describe_training
 
 
 @dataclass(frozen=True)
@@ -27,7 +27,7 @@ class Tuned:
 class TrainingResult:
     model: CreditModel
     tuned: Tuned
-    reference_stats: dict[str, Any]
+    reference: TrainingReference
 
 
 def train(data: Dataset, settings: ModelSettings) -> TrainingResult:
@@ -37,8 +37,8 @@ def train(data: Dataset, settings: ModelSettings) -> TrainingResult:
     model = CreditModel(
         tuned.booster, _calibrate(tuned.booster, *data.rows("calib")), data.registry, data.limits
     )
-    stats = _reference_stats(data.unlimited.loc[data.parts["train"]], data.registry)
-    return TrainingResult(model, tuned, stats)
+    reference = describe_training(data.unlimited.loc[data.parts["train"]], data.registry)
+    return TrainingResult(model, tuned, reference)
 
 
 def search(
@@ -97,21 +97,3 @@ def _calibrate(booster: lgb.Booster, features: pd.DataFrame, target: pd.Series) 
     if slope <= 0:
         raise ValueError("the model does not rank the calibration rows better than chance")
     return Calibrator(slope=slope, intercept=intercept)
-
-
-def _reference_stats(features: pd.DataFrame, registry: FeatureRegistry) -> dict[str, Any]:
-    """Describe the training rows. Quantiles, because an extreme value belongs to one person."""
-    stats: dict[str, Any] = {}
-    for feature in registry.features:
-        values = features[feature.name].dropna()
-        if values.empty:
-            raise ValueError(f"{feature.name}: every training row is missing")
-        if feature.dtype == "category":
-            shares = values.value_counts(normalize=True)
-            stats[feature.name] = {"shares": {str(k): float(v) for k, v in shares.items()}}
-        else:
-            stats[feature.name] = {
-                "p01": float(values.quantile(0.01)),
-                "p99": float(values.quantile(0.99)),
-            }
-    return stats

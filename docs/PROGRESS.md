@@ -1,6 +1,6 @@
 # Progress
 
-**Milestone:** M3, Model, is in progress. Next: M3-07, flags for unusual applications.
+**Milestone:** M3, Model, is in progress. Next: M3-05, the price of restraint.
 
 **Done in M3**
 
@@ -9,6 +9,7 @@
 - `glassbox model train`, or `make train`: LightGBM with a direction for each feature, tuned with 50 random combinations on `valid`, calibrated on `calib`, measured on `policy` beside both baselines, logged and written as a bundle. `--source synthetic` does it with invented customers
 - A comparison of four calibration methods, and `glassbox model report`, which copies the metrics of a bundle to `docs/model_metrics.json` and draws `docs/reliability.svg`
 - Thresholds derived from the assumptions in `configs/policy.yaml` and the scores of the `policy` split, the share and default rate of each lane, and a table for other margins and losses
+- Flags for applications that are unlike the training data or lack too much of it. They go to a person at any probability
 
 **Done in M2**
 
@@ -49,6 +50,10 @@
 
 **Decisions since the last update**
 
+- A case is unusual when one of its features lies beyond what about one in a thousand training customers had in that direction. This flags 0.8% of the `policy` split and sends 8 more of its 3,000 cases to a person. It looks at one feature at a time, so it does not notice a strange combination of ordinary values.
+- At least ten customers lie at or beyond every limit in `reference_stats.json`, and a group with fewer than ten is left out. Nobody can be recognised in the file.
+- A case lacks too much when more than a quarter of its features are missing. An account without a bill lacks 3 of 15, which is normal. The real file has no missing value, so this flag never fired on it.
+- The flags use the features before extreme values are cut. Afterwards nothing would be unusual.
 - **More than four in ten cases need a person.** The thresholds are now 0.166 and 0.198 around the break-even of 0.182. On `policy`, 57% of cases are approved automatically and 10% of these default. Another 10% are borderline, and 33% are proposed for decline, of whom 43% default. The 10% review capacity covers only the band in the middle: a person has to look at the proposed declines as well.
 - The result depends strongly on the assumed margin and loss. With a margin of 5% instead of 10%, 19% of cases are approved automatically. With a loss of 30% instead of 45%, 68% are.
 - `configs/policy.yaml` now holds assumptions only. Training derives the thresholds and writes both into the bundle, so a change there takes effect with the next bundle. The version of a policy is a hash of its content and changes with every threshold.
@@ -126,7 +131,6 @@
 - Ranges belong to features, and most features are ratios. A ratio out of range names every field it was computed from.
 - Numbers must be sent as numbers. `true` and `"12000"` were accepted before, and `true` counted as 1.
 - Error texts of the API are in English. The interface translates by `code`.
-- No score carries a flag yet. M3-07 adds the checks for unusual and incomplete applications, and until then such a case can be approved automatically.
 - Migration 0002 stops if `applications` already has rows. No service has written any so far.
 - There is no rate limit yet (M8), so the service must not be reachable from outside.
 - `httpx2` is new in the `dev` group. The test client of FastAPI needs it, and warns about the older `httpx`.

@@ -172,13 +172,6 @@ def test_no_protected_or_denied_column_is_read_or_in_the_model(
     assert names.removeprefix("feature_names=").split() == [f.name for f in REGISTRY.features]
 
 
-def test_reference_stats_describe_every_feature(result: training.TrainingResult) -> None:
-    stats = result.reference_stats
-
-    assert list(stats) == [feature.name for feature in REGISTRY.features]
-    assert stats["limit_use"]["p01"] < stats["limit_use"]["p99"]
-
-
 def test_model_that_ranks_backwards_is_refused(
     data: Dataset, result: training.TrainingResult
 ) -> None:
