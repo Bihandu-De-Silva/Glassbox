@@ -566,7 +566,7 @@ A missed solution means telling an applicant that nothing would have helped when
 - Stop after 3 seconds. "None found in time" is then a different result from "none found".
 - "None found" then has an exact meaning: no combination on the grid leads to approval.
 
-**DiCE stays as an offline benchmark.** M4 repeats this comparison on the real model and publishes it. DiCE becomes useful if more actionable inputs are added, because a grid grows too quickly beyond about four. It needs the adapter in Appendix B, since it rejects missing values and breaks LightGBM's categorical handling. It also raises an exception when it finds nothing, so callers must catch that.
+**DiCE stays as an offline benchmark.** `glassbox model compare-dice` repeats the comparison on the real model. There, the grid solved 16 of 16 solvable cases and DiCE 8, and DiCE had to be stopped after 10 seconds in 44 of 60 cases (ADR-013). DiCE becomes useful if more actionable inputs are added, because a grid grows too quickly beyond about four. It needs the adapter in Appendix B, since it rejects missing values and breaks LightGBM's categorical handling. It also raises an exception when it finds nothing, so callers must catch that.
 
 ### 8.5 Explanation checks
 
@@ -1307,6 +1307,7 @@ Checked on 27 December 2026 with Python 3.12 on Linux, using small synthetic dat
 | DiCE 0.12 with LightGBM `category` columns | Fails | Convert to strings for DiCE, back before scoring |
 | DiCE through the adapter below, genetic method | Runs, but solved 42 of 59 solvable cases and returned 5 invalid suggestions | Benchmark only; grid search in production (8.4) |
 | DiCE when nothing is found | Raises `UserConfigValidationException` | Catch it |
+| DiCE genetic method when no input leads to approval | Never ends: it draws random rows until enough are approved | Give it a time limit |
 | DiCE random method | About 6.5 s per case in a separate small run | Do not use |
 | Isotonic calibration | 3,978 distinct scores became 34 | Prefer Platt scaling |
 | Pandera | Works through `import pandera.pandas as pa` | Use this import |

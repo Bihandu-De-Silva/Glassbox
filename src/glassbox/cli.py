@@ -306,12 +306,12 @@ def benchmark(
     from glassbox.modeling.bundle import load_bundle
     from glassbox.modeling.metrics import Estimate
     from glassbox.pipeline import price_restraint, read_configuration
-    from glassbox.report import write_price
+    from glassbox.report import PRICE_FILE, write_results
 
     try:
         folder = load_data_settings(configs / "data.yaml").source(source).folder
         prices = price_restraint(source, folder, load_bundle(bundle), read_configuration(configs))
-        file = write_price(prices, docs)
+        file = write_results(prices, docs / PRICE_FILE)
     except OSError as error:
         typer.echo(f"{error.filename}: cannot be read or written ({error.strerror})", err=True)
         raise typer.Exit(1) from None
@@ -323,6 +323,38 @@ def benchmark(
         for metric, found in result["minus_candidate"].items():
             typer.echo(f"  {metric}: {Estimate(**found)}")
     typer.echo(f"\nWrote {file}")
+
+
+@model.command("compare-dice")
+def compare_dice(
+    bundle: Annotated[Path, typer.Argument(file_okay=False, help="Folder of the bundle.")],
+    source: Annotated[
+        str, typer.Option(help="Which source of configs/data.yaml to use: real or synthetic.")
+    ] = "real",
+    cases: Annotated[int, typer.Option(min=1, help="How many customers to ask about.")] = 60,
+    configs: Annotated[
+        Path, typer.Option(file_okay=False, help="Folder with the configuration files.")
+    ] = Path("configs"),
+    docs: Annotated[
+        Path, typer.Option(file_okay=False, help="Folder that receives the published results.")
+    ] = Path("docs"),
+) -> None:
+    """Compare the search for alternatives with the library DiCE. Takes a few minutes."""
+    from glassbox.pipeline import compare_with_dice
+    from glassbox.report import DICE_FILE, write_results
+
+    try:
+        folder = load_data_settings(configs / "data.yaml").source(source).folder
+        results = compare_with_dice(source, folder, bundle, cases)
+        file = write_results(results, docs / DICE_FILE)
+    except OSError as error:
+        typer.echo(f"{error.filename}: cannot be read or written ({error.strerror})", err=True)
+        raise typer.Exit(1) from None
+    except ValueError as error:
+        typer.echo(str(error), err=True)
+        raise typer.Exit(1) from None
+    typer.echo(json.dumps(results, indent=2))
+    typer.echo(f"Wrote {file}")
 
 
 @model.command()

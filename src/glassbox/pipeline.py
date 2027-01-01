@@ -6,10 +6,12 @@ The packages may not all import each other, so the command line and the demo mee
 import json
 import platform
 from collections.abc import Iterable, Mapping, Sequence
+from concurrent.futures import ProcessPoolExecutor
 from dataclasses import asdict, dataclass
 from datetime import UTC, datetime
 from importlib.metadata import version
 from itertools import product
+from multiprocessing import get_context
 from pathlib import Path
 from statistics import mean, median
 from typing import Any
@@ -29,9 +31,16 @@ from glassbox.config import (
 from glassbox.data.records import git_state
 from glassbox.domain import Lane, ScoreFlag
 from glassbox.explain import explain_all, latest_status_decides, latest_status_share
+from glassbox.explain.dice_comparison import (
+    SECONDS_FOR_DICE,
+    Case,
+    compare_case,
+    latest_inputs,
+    summarise,
+)
 from glassbox.modeling.baselines import LOGISTIC, predict_baselines
 from glassbox.modeling.benchmark import run_benchmarks
-from glassbox.modeling.bundle import Bundle, CreditModel, Provenance, write_bundle
+from glassbox.modeling.bundle import Bundle, CreditModel, Provenance, load_bundle, write_bundle
 from glassbox.modeling.calibration import Method, compare_methods
 from glassbox.modeling.dataset import Dataset, load_dataset
 from glassbox.modeling.metrics import (
@@ -56,6 +65,10 @@ MEASURED_ON = "policy"  # The only split besides `test` that nothing is fitted o
 MARGINS = (0.05, 0.10, 0.15)
 LOSSES = (0.30, 0.45, 0.60)
 PACKAGES = ("lightgbm", "numpy", "pandas", "scikit-learn")
+
+
+# What each process of the comparison with DiCE works with
+_comparison: tuple[Bundle, pd.DataFrame, pd.DataFrame]
 
 
 @dataclass(frozen=True)
@@ -200,6 +213,44 @@ def price_restraint(
         "candidate_model_sha256": bundle.manifest.files["model.txt"],
         "benchmarks": results,
     }
+
+
+def compare_with_dice(source: str, folder: Path, bundle: Path, cases: int) -> dict[str, Any]:
+    """Ask the grid and DiCE about the same customers who were not approved. Aggregates only."""
+    model = load_bundle(bundle).manifest.files["model.txt"]
+    # Several processes, because DiCE needs seconds for each case. New ones: a copy of a process
+    # that has used LightGBM can wait forever for threads that were not copied.
+    with ProcessPoolExecutor(
+        mp_context=get_context("spawn"),
+        initializer=_open_comparison,
+        initargs=(folder, bundle),
+    ) as pool:
+        numbers = range(cases)
+        results = list(pool.map(_compare_one, numbers, [cases] * cases))
+    return {
+        "source": source,
+        "measured_on": MEASURED_ON,
+        "candidate_model_sha256": model,
+        "seconds_for_dice": SECONDS_FOR_DICE,
+        **summarise(results),
+    }
+
+
+def _open_comparison(folder: Path, bundle_folder: Path) -> None:
+    """Prepare one process. Each loads the bundle itself, because a model cannot be passed on."""
+    bundle = load_bundle(bundle_folder)
+    data = load_dataset(folder, bundle.model.registry)
+    raw = data.raw.loc[data.parts[MEASURED_ON]]
+    probabilities, _ = bundle.score(raw)
+    training = data.raw.loc[data.parts["train"]]
+    global _comparison
+    _comparison = (bundle, raw[probabilities >= bundle.policy.t_low], latest_inputs(training))
+
+
+def _compare_one(number: int, cases: int) -> Case:
+    bundle, raw, usual = _comparison
+    chosen = np.random.default_rng(0).choice(len(raw), cases, replace=False)[number]
+    return compare_case(raw.iloc[[chosen]], bundle, usual, seed=0)
 
 
 def write_candidate(candidate: Candidate, run: Path) -> Path:

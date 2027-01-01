@@ -1,12 +1,13 @@
 # Progress
 
-**Milestone:** M4, Explanations, is in progress. Next: M4-03, the comparison with DiCE.
+**Milestone:** M4, Explanations, is in progress. Next: M4-05, explanations through the API.
 
 **Done in M4**
 
 - Reasons for a result: the contributions of the model, grouped, with sentences in English and German from `locales/reason_codes.yaml`
 - A search for changes that would have led to automatic approval: a larger latest payment, fewer months behind, or both
 - The weight of the latest repayment status: the model without it, and a mark for cases in which it supplies more than half of what raised the risk
+- `glassbox model compare-dice`, which asks the search and the library DiCE about the same customers and writes `docs/dice_comparison.json`
 
 **Done in M3**
 
@@ -59,6 +60,7 @@
 
 **Decisions since the last update**
 
+- **The grid search stays, now confirmed on the real model (ADR-013).** It solved all 16 solvable cases of 60, DiCE 8. DiCE never ends when nothing leads to approval, so our comparison stops it after 10 seconds.
 - **The latest repayment status matters more than any denied column.** Without `PAY_0` the model loses 0.024 ROC-AUC (0.014 to 0.034). In 10% of the proposed declines it supplies more than half of what raised the risk. These cases will carry a mark for staff only.
 - The mark counts the feature `months_late` alone. Two more features contain the latest status together with five earlier ones, so the mark appears slightly too rarely, and never without reason.
 - The model without `PAY_0` is trained by `glassbox model benchmark`, beside the others that are only measured.

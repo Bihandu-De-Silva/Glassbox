@@ -75,7 +75,7 @@ def find_alternatives(
     """
     end = clock() + seconds
     payment, bill, bill_before, months_late = read_latest(raw)
-    payments = _payments(payment, bill, bill_before)
+    payments = payments_to_try(payment, bill, bill_before)
     smallest: dict[float, float] = {}  # For each delay, the smallest payment that is enough
     complete = True
     for months in np.arange(months_late, -1, -1):
@@ -103,7 +103,7 @@ def find_alternatives(
     return Alternatives(Outcome.NONE_FOUND if complete else Outcome.NONE_FOUND_IN_TIME)
 
 
-def _payments(payment: float, bill: float, bill_before: float) -> Floats:
+def payments_to_try(payment: float, bill: float, bill_before: float) -> Floats:
     """Return the present payment and every larger one that makes sense, in steps of 100.
 
     Nobody pays more than was billed, or more than is still owed. The largest payment is in the

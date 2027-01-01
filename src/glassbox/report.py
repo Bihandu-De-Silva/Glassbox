@@ -11,6 +11,7 @@ from typing import Any
 METRICS_FILE = "model_metrics.json"
 PRICE_FILE = "price_of_restraint.json"
 CHART_FILE = "reliability.svg"
+DICE_FILE = "dice_comparison.json"
 CARD_FILE = "model_card.md"
 _METRICS = (
     ("roc_auc", "ROC-AUC", ".3f"),
@@ -185,13 +186,11 @@ def _table(head: Sequence[str], rows: Sequence[Sequence[str]]) -> str:
     return "".join(f"| {' | '.join(line)} |\n" for line in lines)
 
 
-def write_price(prices: Mapping[str, Any], docs: Path) -> Path:
-    """Write what the models that ignore the rules achieve beside the candidate."""
-    path = docs / PRICE_FILE
-    path.write_text(
-        json.dumps(prices, indent=2, sort_keys=True) + "\n", encoding="utf-8", newline="\n"
-    )
-    return path
+def write_results(results: Mapping[str, Any], file: Path) -> Path:
+    """Write the aggregates of one comparison."""
+    text = json.dumps(results, indent=2, sort_keys=True) + "\n"
+    file.write_text(text, encoding="utf-8", newline="\n")
+    return file
 
 
 def draw_reliability(bins: Sequence[Mapping[str, Any]]) -> str:

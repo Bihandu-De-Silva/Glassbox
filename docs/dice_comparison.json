@@ -1,0 +1,23 @@
+{
+  "candidate_model_sha256": "3f1f9f95833c19a92de23db5a50ca9f1bde3ba9918c4e65524f5292721955efa",
+  "cases": 60,
+  "dice": {
+    "invalid_suggestions": 0,
+    "mean_seconds": 7.845,
+    "median_distance_when_both_solved": 1.0,
+    "out_of_time": 44,
+    "out_of_time_although_solvable": 8,
+    "solved": 8,
+    "solved_beyond_the_grid": 0
+  },
+  "grid": {
+    "invalid_suggestions": 0,
+    "mean_seconds": 0.085,
+    "median_distance_when_both_solved": 1.0,
+    "solved": 16
+  },
+  "measured_on": "policy",
+  "seconds_for_dice": 10.0,
+  "solvable": 16,
+  "source": "real"
+}
