@@ -181,6 +181,8 @@ def test_every_state_has_a_public_status(client: TestClient, engine: Engine) -> 
     reference, token = apply_and_sign_in(client, HIGH_RISK)
 
     shown = {}
+    with engine.begin() as connection:  # So that this test can jump to every state
+        connection.execute(text("DROP TRIGGER decisions_state_steps"))
     for state in CaseState:
         with engine.begin() as connection:
             change = "UPDATE decisions SET state = :state, reviewer_id = 'officer'"

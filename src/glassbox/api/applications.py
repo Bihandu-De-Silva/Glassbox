@@ -25,7 +25,7 @@ from glassbox.api.status import PublicStatus, public_status
 from glassbox.audit import append
 from glassbox.domain import AccountHistory, Application, CaseState, Decision, Lane, Score
 from glassbox.features import find_out_of_range, to_raw_columns
-from glassbox.policy import decide, flag_request
+from glassbox.policy import decide, first_action, flag_request, next_state
 from glassbox.store import (
     SqlAuditLog,
     add_application,
@@ -201,7 +201,7 @@ def _record(
         reference=new_reference(),
         score=score,
         lane=lane,
-        state=CaseState.FINAL_APPROVED if lane is Lane.AUTO_APPROVE else CaseState.IN_REVIEW,
+        state=next_state(CaseState.SCORED, first_action(lane)),
         policy_version=policy.version,
         created_at=datetime.now(UTC),
     )

@@ -7,7 +7,7 @@ caller, because an application, its decision and the audit event are saved toget
 from datetime import datetime
 from uuid import UUID
 
-from sqlalchemy import select
+from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 
 from glassbox.domain import AccountHistory, Application, Decision, Explanation, Score, ScoreFlag
@@ -40,6 +40,19 @@ def get_decision(session: Session, reference: str) -> Decision | None:
 def get_decision_by_id(session: Session, decision_id: UUID) -> Decision | None:
     row = session.get(DecisionRow, decision_id)
     return None if row is None else _decision(row)
+
+
+def move_decision(session: Session, before: Decision, after: Decision) -> bool:
+    """Store the new state, but only if the case still stands where it was read.
+
+    The condition is part of the update, so of two people who act at once only one succeeds.
+    """
+    result = session.execute(
+        update(DecisionRow)
+        .where(DecisionRow.id == before.id, DecisionRow.state == before.state)
+        .values(state=after.state, reviewer_id=after.reviewer_id)
+    )
+    return bool(result.rowcount)  # type: ignore[attr-defined]
 
 
 def _decision(row: DecisionRow) -> Decision:

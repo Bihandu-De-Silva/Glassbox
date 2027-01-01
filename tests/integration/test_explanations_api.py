@@ -47,12 +47,20 @@ def explain(client: TestClient, decision_id: object, token: str, lang: str = "en
 
 
 def decide(engine: Engine, reference: str, state: str) -> None:
-    """Stand in for the officer, who arrives in M6."""
+    """Stand in for the officer, and go through the states before this one."""
+    way = {
+        "in_review": [],
+        "final_approved": ["final_approved"],
+        "final_declined": ["final_declined"],
+        "contested": ["final_declined", "contested"],
+        "final_upheld": ["final_declined", "contested", "final_upheld"],
+    }
     with engine.begin() as connection:
-        connection.execute(
-            text("UPDATE decisions SET state = :state, reviewer_id = 'o-1' WHERE reference = :r"),
-            {"state": state, "r": reference},
-        )
+        for step in way[state]:
+            connection.execute(
+                text("UPDATE decisions SET state = :s, reviewer_id = 'o-1' WHERE reference = :r"),
+                {"s": step, "r": reference},
+            )
 
 
 def apply(client: TestClient, engine: Engine, body: dict[str, Any]) -> Decision:

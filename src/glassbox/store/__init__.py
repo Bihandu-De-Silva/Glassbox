@@ -13,6 +13,7 @@ from glassbox.store.repositories import (
     get_decision_by_id,
     get_explanation,
     get_submission,
+    move_decision,
 )
 
 __all__ = [
@@ -29,4 +30,5 @@ __all__ = [
     "get_decision_by_id",
     "get_explanation",
     "get_submission",
+    "move_decision",
 ]

@@ -505,7 +505,9 @@ stateDiagram-v2
   FINAL_UPHELD --> [*]
 ```
 
-Transitions live in one table in `policy/states.py`; anything else raises an error. A database constraint also requires a reviewer ID on every declined or upheld case, so a bug in the API cannot bypass the rule.
+Transitions live in one table in `policy/states.py`; anything else raises an error. The database repeats both rules: a trigger refuses every step that is not in the table, and a constraint requires a reviewer ID on every declined, contested or upheld case. A bug in the API can therefore bypass neither.
+
+`SCORED` is never stored, because the first step follows in the same transaction. The event `decision_recorded` holds its result, and each later step adds an event `state_changed`. A step is stored only if the case still stands where it was read, so two people who act at once cannot both succeed.
 
 ---
 

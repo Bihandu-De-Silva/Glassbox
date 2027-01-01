@@ -1,6 +1,7 @@
 """The database keeps its own rules. Most tests use raw SQL, as a faulty API or a person would."""
 
 from collections.abc import Iterator
+from contextlib import nullcontext
 from datetime import UTC, datetime, timedelta, timezone
 from itertools import product
 from pathlib import Path
@@ -10,13 +11,15 @@ from uuid import UUID
 import pytest
 from alembic import command
 from alembic.config import Config
-from pydantic import ValidationError
+from pydantic import SecretStr, ValidationError
 from sqlalchemy import Engine, inspect, text
 from sqlalchemy.dialects import postgresql
 from sqlalchemy.exc import IntegrityError, StatementError
 from sqlalchemy.orm import Session
 from sqlalchemy.schema import CreateTable
 
+from glassbox.api.cases import CaseMovedError, take_step
+from glassbox.audit import verify
 from glassbox.domain import (
     AccountHistory,
     Application,
@@ -27,7 +30,10 @@ from glassbox.domain import (
     Score,
     ScoreFlag,
 )
+from glassbox.policy import Action
+from glassbox.policy.states import TRANSITIONS
 from glassbox.store import (
+    SqlAuditLog,
     add_application,
     add_decision,
     create_database_engine,
@@ -39,6 +45,7 @@ from glassbox.store.models import Base
 
 ROOT = Path(__file__).parents[2]
 REFERENCE = "GBX-7K2M-9QPD"
+KEY = SecretStr("the-key-of-this-test-and-of-nothing-else")
 NOON = datetime(2027, 1, 1, 12, tzinfo=UTC)
 
 DECISION = {
@@ -249,6 +256,66 @@ def test_existing_decision_cannot_be_declined_without_reviewer(engine: Engine) -
 
     run(engine, "UPDATE decisions SET state = 'final_declined', reviewer_id = 'officer-1'")
     assert run(engine, "SELECT state FROM decisions") == "final_declined"
+
+
+def test_a_case_takes_only_the_steps_of_the_state_machine(engine: Engine) -> None:
+    allowed = {(state, reached) for (state, _), reached in TRANSITIONS.items()}
+    change = text("UPDATE decisions SET state = :after WHERE id = :id")
+    for number, (before, after) in enumerate(product(CaseState, CaseState)):
+        own = {"id": UUID(int=number).hex, "reference": f"GBX-0000-{number:04}"}
+        case = DECISION | own | {"state": before, "reviewer_id": "officer-1"}
+        insert(engine, "decisions", case)
+
+        possible = before == after or (before, after) in allowed
+        with nullcontext() if possible else pytest.raises(IntegrityError, match="this step"):
+            with engine.begin() as connection:
+                connection.execute(change, {"after": after, "id": own["id"]})
+
+
+def test_decisions_from_before_the_state_machine_are_kept(engine: Engine, url: str) -> None:
+    command.downgrade(migrations(url), "0005")
+    insert(engine, "decisions", DECISION | {"state": "final_declined", "reviewer_id": "officer-1"})
+
+    command.upgrade(migrations(url), "head")
+
+    assert run(engine, "SELECT state FROM decisions") == "final_declined"
+
+
+# Two people at once
+
+
+def test_two_people_cannot_both_decide(engine: Engine) -> None:
+    decision = make_decision()
+    with Session(engine) as session, session.begin():
+        add_decision(session, decision)
+
+    with Session(engine) as session, session.begin():
+        first = take_step(session, KEY, decision, Action.APPROVE, by="officer-1", now=NOON)
+    # The second one read the case before the first one decided.
+    with pytest.raises(CaseMovedError), Session(engine) as session, session.begin():
+        take_step(session, KEY, decision, Action.DECLINE, by="officer-2", now=NOON)
+
+    assert first.reviewer_id == "officer-1"
+    with Session(engine) as session:
+        assert get_decision(session, REFERENCE) == first
+    assert run(engine, "SELECT count(*) FROM audit_events WHERE type = 'state_changed'") == 1
+
+
+def test_every_step_is_in_the_audit_log_and_keeps_the_first_reviewer(engine: Engine) -> None:
+    decision = make_decision()
+    with Session(engine) as session, session.begin():
+        add_decision(session, decision)
+        for action, by in (
+            (Action.DECLINE, "officer-1"),
+            (Action.CONTEST, "applicant"),
+            (Action.UPHOLD, "officer-2"),
+        ):
+            decision = take_step(session, KEY, decision, action, by=by, now=NOON)
+
+    assert (decision.state, decision.reviewer_id) == (CaseState.FINAL_UPHELD, "officer-1")
+    assert run(engine, "SELECT count(*) FROM audit_events WHERE type = 'state_changed'") == 3
+    with Session(engine) as session:
+        assert verify(SqlAuditLog(session), KEY).broken is None
 
 
 def test_database_and_domain_agree_on_every_combination(engine: Engine) -> None:

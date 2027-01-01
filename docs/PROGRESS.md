@@ -1,6 +1,10 @@
 # Progress
 
-**Milestone:** M6, Oversight. Next: M6-01, the case states.
+**Milestone:** M6, Oversight. Next: M6-02, staff accounts and roles.
+
+**Done in M6**
+
+- The state machine: one table of steps in `policy/states.py`, the same table as a trigger in the database, and an audit event for each step. Of two people who decide at once, only one succeeds
 
 **Done in M5**
 
@@ -72,6 +76,8 @@
 
 **Decisions since the last update**
 
+- The states and the reviewer rule are in the database since M1, so there was nothing to migrate. New is the trigger that refuses a step the state machine does not know.
+- The reviewer of a case stays the person who made the first decision, also after somebody else looks at a contested one. The second person will have a place of their own.
 - **The real model does not pass the fairness gate.** Of the customers of `policy` who repaid, it would approve 66.5% of the men under 30 and 74.5% of the women from 30 to 44. This gap of 8.0 points (1.2 to 15.3) is above the limit of 5, and `valid` and `calib` show about the same. Its calibration also misses the limit for three groups. Gender alone (2.3 points) and age alone (4.7) stay below. The limits were not changed, so the model stays a candidate.
 - **No usable way to reduce unfairness passes the gate (ADR-020).** The best of them, an exponentiated gradient, lowers the gap from 8.0 to 6.8 points, which could be chance. Removing the strongest proxies makes it larger. Thresholds per group reach 4.0 points, but need gender and age at every decision.
 - The options of the study are recorded in MLflow with the role `mitigation`, which the promotion refuses. The study returns numbers and never a model.
